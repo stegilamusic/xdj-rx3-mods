@@ -1,0 +1,70 @@
+# XDJ-RX3 Mods: punto del lavoro
+
+Leggi questo file prima di riprendere. Rispondi in italiano, in breve.
+
+## Cos'è
+
+Una versione di [Tratosca/rx3-toolkit](https://github.com/Tratosca/rx3-toolkit) (base: `7d4d889`, dopo la 1.1.1) con stems, browser e tema chiaro nello stile di [Kyle-Hosman/xdj-az-mods](https://github.com/Kyle-Hosman/xdj-az-mods). Repository privato. Tutto il lavoro nuovo sta nei commit dopo `7d4d889`:
+
+```sh
+git diff 7d4d889 --stat
+```
+
+Il firmware di riferimento è l'**1.20**.
+
+## Fatto
+
+- **Stems**: pannello con pulsanti sottili e onda di ogni parte, ordine VOCAL, INST, DRUMS. L'onda del deck prende forma e colore della parte che suona da sola. Taglio delle parti circa dieci volte più leggero.
+- **BROWSE**: lista a colonne, numero di brani, tonalità sempre in fondo, tre barrette sui brani con gli stems, centrate in verticale.
+- **Tema chiaro**: rifatto su tutte le schermate, onde comprese. Sfondo delle onde a tinta unita in entrambi i temi.
+- **Errori corretti**: elencati in `CHANGELOG.md` sotto `## Unreleased`.
+- **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, immagini rifatte con brani inventati.
+
+## Scelte da rispettare
+
+- Sfondo delle onde a tinta unita, mai sfumato.
+- Barrette degli stems nel browser centrate in verticale.
+- Se suona una parte sola, l'onda ha il colore di quella parte: verde voce, rosso strumentale, blu batteria.
+- Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
+
+## Da fare o da verificare
+
+- Mai provata su un XDJ-RX3 vero: solo nell'emulatore. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
+- Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
+- `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
+- L'app per computer (`make app`) di questa versione non è stata aperta a mano.
+- Nel pannello KEY la scritta quando non c'è uno spostamento utile è in francese, "PAS DE SYNC", come nell'originale. Le etichette sono in `mod/modules/keyshift`.
+- Nel browser, sulla riga selezionata di un brano già caricato, il testo verde su blu si legge poco.
+
+## Compilare e provare
+
+Ubuntu in WSL, come root, dalla cartella del repository. Lavora su una copia dentro WSL (`git clone`), non su `/mnt/c`: è molto più veloce.
+
+```sh
+make hook CC=clang                                   # compila la parte ARM
+python3 -m unittest discover -s tests -p 'test_*.py' # tutti i test
+scripts/emulator/run.sh start                        # la mod su una copia di prova dell'emulatore, porta 4481
+python3 scripts/emulator/control.py                  # elenco dei comandi: tasti, tocchi, schermate
+scripts/emulator/run.sh stop
+```
+
+La copia di prova sta in `/root/rx3dev` (dettagli in `scripts/emulator/README.md`). Non richiede la chiave.
+
+Il file per la chiavetta, con le stesse mod usate finora:
+
+```sh
+make autoexec CC=clang KEY=/percorso/aes256.key FIRMWARE=1.20 \
+  MODULES="decoder-sleep beatjump-32bars beatjump-no-quantize keyshift browse-columns stems theme-white logging"
+```
+
+## Da sapere
+
+- I test più lenti richiedono minuti: lanciali a gruppi in parallelo, un processo per file.
+- Un nome di libc non esportato dal lettore non dà errore in compilazione, ma la mod non si carica: lo controlla `tests/test_hook_symbols.py`.
+- Le lettere piccole vengono da `build_label_font.py` e `build_heading_font.py`, le schede chiare da `scripts/generate_light_tabs.py`: rilanciali se cambi le sorgenti.
+- La versione nel menu viene da `git describe`: senza i tag dell'originale (`git fetch upstream --tags`) non è quella giusta. Non caricare i tag `v*` su questo repository, fanno partire la compilazione di tutte le app.
+- Le Actions non partono a ogni push: si avviano a mano da GitHub (Actions, CI, Run workflow).
+
+## Mai nel repository
+
+Chiave `aes256.key`, firmware, `autoexec.bin`, musica, titoli, copertine o stems veri, nemmeno nelle schermate. Per le immagini usa la chiavetta inventata di `scripts/emulator/make_drive.py`. Prima di ogni push: `make preflight`.

@@ -16,7 +16,7 @@ Four modules work together. Turn on the ones you want in **Modules > Harmonic mi
 
 ## Key Shift: move a track by semitones
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in 1A, deck 2 in 4A with KEY SYNC -2 offered next to its key."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in 12A, deck 2 in 5A with KEY SYNC +1 offered next to its key."></p>
 
 1. Tap **KEY** on the touchscreen (where ZOOM used to be).
 2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. The key in the middle follows, for example `8A (-2)`.
@@ -62,6 +62,6 @@ A **~** after the key, as in `8A~`, means the tempo puts you between two keys: t
 
 ## On the deck: the RX3 TOOLKIT menu
 
-<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: ENERGY BOOST +2 +4 +7, KEY SYNC ON, SYNC RANGE 6 SEMITONES, SYNC MODE NEAREST MATCH."></p>
+<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
 
 Hold **MENU (UTILITY)** and scroll to the end. **ENERGY BOOST**, **SYNC RANGE** and **SYNC MODE** change at once, mid-set if you need, and are saved on the drive.

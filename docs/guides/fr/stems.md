@@ -31,14 +31,15 @@ Vérifiez ensuite que le module **Stems** est activé dans **Modules** (il l'est
 
 ## Sur le RX3
 
-<p align="center"><img src="../../images/deck-stems.png" width="720" alt="L'écran du RX3 avec STEMS ouvert : sur le deck 1, VOCAL est coupé, INST et DRUMS jouent. Le deck 2 joue un morceau sans stems et affiche NO STEMS."></p>
+<p align="center"><img src="../../images/deck-stems.png" width="720" alt="L'écran du RX3 avec STEMS ouvert : sur le deck 1, VOCAL est coupé et gris, INST et DRUMS jouent, chacun avec sa forme d'onde. Le deck 2 joue un morceau sans stems et affiche NO STEMS."></p>
 
 | Pour | Faites |
 | --- | --- |
 | Ouvrir les stems | Touchez **STEMS** sur l'écran (à la place de GRID). |
-| Couper ou rétablir une partie | Touchez **INST**, **VOCAL** ou **DRUMS**. Un bouton éteint est coupé. |
-| Doser une partie | Maintenez le bouton un instant, puis glissez vers la gauche ou la droite. |
-| Utiliser les pads | En mode **SLIP LOOP** : pad **5** INST (rouge), **6** VOCAL (vert), **7** DRUMS (bleu). Le pad 8 garde sa boucle. |
+| Couper ou rétablir une partie | Touchez **VOCAL**, **INST** ou **DRUMS**. Un bouton gris est coupé. |
+| Voir où joue une partie | Regardez sous son bouton : le morceau entier tel que cette partie le joue, avec la position du deck. |
+| Doser une partie | Maintenez le bouton un instant, puis glissez vers la gauche ou la droite. Le bouton se remplit et affiche le niveau en pour cent. |
+| Utiliser les pads | En mode **SLIP LOOP** : pad **5** VOCAL (vert), **6** INST (rouge), **7** DRUMS (bleu). Le pad 8 garde sa boucle. |
 | Sortir une partie en écho | Avant de rebrancher, réglez **Pads des stems** sur **Couper sur 1 à 3, écho sur 5 à 7** dans l'app (Modules, Stems). Ou réglez **STEM PADS** sur **CUT 1-3 + ECHO 5-7** dans **MENU (UTILITY)**. Les pads **5** à **7** coupent une partie en répétant son dernier temps quatre fois, de plus en plus bas. Les pads **1** à **3** la rétablissent. |
 | Fermer le panneau | Touchez de nouveau **STEMS**, ou appuyez sur un bouton de mode de pad. Vos coupures restent en place. |
 

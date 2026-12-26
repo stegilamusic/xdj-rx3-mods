@@ -13,7 +13,7 @@
   <img alt="macOS, Windows et Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square">
 </p>
 
-<p align="center"><a href="README.md">English</a> | <b>Français</b></p>
+<p align="center"><a href="README.md">English</a> | <a href="README.it.md">Italiano</a> | <b>Français</b></p>
 
 <p align="center"><a href="https://buymeacoffee.com/tratosca"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Offrez-moi un café"></a></p>
 
@@ -40,7 +40,7 @@ L'application pour ordinateur prépare votre clé USB rekordbox : stems, samples
 Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **DRUMS** et **INST** (tout le reste, basse comprise). Votre ordinateur fait la séparation avant le set.
 
 - Touchez **STEMS** sur l'écran. Touchez une partie pour la couper, touchez-la de nouveau pour la rétablir. Maintenez une partie et faites-la glisser pour doser son niveau.
-- En mode de pad **SLIP LOOP**, le pad **5** est INST (rouge), le **6** VOCAL (vert), le **7** DRUMS (bleu). Le pad 8 garde sa boucle.
+- En mode de pad **SLIP LOOP**, le pad **5** est VOCAL (vert), le **6** INST (rouge), le **7** DRUMS (bleu). Le pad 8 garde sa boucle.
 - Pour sortir une partie en écho, réglez **Pads des stems** sur **Couper sur 1 à 3, écho sur 5 à 7** dans l'app. Dans **MENU (UTILITY)**, le réglage est **STEM PADS** sur **CUT 1-3 + ECHO 5-7**. Les pads **5** à **7** coupent alors une partie avec un écho d'un temps qui s'éteint en rythme.
 - Les waveforms Blue, RGB et 3Band suivent les parties actives.
 - Un morceau sans stems affiche **NO STEMS** et garde ses pads habituels. Morceaux préparés et morceaux ordinaires peuvent cohabiter sur la clé.
@@ -52,7 +52,7 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 
 Le RX3 affiche la tonalité de chaque morceau. Il peut maintenant la changer, et trouver la transposition qui tombe juste.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en 1A, le deck 2 en 4A avec KEY SYNC -2 proposé à côté de sa tonalité."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en 12A, le deck 2 en 5A avec KEY SYNC +1 proposé à côté de sa tonalité."></p>
 
 - **Key Shift** : touchez **KEY**, puis **-1** / **+1** pour transposer un deck par demi-tons, jusqu'à 12 dans chaque sens. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 - **Key Sync** : sur le deck qui n'est pas MASTER, un bouton **KEY SYNC** propose la plus petite transposition qui l'accorde avec le deck MASTER.
@@ -67,7 +67,7 @@ Vous réglez la plage (1 à 12 demi-tons) et le mode de Key Sync, ainsi que les 
 
 Les pads jouent vos propres sons, chargés depuis la clé.
 
-<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="L'onglet SAMPLES ouvert : une barre bleue règle le volume de la banque, affiché VOL 70."></p>
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="L'onglet SAMPLES ouvert : une barre bleue règle le volume de la banque, affiché VOL 50."></p>
 
 - Jusqu'à huit sons de huit secondes au plus sur les pads de performance.
 - Chaque pad a son mode, son niveau et sa couleur. Les modes : une fois, tant qu'il est maintenu, en boucle ou **Lecture/arrêt**, où un nouvel appui l'arrête avant la fin.
@@ -87,12 +87,13 @@ Le Beat Jump va jusqu'à 32 temps au lieu de 8, et répond à chaque appui sans 
 
 ## BROWSE
 
-La liste des morceaux gagne une troisième colonne, des couleurs pour les déplacements Energy Boost et une recherche qui ignore les accents.
+La liste des morceaux se présente en colonnes, avec la tonalité toujours visible, des couleurs pour les déplacements Energy Boost et une recherche qui ignore les accents.
 
-<p align="center"><img src="docs/images/deck-browse.png" width="640" alt="La liste TRACK de BROWSE avec la troisième colonne sur KEY. Par rapport au deck MASTER en 1A, l'icône devant chaque artiste est verte pour une tonalité compatible, jaune pour un Energy Boost +2 et rouge pour +4."></p>
+<p align="center"><img src="docs/images/deck-browse.png" width="640" alt="La liste des morceaux de BROWSE en colonnes : Preview, Track avec le nombre de morceaux, Artist, BPM et Key. Trois petites barres signalent les morceaux qui ont des stems."></p>
 
-- **3ème colonne BROWSE** *(optionnel)* : BPM, tonalité Camelot, artiste, durée ou note.
-- **Touchez un en-tête de colonne pour trier par ordre alphabétique**, touchez-le de nouveau pour inverser.
+- **3ème colonne BROWSE** *(optionnel)* : BPM, artiste, durée ou note. La tonalité Camelot a sa propre colonne, la dernière.
+- **Touchez un en-tête de colonne pour trier**, touchez-le de nouveau pour inverser. L'en-tête actif passe en bleu.
+- Trois petites barres signalent les morceaux qui ont des stems sur la clé.
 - Avec **Key Match amélioré**, les couleurs comparent chaque morceau au deck MASTER (voir [Mixage harmonique](#mixage-harmonique)).
 - **Recherche sans accents** *(optionnel)* : "NINO" trouve "NIÑO".
 
@@ -105,7 +106,7 @@ Des ajouts plus modestes au RX3. Tous optionnels, tous désactivés tant que vou
 | | |
 | --- | --- |
 | **Logo** | Votre image sur l'écran principal du RX3 ([guide](docs/guides/fr/logo.md)). |
-| **Thème clair** | La platine démarre en LIGHT. **SHIFT + SHORTCUT** passe de DARK à LIGHT et inversement. |
+| **Thème clair** | Un écran clair pour les lieux éclairés, forme d'onde comprise. La platine démarre en LIGHT. **SHIFT + SHORTCUT** passe de DARK à LIGHT et inversement. |
 | **Mode trou du cul** | Touchez l'œil devant le titre d'un deck pour le masquer ou l'afficher. Ne soyez pas ce DJ-là, s'il vous plaît. |
 | **FX FREQUENCY** | Choisit les bandes de fréquences traitées par le BEAT FX ([guide](docs/guides/fr/fx-frequency.md)). Les boutons COLOR FX SPACE, DUB ECHO et SWEEP deviennent LOW, MID et HIGH. |
 | **Morceau en cours** | Envoie à un ordinateur branché sur le port USB-B arrière le titre, le BPM, le tempo et l'état à l'antenne de chaque deck ([guide](docs/guides/fr/now-playing.md)). |
@@ -113,7 +114,7 @@ Des ajouts plus modestes au RX3. Tous optionnels, tous désactivés tant que vou
 
 ## Le menu RX3 TOOLKIT
 
-<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY en fin de liste : chaque mod sur ON, avec les règles Energy Boost, la plage et le mode de Key Sync, et la troisième colonne sur KEY."></p>
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY en fin de liste : chaque mod sur ON, avec les règles Energy Boost, la plage et le mode de Key Sync, et la troisième colonne sur BPM."></p>
 
 Maintenez **MENU (UTILITY)** et descendez jusqu'à la fin de la liste. **RX3 TOOLKIT** affiche la version, puis chaque mod présent sur la clé, **ON** ou **OFF**, avec ses réglages.
 

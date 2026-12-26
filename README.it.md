@@ -1,0 +1,319 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<div align="center">
+
+# XDJ-RX3 Mods
+
+**Stems, browser a colonne e tema chiaro per l'XDJ-RX3, nello stile della mod per l'XDJ-AZ**
+
+![Firmware XDJ-RX3 1.19 e 1.20](https://img.shields.io/badge/XDJ--RX3%20firmware-1.19%20%7C%201.20-blue)
+[![Basata su XDJ-RX3 Toolkit 1.1.1](https://img.shields.io/badge/basata%20su-XDJ--RX3%20Toolkit%201.1.1-ff5c00)](https://github.com/Tratosca/rx3-toolkit)
+[![Licenza MPL-2.0](https://img.shields.io/badge/licenza-MPL--2.0-green)](LICENSE)
+
+[Novità](#cosa-cambia) · [Funzioni](#funzioni) · [Installazione](#installazione) · [Sull'RX3](#sullrx3) · [Tornare all'originale](#tornare-alloriginale) · [Come funziona](#come-funziona) · [Sicurezza](#sicurezza) · [Domande](#domande) · [Codice](#codice) · [Sviluppo](#sviluppo)
+
+[English](README.md) · **Italiano** · [Français](README.fr.md)
+
+<img src="docs/images/deck-overview.png" width="860" alt="Quattro schermate dell'RX3: il pannello STEMS e la lista di BROWSE, ognuno con il tema scuro e con quello chiaro.">
+
+</div>
+
+> [!CAUTION]
+> È una mod non ufficiale e può mandare in crash il lettore. Finora questa versione è stata provata nell'emulatore con il firmware 1.20, non su un XDJ-RX3 vero. Provala prima a casa. **La usi a tuo rischio.**
+
+La mod parte dalla tua chiavetta rekordbox e gira nella memoria del lettore. Non modifica il firmware e non scrive nulla sull'RX3. Se lo riaccendi senza la chiavetta, torna originale.
+
+È costruita su [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit) di Tratosca. L'aspetto segue [AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods) di Kyle Hosman, ridisegnato per l'RX3 con codice proprio.
+
+## Cosa cambia
+
+Rispetto a XDJ-RX3 Toolkit 1.1.1:
+
+| | Prima | Qui |
+|:--|:--|:--|
+| **Pannello STEMS** | Tre grandi pulsanti colorati | Pulsanti sottili nel colore di ogni parte. Sotto, tutto il brano come lo suona quella parte, con la posizione del deck |
+| **Ordine delle parti** | INST, VOCAL, DRUMS | VOCAL, INST, DRUMS, sullo schermo e sui pad |
+| **Forma d'onda del deck** | Segue le parti con i colori soliti, solo se il file degli stems contiene le onde | Una parte da sola dà alla forma d'onda la sua forma e il suo colore, con qualsiasi file di stems. Se tagli tutto diventa grigia |
+| **BROWSE** | Una terza colonna accanto alle due originali | Lista a colonne con intestazioni, numero di brani, tonalità sempre in fondo e un segno sui brani con gli stems |
+| **Tema chiaro** | Pannelli chiari, forma d'onda scura | Tutte le schermate diventano chiare, forma d'onda compresa |
+| **Sfondo delle onde** | Sfumato | Tinta unita, sia nel tema chiaro sia in quello scuro |
+| **Carico sul lettore** | Tagliare una parte su due deck poteva far gracchiare l'audio | Tagliare una parte richiede circa un decimo del tempo |
+
+Sono corretti anche diversi errori, tra cui un crash caricando da BROWSE e un avvio con tutte le icone mancanti. L'elenco completo è nel [changelog](CHANGELOG.md), in inglese.
+
+## Funzioni
+
+| Mod | Cosa fa |
+|:--|:--|
+| [**Stems**](#stems) | VOCAL, INST e DRUMS sullo schermo e sui pad, con una forma d'onda per ogni parte |
+| [**BROWSE a colonne**](#browse) | Titolo, artista, una colonna a scelta e la tonalità, ordinabili con un tocco |
+| [**Tema chiaro**](#tema-chiaro) | Schermo chiaro per ambienti luminosi, forma d'onda compresa |
+| [**Mix in tonalità**](#mix-in-tonalità) | Key Shift, Key Sync, Enhanced Key Match e Heard key |
+| [**Samples**](#samples) | Otto suoni tuoi sui pad |
+| [**Beat Jump**](#beat-jump) | Salti di 32 beat, senza attese tra uno e l'altro |
+| [**Schermo ed extra**](#schermo-ed-extra) | Logo, titoli nascosti, FX FREQUENCY, Now playing e TOUCH CUE |
+| [**Menu RX3 TOOLKIT**](#menu-rx3-toolkit) | Ogni mod ON o OFF con le sue impostazioni, direttamente sul lettore |
+
+### Stems
+
+Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e **DRUMS**. La separazione la fa il computer prima del set.
+
+<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="Lo schermo dell'RX3 con il pannello STEMS aperto: sul deck 1 VOCAL è tagliato e grigio mentre INST e DRUMS suonano. Il deck 2 ha un brano senza stems (NO STEMS)."></p>
+
+- Tocca **STEMS** sullo schermo. Tocca una parte per tagliarla, toccala di nuovo per riportarla. Tienila premuta e trascina per regolarne il livello.
+- Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
+- Se suoni una parte sola, la forma d'onda del deck prende la sua forma e il suo colore: verde per la voce, rosso per la strumentale, blu per la batteria.
+- Con i pad in **SLIP LOOP**, il **5** è VOCAL, il **6** INST e il **7** DRUMS. Il pad 8 tiene il suo loop.
+- Per far uscire una parte in eco, imposta **STEM PADS** su **CUT 1-3 + ECHO 5-7** in **MENU (UTILITY)**. I pad da **5** a **7** tagliano la parte con un eco di un beat che sfuma a tempo.
+- Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.
+
+<p align="center"><img src="docs/images/deck-stems-alone.png" width="640" alt="Il deck 1 suona solo la voce e la sua onda è verde. Il deck 2 suona solo la batteria e la sua onda è blu. Le parti tagliate sono grigie."></p>
+
+[Guida agli stems](docs/guides/en/stems.md) (in inglese)
+
+### BROWSE
+
+La lista dei brani è a colonne, con la tonalità sempre in vista.
+
+<p align="center"><img src="docs/images/deck-browse.png" width="640" alt="La lista dei brani a colonne: Preview, Track con il numero di brani, Artist, BPM e Key. Tre barrette segnano i brani con gli stems."></p>
+
+- **Terza colonna a scelta**: BPM, artista, durata o valutazione. La tonalità Camelot ha una colonna sua in fondo.
+- **Tocca un'intestazione per ordinare**, toccala ancora per invertire. Quella attiva diventa blu. `#` riporta l'ordine della playlist.
+- Il numero dopo **Track** dice quanti brani ci sono nella lista.
+- Tre barrette, verde, rossa e blu, segnano i brani che hanno gli stems sulla chiavetta.
+- Con **Enhanced Key Match** i colori confrontano ogni brano con il deck MASTER.
+- **Ricerca senza accenti** *(facoltativa)*: "NINO" trova "NIÑO".
+
+[Guida a BROWSE](docs/guides/en/browse.md) (in inglese)
+
+### Tema chiaro
+
+Uno schermo chiaro che si legge bene negli ambienti luminosi e all'aperto. Diventano chiare anche le forme d'onda, le liste e UTILITY, in Blue, RGB e 3Band.
+
+<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="La schermata principale con il tema chiaro, due brani in play e il pannello STEMS aperto su entrambi i deck."></p>
+
+<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="La lista dei brani con il tema chiaro."></p>
+
+L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in qualsiasi momento, e così **DISPLAY MODE** in UTILITY. I colori di brani, stems e cue mantengono il loro significato.
+
+### Mix in tonalità
+
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in 12A, il deck 2 in 5A con KEY SYNC +1 proposto accanto alla tonalità."></p>
+
+- **Key Shift**: tocca **KEY**, poi **-1** o **+1** per spostare il deck di un semitono, fino a 12 per parte. Toccando la tonalità al centro torni all'originale.
+- **Key Sync**: sul deck che non è MASTER, il pulsante **KEY SYNC** propone lo spostamento più piccolo che lo mette in tonalità con il MASTER.
+- **Enhanced Key Match** *(sperimentale)*: BROWSE segna altri spostamenti possibili, per esempio gli Energy Boost sulla ruota Camelot.
+- **Heard key** *(facoltativa)*: con MASTER TEMPO spento, il deck mostra la tonalità che senti davvero mentre muovi il fader del TEMPO.
+
+[Guida al mix in tonalità](docs/guides/en/harmonic-mixing.md) (in inglese)
+
+### Samples
+
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="Il pannello SAMPLES aperto: una barra blu regola il volume del banco, indicato come VOL 50."></p>
+
+- Fino a otto suoni tuoi sui pad, di otto secondi ciascuno.
+- Ogni pad ha modo (una volta, finché premi, loop o play/stop), livello e colore propri.
+- Tocca **SAMPLES** per mettere i pad sui samples. Trascina la barra per il volume del banco, tocca **VOL** per tornare al livello iniziale.
+- Suonano fino a quattro suoni insieme sui due deck. Il banco si prepara nell'app per computer.
+
+[Guida ai samples](docs/guides/en/samples.md) (in inglese)
+
+### Beat Jump
+
+- **Salti di 32 beat**: in BEAT JUMP il pad **7** salta indietro di 32 beat e il pad **8** avanti di 32, al posto di 8.
+- **Beat Jump immediato**: premendo più volte i salti partono subito, senza aspettare il passo quantizzato successivo.
+
+### Schermo ed extra
+
+Tutti facoltativi, tutti spenti finché non li scegli:
+
+| | |
+|:--|:--|
+| **Logo** | La tua immagine sulla schermata principale ([guida](docs/guides/en/logo.md)) |
+| **Asshole mode** | Tocca l'occhio accanto al titolo di un deck per nasconderlo o mostrarlo |
+| **FX FREQUENCY** | Sceglie su quali bande lavora il BEAT FX. I tasti SPACE, DUB ECHO e SWEEP diventano LOW, MID e HIGH ([guida](docs/guides/en/fx-frequency.md)) |
+| **Now playing** | Manda titolo, BPM, tempo e stato on-air di ogni deck a un computer sulla porta USB-B posteriore ([guida](docs/guides/en/now-playing.md)) |
+| **TOUCH CUE** | Con NEEDLE LOCK attivo, tocca la forma d'onda di un deck in play per ascoltare quel punto in cuffia ([guida](docs/guides/en/touch-cue.md)) |
+
+### Quando qualcosa non va
+
+**Troubleshooting report** *(facoltativo)* salva cosa ha fatto ogni mod in `RX3_RUNTIME/session.txt` sulla chiavetta. Tienilo spento nei set e accendilo per capire un problema.
+
+### Menu RX3 TOOLKIT
+
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY verso la fine: ogni mod è ON, con le regole Energy Boost, l'intervallo e il modo di Key Sync e la terza colonna su BPM."></p>
+
+Tieni premuto **MENU (UTILITY)** e scorri fino in fondo. **RX3 TOOLKIT** mostra la versione e poi ogni mod della chiavetta, **ON** o **OFF**, con le sue impostazioni.
+
+- Premi il selettore rotativo su una riga per cambiarla. Le impostazioni di Key Sync ed Energy Boost valgono subito.
+- Accendere o spegnere una mod, cambiare la terza colonna o i pad degli stems mostra **AFTER REPLUG**: vale quando riattacchi la chiavetta, e questo [ferma la musica](#sullrx3).
+- Le scelte restano salvate sulla chiavetta.
+
+## Installazione
+
+Servono un XDJ-RX3 con firmware **1.19 o 1.20**, una chiavetta rekordbox (FAT32 o exFAT) e un computer. Comincia con una chiavetta di riserva e una playlist corta.
+
+### 1. Controlla il firmware
+
+Accendi l'RX3 senza chiavetta, tieni premuto **MENU (UTILITY)** e scorri fino alla versione. Se non è **1.19** o **1.20** fermati e aggiorna ([pagina del firmware AlphaTheta](https://support.alphatheta.com/en-US/articles/5097637194137?product=4416587179673)).
+
+### 2. Prepara gli stems *(facoltativo)*
+
+Usa l'app per computer di [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit/releases). I file sono gli stessi: gli stems che hai già funzionano anche qui.
+
+1. Esporta una playlist da rekordbox alla chiavetta e chiudi rekordbox.
+2. Apri l'app, scegli la chiavetta, apri **Stems** e scegli la playlist.
+3. Premi **Prepare stems** e aspetta la fine. Ogni brano ha un file in `RX3_STEMS`.
+
+Anche i banchi di samples si preparano con quell'app.
+
+### 3. Costruisci la mod
+
+Di questa versione non c'è un file pronto da scaricare. Si costruisce da questo repository, su Linux, macOS o WSL:
+
+```sh
+make autoexec KEY=/percorso/di/aes256.key FIRMWARE=1.20 \
+    MODULES="stems browse-columns theme-white keyshift beatjump-32bars beatjump-no-quantize decoder-sleep"
+```
+
+Cosa serve è in [Sviluppo](#sviluppo). Senza `MODULES` ottieni le mod attive di base. La chiave la fornisci tu e non va mai messa in questo repository.
+
+### 4. Copiala sulla chiavetta
+
+Copia `build/autoexec.bin` nella cartella principale della chiavetta ed espellila correttamente. Tieni una copia dell'`autoexec.bin` che c'era. Se nell'app usi **Install the mod**, torna la versione originale di Tratosca.
+
+```text
+Chiavetta/
+├── autoexec.bin    la mod; se rinomini o cancelli questo file la mod non parte
+├── Contents/       la tua musica
+├── PIONEER/        la tua libreria rekordbox
+├── RX3_RUNTIME/    samples e impostazioni
+└── RX3_STEMS/      un file per ogni brano preparato
+```
+
+## Sull'RX3
+
+> [!CAUTION]
+> **Quando attacchi la chiavetta con la mod il lettore si riavvia. La musica si ferma e i due deck si svuotano.**
+> Non farlo mai durante un set. Attaccala prima di suonare.
+
+1. Accendi l'RX3 **senza** la chiavetta e aspetta che sia pronto.
+2. Attacca la chiavetta e lasciala inserita mentre il lettore si riavvia. In alto compare una riga breve che conferma la mod.
+3. Carica un brano, controlla che suoni normalmente, poi prova una funzione alla volta sui due deck.
+
+## Tornare all'originale
+
+1. Ferma la musica.
+2. Spegni l'RX3.
+3. Togli la chiavetta.
+4. Riaccendi.
+
+Togliere la chiavetta a lettore acceso non ferma la mod: va spento.
+
+## Come funziona
+
+- **È la chiavetta ad avviare la mod.** A ogni inserimento il lettore cerca un file di manutenzione. Quel file è `autoexec.bin` e contiene le mod.
+- **Il lettore si riavvia una volta.** Torna dopo pochi secondi con le mod caricate in memoria. Il suo software resta com'era.
+- **Ogni mod è separata.** Le scegli quando costruisci il file e le accendi o spegni sul lettore.
+- **Gli stems si fanno sul computer.** L'RX3 li carica e li miscela nel suo percorso audio: tempo, tonalità e scratch funzionano come sul brano intero.
+- **Qui non c'è nulla del lettore.** Niente firmware, niente chiave, niente file del produttore. Vedi la [posizione legale](LEGAL.md) (in inglese).
+
+## Sicurezza
+
+- **Attaccare la chiavetta ferma la musica.** Fallo prima di suonare.
+- **SHIFT tiene il lettore originale.** Tienilo premuto su un deck mentre attacchi la chiavetta.
+- **I crash sono contenuti.** Il lettore si riavvia da solo. Al secondo crash in dieci minuti riparte senza le mod, al terzo resta fermo: spegni, togli la chiavetta e riaccendi.
+- **Porta sempre una chiavetta rekordbox senza mod.**
+- Una mod non ufficiale può incidere sulla garanzia. Dei diritti sulla musica che prepari e suoni rispondi tu.
+
+## Domande
+
+<details>
+<summary><b>È un firmware modificato?</b></summary>
+
+No. La chiavetta avvia una mod che gira in memoria. Sull'RX3 non viene scritto nulla.
+
+</details>
+
+<details>
+<summary><b>Devo rifare gli stems che ho già?</b></summary>
+
+No. I file `.rx3stem` fatti con XDJ-RX3 Toolkit funzionano anche qui, compresi quelli preparati senza forme d'onda.
+
+</details>
+
+<details>
+<summary><b>Perché compare STEMS ERR?</b></summary>
+
+Gli stems di quel brano non si possono caricare. I due deck si dividono la memoria, quindi con un brano lungo già caricato sull'altro deck può mancare lo spazio. Viene rifiutato anche un file rovinato o che non corrisponde più al brano: preparalo di nuovo.
+
+</details>
+
+<details>
+<summary><b>Ho reinstallato e una mod è ancora OFF. Perché?</b></summary>
+
+Una mod spenta nel menu RX3 TOOLKIT resta spenta su quella chiavetta finché non la riaccendi lì.
+
+</details>
+
+<details>
+<summary><b>Come torno a usare la chiavetta senza mod?</b></summary>
+
+Cancella `autoexec.bin`. Musica, stems e samples restano.
+
+</details>
+
+<details>
+<summary><b>E se aggiorno il firmware dell'RX3?</b></summary>
+
+Controlla prima che la versione sia tra quelle supportate. Avvia una volta senza chiavetta, poi costruisci di nuovo la mod per quella versione.
+
+</details>
+
+Altre risposte nel [README in inglese](README.md#faq).
+
+## Codice
+
+| Percorso | Cosa contiene |
+|:--|:--|
+| [`mod/modules/stems/`](mod/modules/stems) | Stems: caricamento, mix, pannello, pad e forma d'onda |
+| [`mod/modules/browse-columns/`](mod/modules/browse-columns) | La lista di BROWSE a colonne |
+| [`mod/modules/theme-white/`](mod/modules/theme-white) | Il tema chiaro |
+| [`mod/modules/core/`](mod/modules/core) | La parte comune: schermo, testi, immagini, pad, audio |
+| [`mod/modules/`](mod/modules) | Le altre mod, una cartella ciascuna con il suo README |
+| [`app/`](app) | L'app per computer e il codice che costruisce `autoexec.bin` |
+| [`scripts/emulator/`](scripts/emulator) | Per provare la mod nell'emulatore, con una chiavetta inventata |
+| [`tests/`](tests) | I test: non servono né il lettore né la chiave |
+
+Il punto del lavoro e come riprenderlo sono in [`CLAUDE.md`](CLAUDE.md). Le regole per scrivere un modulo sono in [`CONTRIBUTING.md`](CONTRIBUTING.md), in inglese.
+
+## Sviluppo
+
+Su Ubuntu, anche dentro WSL:
+
+```sh
+sudo apt install clang lld make python3 python3-venv
+python3 -m venv .venv && . .venv/bin/activate
+python -m pip install -r requirements.txt
+make hook
+```
+
+`make hook` compila le mod per il lettore. `make test` esegue i test, e alcuni richiedono anche Node, FFmpeg e `file`. `make app` apre l'app per computer dal codice.
+
+**Senza un RX3**: l'[emulatore dell'XDJ-RX3](https://github.com/stegilamusic/xdj-rx3-emu) fa girare il software vero del lettore. [`scripts/emulator`](scripts/emulator) mette la mod su una copia di prova e comanda lo schermo da uno script. Le immagini di questa pagina sono fatte così, con brani inventati.
+
+**Aggiornamenti dell'originale**: la storia di XDJ-RX3 Toolkit è tutta qui, quindi si uniscono normalmente.
+
+```sh
+git remote add upstream https://github.com/Tratosca/rx3-toolkit
+git fetch upstream --tags
+git merge upstream/main
+```
+
+## Crediti e licenza
+
+- **[XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit)** di Tratosca: la mod su cui è costruita questa.
+- **[AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods)** di Kyle Hosman: l'aspetto degli stems, del browser e del tema Day. Non ne sono stati presi né codice né immagini.
+
+[Mozilla Public License 2.0](LICENSE), come l'originale. I programmi di terzi sono elencati in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Chiavi, software del produttore e musica non sono inclusi.
+
+Pioneer DJ, AlphaTheta, rekordbox e XDJ-RX3 sono marchi dei rispettivi proprietari, citati solo per indicare i prodotti compatibili. Questo progetto non è legato a loro.

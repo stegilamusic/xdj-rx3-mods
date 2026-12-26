@@ -3,13 +3,12 @@
 name: CI
 
 on:
+  # In this private repository the minutes are counted, and macOS ones cost ten
+  # times as much: the checks run by hand (Actions, CI, Run workflow) or on a
+  # version tag, not on every push.
   push:
     tags:
       - "v*"
-    branches:
-      - main
-
-  pull_request:
 
   workflow_dispatch:
 

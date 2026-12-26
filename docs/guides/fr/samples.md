@@ -34,7 +34,7 @@ Activez ensuite le module **Samples** dans **Modules** et installez le mod.
 
 ## Sur le RX3
 
-<p align="center"><img src="../../images/deck-samples.png" width="720" alt="L'onglet SAMPLES ouvert sur le RX3 : une barre bleue règle le volume de la banque, affiché VOL 70."></p>
+<p align="center"><img src="../../images/deck-samples.png" width="720" alt="L'onglet SAMPLES ouvert sur le RX3 : une barre bleue règle le volume de la banque, affiché VOL 50."></p>
 
 | Pour | Faites |
 | --- | --- |

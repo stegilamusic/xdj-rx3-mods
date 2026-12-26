@@ -31,14 +31,15 @@ Then make sure the **Stems** module is on in **Modules** (it is by default) and 
 
 ## On the RX3
 
-<p align="center"><img src="../../images/deck-stems.png" width="720" alt="The RX3 screen with STEMS open: on deck 1 VOCAL is cut while INST and DRUMS play. Deck 2 plays a track without stems and shows NO STEMS."></p>
+<p align="center"><img src="../../images/deck-stems.png" width="720" alt="The RX3 screen with STEMS open: on deck 1 VOCAL is cut and grey while INST and DRUMS play, each with its own waveform. Deck 2 plays a track without stems and shows NO STEMS."></p>
 
 | To | Do |
 | --- | --- |
 | Open the stems | Tap **STEMS** on the touchscreen (where GRID used to be). |
-| Cut or bring back a part | Tap **INST**, **VOCAL** or **DRUMS**. A dark button is cut. |
-| Ride a part's level | Hold the button for a moment, then slide left or right. |
-| Use the pads | In **SLIP LOOP** pad mode: pad **5** INST (red), **6** VOCAL (green), **7** DRUMS (blue). Pad 8 keeps its loop. |
+| Cut or bring back a part | Tap **VOCAL**, **INST** or **DRUMS**. A grey button is cut. |
+| See where a part plays | Look under its button: the whole track as that part plays it, with the deck's position. |
+| Ride a part's level | Hold the button for a moment, then slide left or right. The button fills to the level and shows it in percent. |
+| Use the pads | In **SLIP LOOP** pad mode: pad **5** VOCAL (green), **6** INST (red), **7** DRUMS (blue). Pad 8 keeps its loop. |
 | Echo a part out | Set **STEM PADS** to **CUT 1-3 + ECHO 5-7**, in the app (Modules, Stems) or in **MENU (UTILITY)** before replugging. Pads **5** to **7** cut a part, its last beat repeating four times, quieter each time. Pads **1** to **3** bring it back. |
 | Close the panel | Tap **STEMS** again, or press a pad mode button. Your cuts stay as they are. |
 

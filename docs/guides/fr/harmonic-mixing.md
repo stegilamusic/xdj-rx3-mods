@@ -16,7 +16,7 @@ Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **M
 
 ## Key Shift : transposer par demi-tons
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en 1A, le deck 2 en 4A avec KEY SYNC -2 proposé à côté de sa tonalité."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en 12A, le deck 2 en 5A avec KEY SYNC +1 proposé à côté de sa tonalité."></p>
 
 1. Touchez **KEY** sur l'écran (à la place de ZOOM).
 2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. La tonalité au centre suit, par exemple `8A (-2)`.
@@ -62,6 +62,6 @@ Un **~** après la tonalité, comme dans `8A~`, signifie que le tempo vous place
 
 ## Sur la platine : le menu RX3 TOOLKIT
 
-<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY en fin de liste : ENERGY BOOST +2 +4 +7, KEY SYNC ON, SYNC RANGE 6 SEMITONES, SYNC MODE NEAREST MATCH."></p>
+<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY en fin de liste : ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
 
 Maintenez **MENU (UTILITY)** et descendez jusqu'en bas. **ENERGY BOOST**, **SYNC RANGE** et **SYNC MODE** changent immédiatement, en plein set si besoin, et sont enregistrés sur la clé.

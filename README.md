@@ -1,58 +1,104 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<h1 align="center">XDJ-RX3 Toolkit</h1>
+<div align="center">
 
-<p align="center">
-  <b>More ways to play your XDJ-RX3, straight from your rekordbox USB drive.</b><br>
-  Stems, mixing in key, sample pads and longer Beat Jumps. No firmware flashing.
-</p>
+# XDJ-RX3 Mods
 
-<p align="center">
-  <a href="../../releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Tratosca/rx3-toolkit?style=flat-square&color=ff5c00"></a>
-  <a href="LICENSE"><img alt="MPL-2.0 license" src="https://img.shields.io/badge/license-MPL--2.0-blue?style=flat-square"></a>
-  <img alt="RX3 firmware 1.19 and 1.20" src="https://img.shields.io/badge/XDJ--RX3%20firmware-1.19%20%7C%201.20-black?style=flat-square">
-  <img alt="macOS, Windows and Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square">
-</p>
+**Stems, a column browser and a light theme for the XDJ-RX3, in the style of the XDJ-AZ mods**
 
-<p align="center"><b>English</b> | <a href="README.fr.md">Français</a></p>
+![XDJ-RX3 firmware 1.19 and 1.20](https://img.shields.io/badge/XDJ--RX3%20firmware-1.19%20%7C%201.20-blue)
+[![Based on XDJ-RX3 Toolkit 1.1.1](https://img.shields.io/badge/based%20on-XDJ--RX3%20Toolkit%201.1.1-ff5c00)](https://github.com/Tratosca/rx3-toolkit)
+[![License MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-green)](LICENSE)
 
-<p align="center"><a href="https://buymeacoffee.com/tratosca"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy me a coffee"></a></p>
+[What is new](#what-is-new-here) · [Features](#features) · [Install](#install) · [On the RX3](#on-the-rx3) · [Back to stock](#back-to-stock) · [How it works](#how-it-works) · [Safety](#safety) · [FAQ](#faq) · [Source code](#source-code) · [Developers](#developers)
 
-<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="The RX3 screen with the STEMS panel open: on deck 1 VOCAL is cut while INST and DRUMS keep playing. Deck 2 plays a track without stems (NO STEMS)."></p>
+**English** · [Italiano](README.it.md) · [Français](README.fr.md)
 
-<p align="center">
-  <a href="#stems">Stems</a> |
-  <a href="#mixing-in-key">Mixing in key</a> |
-  <a href="#samples">Samples</a> |
-  <a href="#beat-jump">Beat Jump</a> |
-  <a href="#browse">BROWSE</a> |
-  <a href="#prepare-your-usb-drive">Prepare</a> |
-  <a href="#on-the-rx3">On the RX3</a> |
-  <a href="#back-to-stock">Back to stock</a> |
-  <a href="#faq">FAQ</a>
-</p>
+<img src="docs/images/deck-overview.png" width="860" alt="Four screens of the RX3: the STEMS tab and the BROWSE list, each in the dark and in the light theme.">
 
-Features the XDJ-RX3 never had, running on the player itself, with no laptop in the booth. Stems, key shift, samples, better Beat Jump, a third column in BROWSE, EQ cut in BEAT FX like on real DJMs, and more.
+</div>
 
-The desktop app prepares your rekordbox USB drive: stems, samples, your logo and the mods you choose. Plug the drive into the RX3 and the mods run in the player's memory. Your music is not changed. On the touchscreen, KEY and STEMS take the places of ZOOM and GRID, and SAMPLES takes STATUS. Everything else on the player works as usual.
+> [!CAUTION]
+> This is an unofficial mod and it can crash the player. So far this version has run in the emulator with firmware 1.20, not on a real XDJ-RX3. Try it at home first. **Use it at your own risk.**
 
-## Stems
+The mod starts from your rekordbox USB drive and runs in the player's memory. It does not flash the firmware, and nothing is written to the RX3. Restart without the drive and the player is stock again.
+
+It is built on [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit) by Tratosca. The look follows [AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods) by Kyle Hosman, redrawn for the RX3 with code of its own.
+
+## What is new here
+
+Compared with XDJ-RX3 Toolkit 1.1.1:
+
+| | Before | Here |
+|:--|:--|:--|
+| **STEMS tab** | Three large coloured buttons | Thin buttons in the colour of each part. Under them, the whole track as that part plays it, with the deck's position |
+| **Order of the parts** | INST, VOCAL, DRUMS | VOCAL, INST, DRUMS, on the screen and on the pads |
+| **Deck waveform** | Follows the parts in the usual colours, when the stem file holds waveforms | One part alone gives the waveform its shape and its colour, with any stem file. Everything cut turns it grey |
+| **BROWSE** | A third column beside the stock two | A list in columns with headings, the number of tracks, the key always last and a mark on tracks with stems |
+| **Light theme** | White panels, dark waveform | Every screen turns light, the waveform too |
+| **Waveform background** | A gradient | One plain colour, in LIGHT and in DARK |
+| **Load on the player** | Cutting a part could make two decks crackle | Cutting a part takes about a tenth of the time |
+
+Several bugs are fixed too, among them a crash when loading from BROWSE and a start with every icon missing. The [changelog](CHANGELOG.md) has them all.
+
+## Features
+
+| Mod | What it does |
+|:--|:--|
+| [**Stems**](#stems) | VOCAL, INST and DRUMS on the screen and on the pads, with a waveform for each part |
+| [**BROWSE in columns**](#browse) | Title, artist, a column you choose and the key, sorted with a tap |
+| [**Light theme**](#light-theme) | A light screen for bright rooms, waveform included |
+| [**Mixing in key**](#mixing-in-key) | Key Shift, Key Sync, Enhanced Key Match and Heard key |
+| [**Samples**](#samples) | Eight of your own sounds on the pads |
+| [**Beat Jump**](#beat-jump) | Jumps of 32 beats, with no wait between them |
+| [**Screen and extras**](#screen-and-extras) | Logo, hidden titles, FX FREQUENCY, Now playing and TOUCH CUE |
+| [**RX3 TOOLKIT menu**](#the-rx3-toolkit-menu) | Every mod ON or OFF, with its settings, on the player |
+
+### Stems
 
 The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **INST** (everything else, bass included). Your computer does the separation before the set.
 
+<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="The RX3 screen with the STEMS panel open: on deck 1 VOCAL is cut while INST and DRUMS keep playing. Deck 2 plays a track without stems (NO STEMS)."></p>
+
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
-- In **SLIP LOOP** pad mode, pad **5** is INST (red), **6** VOCAL (green), **7** DRUMS (blue). Pad 8 keeps its loop.
+- In **SLIP LOOP** pad mode, pad **5** is VOCAL (green), **6** INST (red), **7** DRUMS (blue). Pad 8 keeps its loop.
 - For an echo out, set **STEM PADS** to **CUT 1-3 + ECHO 5-7** in the app or in **MENU (UTILITY)**. Pads **5** to **7** then cut a part with a one-beat echo that fades out in time.
-- The Blue, RGB or 3Band waveform follows the parts you have on.
+- The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it takes its colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
 - If a track's stems cannot be loaded, the panel shows **STEMS ERR** and the track plays normally ([why](#faq)).
 
+<p align="center"><img src="docs/images/deck-stems-alone.png" width="640" alt="Deck 1 plays the vocal alone and its waveform is green. Deck 2 plays the drums alone and its waveform is blue. The parts that are cut are grey."></p>
+
 [Stems guide](docs/guides/en/stems.md)
 
-## Mixing in key
+### BROWSE
+
+The track list is set out in columns, with the key always in sight, colours for Energy Boost moves and a search that ignores accents.
+
+<p align="center"><img src="docs/images/deck-browse.png" width="640" alt="The BROWSE track list in columns: Preview, Track with the number of tracks, Artist, BPM and Key. Three small bars mark the tracks that have stems."></p>
+
+- **Third BROWSE column** *(optional)*: BPM, artist, duration or rating. The Camelot key has a column of its own at the end.
+- **Tap a column heading to sort**, tap again to reverse. The active heading turns blue.
+- Three small bars mark the tracks that have stems on the drive.
+- With **Enhanced Key Match**, the colours compare each track with the MASTER deck (see [Mixing in key](#mixing-in-key)).
+- **Accent-insensitive search** *(optional)*: "NINO" finds "NIÑO".
+
+[BROWSE guide](docs/guides/en/browse.md)
+
+### Light theme
+
+A light screen that stays easy to read in bright rooms and outdoors. The waveforms, the lists and UTILITY turn light too, in Blue, RGB and 3Band.
+
+<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="The main screen in the light theme, with two tracks playing and the STEMS tab open on both decks."></p>
+
+<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="The BROWSE track list in the light theme."></p>
+
+The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at any time, and so does **DISPLAY MODE** in UTILITY. Track colours, stems and cue points keep their meaning in both.
+
+### Mixing in key
 
 The RX3 shows each track's key. Now it can change it, and find the shift that fits.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in 1A, deck 2 in 4A with KEY SYNC -2 offered next to its key."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in 12A, deck 2 in 5A with KEY SYNC +1 offered next to its key."></p>
 
 - **Key Shift**: tap **KEY**, then **-1** / **+1** to move a deck by semitones, up to 12 either way. Tap the key in the middle to go back to the original key.
 - **Key Sync**: on the deck that is not MASTER, a **KEY SYNC** button offers the smallest shift that puts it in key with the MASTER deck. 
@@ -63,11 +109,11 @@ You set the Key Sync range (1 to 12 semitones) and mode, and the Energy Boost ru
 
 [Mixing in key guide](docs/guides/en/harmonic-mixing.md)
 
-## Samples
+### Samples
 
 The pads play your own sounds, loaded from the drive.
 
-<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="The SAMPLES tab open: a blue bar sets the bank volume, shown as VOL 70."></p>
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="The SAMPLES tab open: a blue bar sets the bank volume, shown as VOL 50."></p>
 
 - Up to eight of your own sounds on the performance pads, eight seconds each.
 - Each pad has its own mode (once, while held, loop or **Play/stop**, where a second press stops it early), level and colour.
@@ -77,7 +123,7 @@ The pads play your own sounds, loaded from the drive.
 
 [Samples guide](docs/guides/en/samples.md)
 
-## Beat Jump
+### Beat Jump
 
 Beat Jump reaches 32 beats instead of 8, and answers every press without waiting.
 
@@ -85,36 +131,25 @@ Beat Jump reaches 32 beats instead of 8, and answers every press without waiting
 - **Immediate Beat Jump**: repeated presses jump at once instead of waiting for the next quantized step.
 - **Other "under the hood shenanigans" for better Beat Jumps** with much more reactivity than stock, as in Serato.
 
-## BROWSE
-
-The track list gets a third column, colours for Energy Boost moves and a search that ignores accents.
-
-<p align="center"><img src="docs/images/deck-browse.png" width="640" alt="BROWSE TRACK list with the third column on KEY. Against the MASTER deck in 1A, the icon before each artist is green for a compatible key, yellow for a +2 Energy Boost move and red for +4."></p>
-
-- **Third BROWSE column** *(optional)*: BPM, Camelot key, artist, duration or rating. 
-- **Tap a column heading to sort alphabetically**, tap again to reverse.
-- With **Enhanced Key Match**, the colours compare each track with the MASTER deck (see [Mixing in key](#mixing-in-key)).
-- **Accent-insensitive search** *(optional)*: "NINO" finds "NIÑO".
-
-[BROWSE guide](docs/guides/en/browse.md)
-
-## Screen and extras
+### Screen and extras
 
 Smaller additions to the RX3. All optional, all off until you pick them:
 
 | | |
 | --- | --- |
 | **Logo** | Your image on the RX3 main screen ([guide](docs/guides/en/logo.md)). |
-| **Light theme** | The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT. |
 | **Asshole mode** | Tap the eye before a deck's title to hide or show it. Don't be that DJ, please. |
 | **FX FREQUENCY** | Chooses which bands the BEAT FX processes ([guide](docs/guides/en/fx-frequency.md)). The SPACE, DUB ECHO and SWEEP COLOR FX buttons become LOW, MID and HIGH. |
 | **Now playing** | Sends each deck's title, BPM, tempo and on-air state to a computer on the rear USB-B port ([guide](docs/guides/en/now-playing.md)). |
 | **TOUCH CUE** | With NEEDLE LOCK on, touch the waveform of a playing deck to hear that point in your headphones, while the deck keeps playing for the room ([guide](docs/guides/en/touch-cue.md)). |
 
+### When something goes wrong
 
-## The RX3 TOOLKIT menu
+**Troubleshooting report** *(optional)* saves what each mod did to `RX3_RUNTIME/session.txt` on the drive. Leave it off for sets, and turn it on when you look into a problem.
 
-<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: each mod ON, with the Energy Boost rules, the Key Sync range and mode, and the third column set to KEY."></p>
+### The RX3 TOOLKIT menu
+
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: each mod ON, with the Energy Boost rules, the Key Sync range and mode, and the third column set to BPM."></p>
 
 Hold **MENU (UTILITY)** and scroll to the end. **RX3 TOOLKIT** shows the version, then every mod on the drive, **ON** or **OFF**, with its settings.
 
@@ -122,53 +157,40 @@ Hold **MENU (UTILITY)** and scroll to the end. **RX3 TOOLKIT** shows the version
 - Turning a mod ON or OFF, or changing the third BROWSE column or the stem pads, reads **AFTER REPLUG** until you plug the drive in again, which [stops the music](#on-the-rx3).
 - Your choices are saved on the drive.
 
-## What you need
+## Install
 
-- An XDJ-RX3 on firmware **1.19 or 1.20**. Other versions are not supported.
-- A Mac, Windows or Linux computer (on Linux, install `libwebkit2gtk`). Stem preparation also needs Python 3.10 to 3.13 from [python.org](https://www.python.org/downloads/) (3.12 at most on Intel Macs). Plan an internet connection for the first download and about 1.5 GB of space.
-- A rekordbox USB drive (FAT32 or exFAT) with room for the stems. Start with a spare drive and a short playlist.
-
-## Before a gig
-
-- **Plugging in the mod drive stops the music**: do it before you play, never mid-set.
-- Try your drive at home first, and keep a stock rekordbox drive in your bag.
-- **The mod can crash**, including mid-set ([what happens then](#faq)).
-- An unofficial mod may affect your warranty ([FAQ](#faq)). You are responsible for the rights to the music you prepare and play.
-  
-## Prepare your USB drive
+You need an XDJ-RX3 on firmware **1.19 or 1.20**, a rekordbox USB drive (FAT32 or exFAT) and a computer. Start with a spare drive and a short playlist.
 
 ### 1. Check the firmware
 
 Without the drive, switch the RX3 on, hold **MENU (UTILITY)** and scroll to the version. Anything other than **1.19** or **1.20**: stop here and update ([AlphaTheta's firmware page](https://support.alphatheta.com/en-US/articles/5097637194137?product=4416587179673)).
 
-### 2. Export and pick the drive
+### 2. Prepare the stems *(optional)*
 
-Export a playlist from rekordbox to the USB drive and close rekordbox. Download the app from [Releases](../../releases), open it and pick **the drive itself**, not its `PIONEER` or `Contents` folder. The app's **Tutorial** walks you through the same steps, in English or French.
-
-### 3. Prepare stems *(optional)*
+Use the desktop app of [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit/releases). The stem files are the same, so the ones you already have work here.
 
 <p align="center"><img src="docs/images/app-stems.png" width="640" alt="The Stems preview in the app: a track's waveform with Original, INST, VOCAL and DRUMS buttons."></p>
 
-1. Open **Stems** and choose a playlist (from the drive or a rekordbox Library XML).
-2. The first time, click **Install stem preparation tools** (a one-time download).
-3. Click **Prepare stems** and keep the computer awake until the playlist is done.
-4. Listen to a few tracks in the preview: switch between Original, INST, VOCAL and DRUMS and check the timing.
+1. Export a playlist from rekordbox to the drive and close rekordbox.
+2. Open the app, pick the drive, open **Stems** and choose the playlist.
+3. Click **Prepare stems** and wait for the end. Each track gets one file in `RX3_STEMS`.
 
-Each track gets one file in `RX3_STEMS` on the drive.
+Sample banks come from the same app.
 
-### 4. Choose your mods
+### 3. Build the mod
 
-In **Modules**, switch on what you want. Some mods are on by default, and any mod they depend on is switched on automatically.
+There is no ready-made download of this version. It is built from this repository, on Linux, macOS or WSL:
 
-- **Samples**: build a bank, add sounds, set each pad's excerpt, level, colour and mode, try it in **Play pads**, then click **Save to USB drive**.
-- **Logo**: choose an image and frame it in the preview.
-- **Troubleshooting report**: leave it off for sets. Turn it on if you need a report for an issue.
+```sh
+make autoexec KEY=/path/to/aes256.key FIRMWARE=1.20 \
+    MODULES="stems browse-columns theme-white keyshift beatjump-32bars beatjump-no-quantize decoder-sleep"
+```
 
-### 5. Install the mod
+[Building](#building) lists what it needs. Without `MODULES`, you get the mods that are on by default. The key is yours to provide. It never goes into this repository.
 
-Open **Install the mod** and check the recap: drive, mods, logo, and whether stems and samples are already on the drive. Installing does not prepare stems or save samples for you.
+### 4. Copy it to the drive
 
-The first time, read and accept the terms so the app can get the encryption key it needs ([what it downloads](#faq)). Then install, and eject the drive properly.
+Copy `build/autoexec.bin` to the top folder of the drive and eject it properly. Keep a copy of the `autoexec.bin` that was there. **Install the mod** in the desktop app puts the original version back.
 
 ```text
 USB drive/
@@ -197,6 +219,22 @@ USB drive/
 4. Power on.
 
 Unplugging the drive while the RX3 is on does not stop the mod: power it off.
+
+## How it works
+
+- **The drive starts the mod.** The player looks for a maintenance file on every drive you plug in. That file is `autoexec.bin`, and it holds the mods.
+- **The player restarts once.** It comes back within seconds with the mods loaded in its memory. Its own software stays as it was.
+- **Each mod is separate.** You choose them when you build, and you switch them ON or OFF on the player.
+- **Stems are made on the computer.** The RX3 only loads and mixes them, through its own audio path. Tempo, key and scratching work on them as on the full track.
+- **Nothing from the player is in here.** No firmware, no key, no manufacturer files. See the [legal position](LEGAL.md).
+
+## Safety
+
+- **Plugging in the mod drive stops the music.** Do it before you play, never mid-set.
+- **SHIFT keeps the player stock.** Hold it on either deck while you plug the drive in.
+- **Crashes are contained.** The player restarts by itself. A second crash within ten minutes starts it without the mods.
+- **Keep a stock rekordbox drive in your bag**, and try your own drive at home first.
+- An unofficial mod may affect your warranty ([FAQ](#faq)). You are responsible for the rights to the music you prepare and play.
 
 ## FAQ
 
@@ -259,7 +297,7 @@ A mod you switch OFF in the RX3 TOOLKIT menu stays off on that drive, even after
 <details>
 <summary><b>How do I use the drive for ordinary rekordbox sets again?</b></summary>
 
-In the app, use **Remove modules from this USB drive**. Your music, stems and samples stay on it.
+Delete `autoexec.bin` from the drive, or use **Remove modules from this USB drive** in the app. Your music, stems and samples stay on it.
 
 </details>
 
@@ -273,7 +311,7 @@ Separation models are far too heavy for the RX3. Your computer prepares the file
 <details>
 <summary><b>What if I update the RX3 firmware?</b></summary>
 
-Check the supported versions in [What you need](#what-you-need) first. Start once without the mod drive, then install the mod again with the app.
+Check the supported versions in [Install](#install) first. Start once without the mod drive, then build the mod again for that version.
 
 </details>
 
@@ -284,21 +322,62 @@ No, except the optional Now playing mod, which sends track and deck status to a 
 
 </details>
 
-## More
+## Source code
 
-| | |
-| --- | --- |
+| Path | What |
+|:--|:--|
+| [`mod/modules/stems/`](mod/modules/stems) | Stems: loading, mixing, the STEMS tab, the pads and the waveform |
+| [`mod/modules/browse-columns/`](mod/modules/browse-columns) | The BROWSE list in columns |
+| [`mod/modules/theme-white/`](mod/modules/theme-white) | The light theme |
+| [`mod/modules/core/`](mod/modules/core) | What every mod shares: screen, text, pictures, pads, audio |
+| [`mod/modules/`](mod/modules) | All the other mods, one folder each with its own README |
+| [`app/`](app) | The desktop app and the code that builds `autoexec.bin` |
+| [`scripts/emulator/`](scripts/emulator) | Running the mod in the emulator, with an invented drive |
+| [`tests/`](tests) | The tests, which need neither a player nor a key |
+
+| Read | For |
+|:--|:--|
 | [User guides](docs/guides/README.md) | Each feature step by step, in English and French |
-| [Module reference](mod/modules) | Technical details and limits of each module |
-| [Roadmap](https://github.com/users/Tratosca/projects/1) | What is coming next |
-| [Changelog](CHANGELOG.md) | What changed in each release |
-| [Contributing](CONTRIBUTING.md) | Building, testing and adding modules |
-| [Legal position](LEGAL.md) | Software, sources, keys and distribution |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How a module is made, and the checks before a change |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, release by release |
+| [`CLAUDE.md`](CLAUDE.md) | Where the work stands and how to pick it up (in Italian) |
 
-Found a problem? Open an [issue](../../issues) with your firmware version, app version, the mods you chose and what you pressed. Turn on **Troubleshooting report** and attach `RX3_RUNTIME/session.txt` from the drive. Never attach your encryption key, firmware files or music.
+## Developers
+
+### Building
+
+On Ubuntu, or Ubuntu in WSL:
+
+```sh
+sudo apt install clang lld make python3 python3-venv
+python3 -m venv .venv && . .venv/bin/activate
+python -m pip install -r requirements.txt
+make hook
+```
+
+`make hook` compiles the mods for the player. `make test` runs the tests, and some of them also need Node, FFmpeg and `file`. `make app` opens the desktop app from the source.
+
+### Trying it without an RX3
+
+The [XDJ-RX3 emulator](https://github.com/stegilamusic/xdj-rx3-emu) runs the real player on a computer. [`scripts/emulator`](scripts/emulator) puts the mod on a test copy of it and drives the screen from a script. The pictures on this page were made that way, with invented tracks.
+
+### Following the original
+
+```sh
+git remote add upstream https://github.com/Tratosca/rx3-toolkit
+git fetch upstream --tags
+git merge upstream/main
+```
+
+The whole history of XDJ-RX3 Toolkit is here, so its updates merge as usual.
+
+## Credits
+
+- **[XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit)** by Tratosca: the mod this one is built on.
+- **[AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods)** by Kyle Hosman: the look of the stems, the browser and the Day theme. No code or picture was taken from it.
 
 ## License
 
-[Mozilla Public License 2.0](LICENSE). Third-party software is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Encryption keys, manufacturer software and music are not included.
+[Mozilla Public License 2.0](LICENSE), as the original. Third-party software is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Encryption keys, manufacturer software and music are not included.
 
-Pioneer DJ, AlphaTheta, rekordbox and XDJ-RX3 are trademarks of their respective owners, used here to identify compatible products. Thanks to everyone who documented the RX3, tested early versions and shared ideas.
+Pioneer DJ, AlphaTheta, rekordbox and XDJ-RX3 are trademarks of their respective owners, used here to identify compatible products. This project is not affiliated with them.
