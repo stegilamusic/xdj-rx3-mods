@@ -16,7 +16,7 @@ Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **M
 
 ## Key Shift : transposer par demi-tons
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en 12A, le deck 2 en 5A avec KEY SYNC +1 proposé à côté de sa tonalité."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en 11A avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en 4A comme MASTER."></p>
 
 1. Touchez **KEY** sur l'écran (à la place de ZOOM).
 2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. La tonalité au centre suit, par exemple `8A (-2)`.
@@ -37,7 +37,7 @@ Deux réglages, dans l'application ou sur la platine :
 
 ## Key Match amélioré : plus de couleurs dans BROWSE
 
-<p align="center"><img src="../../images/deck-browse.png" width="720" alt="BROWSE avec la troisième colonne sur KEY. Par rapport au deck MASTER en 1A, l'icône devant chaque artiste est verte pour une tonalité compatible, jaune pour un Energy Boost +2 et rouge pour +4."></p>
+<p align="center"><img src="../../images/deck-browse.png" width="720" alt="La liste des morceaux de BROWSE avec les colonnes BPM et Key. Les morceaux chargés sur les decks sont en vert."></p>
 
 Le RX3 marque déjà en vert les morceaux compatibles dans BROWSE. Key Match amélioré ajoute les Energy Boost que vous cochez dans l'application :
 

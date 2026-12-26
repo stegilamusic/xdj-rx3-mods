@@ -18,7 +18,7 @@ Il firmware di riferimento è l'**1.20**.
 - **BROWSE**: lista a colonne, numero di brani, tonalità sempre in fondo, tre barrette sui brani con gli stems, centrate in verticale.
 - **Tema chiaro**: rifatto su tutte le schermate, onde comprese. Sfondo delle onde a tinta unita in entrambi i temi.
 - **Errori corretti**: elencati in `CHANGELOG.md` sotto `## Unreleased`.
-- **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, immagini rifatte con brani inventati.
+- **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, schermate del lettore con brani veri e onde 3Band, in entrambi i temi.
 
 ## Scelte da rispettare
 
@@ -67,4 +67,8 @@ make autoexec CC=clang KEY=/percorso/aes256.key FIRMWARE=1.20 \
 
 ## Mai nel repository
 
-Chiave `aes256.key`, firmware, `autoexec.bin`, musica, titoli, copertine o stems veri, nemmeno nelle schermate. Per le immagini usa la chiavetta inventata di `scripts/emulator/make_drive.py`. Prima di ogni push: `make preflight`.
+Chiave `aes256.key`, firmware, `autoexec.bin`, musica o stems veri.
+
+Le schermate in `docs/images/deck-*.png` mostrano titoli e copertine veri, su richiesta del proprietario, perché il repository è privato. Prima di renderlo pubblico chiedigli se rifarle con la chiavetta inventata di `scripts/emulator/make_drive.py`. La parte DRUMS delle schermate è stata ricavata dal brano solo per le foto: i suoi file `.rx3stem` hanno la sola voce.
+
+Prima di ogni push: `make preflight`.

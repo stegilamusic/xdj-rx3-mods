@@ -31,7 +31,7 @@ Then make sure the **Stems** module is on in **Modules** (it is by default) and 
 
 ## On the RX3
 
-<p align="center"><img src="../../images/deck-stems.png" width="720" alt="The RX3 screen with STEMS open: on deck 1 VOCAL is cut and grey while INST and DRUMS play, each with its own waveform. Deck 2 plays a track without stems and shows NO STEMS."></p>
+<p align="center"><img src="../../images/deck-stems.png" width="720" alt="The RX3 screen with STEMS open: on deck 1 VOCAL is cut and grey while INST and DRUMS play, each with its own waveform. On deck 2 all three parts play."></p>
 
 | To | Do |
 | --- | --- |

@@ -17,7 +17,7 @@
 
 <p align="center"><a href="https://buymeacoffee.com/tratosca"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Offrez-moi un café"></a></p>
 
-<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="L'écran du RX3 avec le panneau STEMS ouvert : sur le deck 1, VOCAL est coupé pendant que INST et DRUMS continuent. Le deck 2 joue un morceau sans stems (NO STEMS)."></p>
+<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="L'écran du RX3 avec le panneau STEMS ouvert et les waveforms 3Band : sur le deck 1, VOCAL est coupé et gris pendant que INST et DRUMS continuent. Sur le deck 2, les trois parties jouent."></p>
 
 <p align="center">
   <a href="#stems">Stems</a> |
@@ -52,7 +52,7 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 
 Le RX3 affiche la tonalité de chaque morceau. Il peut maintenant la changer, et trouver la transposition qui tombe juste.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en 12A, le deck 2 en 5A avec KEY SYNC +1 proposé à côté de sa tonalité."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en 11A avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en 4A comme MASTER."></p>
 
 - **Key Shift** : touchez **KEY**, puis **-1** / **+1** pour transposer un deck par demi-tons, jusqu'à 12 dans chaque sens. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 - **Key Sync** : sur le deck qui n'est pas MASTER, un bouton **KEY SYNC** propose la plus petite transposition qui l'accorde avec le deck MASTER.

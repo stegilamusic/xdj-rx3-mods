@@ -31,7 +31,7 @@ Vérifiez ensuite que le module **Stems** est activé dans **Modules** (il l'est
 
 ## Sur le RX3
 
-<p align="center"><img src="../../images/deck-stems.png" width="720" alt="L'écran du RX3 avec STEMS ouvert : sur le deck 1, VOCAL est coupé et gris, INST et DRUMS jouent, chacun avec sa forme d'onde. Le deck 2 joue un morceau sans stems et affiche NO STEMS."></p>
+<p align="center"><img src="../../images/deck-stems.png" width="720" alt="L'écran du RX3 avec STEMS ouvert : sur le deck 1, VOCAL est coupé et gris, INST et DRUMS jouent, chacun avec sa forme d'onde. Sur le deck 2, les trois parties jouent."></p>
 
 | Pour | Faites |
 | --- | --- |

@@ -57,7 +57,7 @@ Several bugs are fixed too, among them a crash when loading from BROWSE and a st
 
 The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **INST** (everything else, bass included). Your computer does the separation before the set.
 
-<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="The RX3 screen with the STEMS panel open: on deck 1 VOCAL is cut while INST and DRUMS keep playing. Deck 2 plays a track without stems (NO STEMS)."></p>
+<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="The RX3 screen with the STEMS panel open and 3Band waveforms: on deck 1 VOCAL is cut and grey while INST and DRUMS keep playing. On deck 2 all three parts play."></p>
 
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
 - In **SLIP LOOP** pad mode, pad **5** is VOCAL (green), **6** INST (red), **7** DRUMS (blue). Pad 8 keeps its loop.
@@ -88,9 +88,9 @@ The track list is set out in columns, with the key always in sight, colours for 
 
 A light screen that stays easy to read in bright rooms and outdoors. The waveforms, the lists and UTILITY turn light too, in Blue, RGB and 3Band.
 
-<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="The main screen in the light theme, with two tracks playing and the STEMS tab open on both decks."></p>
+<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="The main screen in the light theme, with two tracks playing, 3Band waveforms and the STEMS tab open on both decks."></p>
 
-<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="The BROWSE track list in the light theme."></p>
+<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="The BROWSE track list in the light theme, with 3Band previews."></p>
 
 The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at any time, and so does **DISPLAY MODE** in UTILITY. Track colours, stems and cue points keep their meaning in both.
 
@@ -98,7 +98,7 @@ The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at
 
 The RX3 shows each track's key. Now it can change it, and find the shift that fits.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in 12A, deck 2 in 5A with KEY SYNC +1 offered next to its key."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in 11A with KEY SYNC -1 offered next to its key, deck 2 in 4A as MASTER."></p>
 
 - **Key Shift**: tap **KEY**, then **-1** / **+1** to move a deck by semitones, up to 12 either way. Tap the key in the middle to go back to the original key.
 - **Key Sync**: on the deck that is not MASTER, a **KEY SYNC** button offers the smallest shift that puts it in key with the MASTER deck. 
@@ -359,7 +359,7 @@ make hook
 
 ### Trying it without an RX3
 
-The [XDJ-RX3 emulator](https://github.com/stegilamusic/xdj-rx3-emu) runs the real player on a computer. [`scripts/emulator`](scripts/emulator) puts the mod on a test copy of it and drives the screen from a script. The pictures on this page were made that way, with invented tracks.
+The [XDJ-RX3 emulator](https://github.com/stegilamusic/xdj-rx3-emu) runs the real player on a computer. [`scripts/emulator`](scripts/emulator) puts the mod on a test copy of it and drives the screen from a script. The pictures of the player on this page were made that way.
 
 ### Following the original
 

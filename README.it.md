@@ -57,7 +57,7 @@ Sono corretti anche diversi errori, tra cui un crash caricando da BROWSE e un av
 
 Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e **DRUMS**. La separazione la fa il computer prima del set.
 
-<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="Lo schermo dell'RX3 con il pannello STEMS aperto: sul deck 1 VOCAL è tagliato e grigio mentre INST e DRUMS suonano. Il deck 2 ha un brano senza stems (NO STEMS)."></p>
+<p align="center"><img src="docs/images/deck-stems.png" width="800" alt="Lo schermo dell'RX3 con il pannello STEMS aperto e le onde 3Band: sul deck 1 VOCAL è tagliato e grigio mentre INST e DRUMS suonano. Sul deck 2 suonano tutte e tre le parti."></p>
 
 - Tocca **STEMS** sullo schermo. Tocca una parte per tagliarla, toccala di nuovo per riportarla. Tienila premuta e trascina per regolarne il livello.
 - Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
@@ -89,15 +89,15 @@ La lista dei brani è a colonne, con la tonalità sempre in vista.
 
 Uno schermo chiaro che si legge bene negli ambienti luminosi e all'aperto. Diventano chiare anche le forme d'onda, le liste e UTILITY, in Blue, RGB e 3Band.
 
-<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="La schermata principale con il tema chiaro, due brani in play e il pannello STEMS aperto su entrambi i deck."></p>
+<p align="center"><img src="docs/images/deck-stems-light.png" width="640" alt="La schermata principale con il tema chiaro, due brani in play, le onde 3Band e il pannello STEMS aperto su entrambi i deck."></p>
 
-<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="La lista dei brani con il tema chiaro."></p>
+<p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="La lista dei brani con il tema chiaro e le anteprime 3Band."></p>
 
 L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in qualsiasi momento, e così **DISPLAY MODE** in UTILITY. I colori di brani, stems e cue mantengono il loro significato.
 
 ### Mix in tonalità
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in 12A, il deck 2 in 5A con KEY SYNC +1 proposto accanto alla tonalità."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in 11A con KEY SYNC -1 proposto accanto alla tonalità, il deck 2 in 4A come MASTER."></p>
 
 - **Key Shift**: tocca **KEY**, poi **-1** o **+1** per spostare il deck di un semitono, fino a 12 per parte. Toccando la tonalità al centro torni all'originale.
 - **Key Sync**: sul deck che non è MASTER, il pulsante **KEY SYNC** propone lo spostamento più piccolo che lo mette in tonalità con il MASTER.
@@ -299,7 +299,7 @@ make hook
 
 `make hook` compila le mod per il lettore. `make test` esegue i test, e alcuni richiedono anche Node, FFmpeg e `file`. `make app` apre l'app per computer dal codice.
 
-**Senza un RX3**: l'[emulatore dell'XDJ-RX3](https://github.com/stegilamusic/xdj-rx3-emu) fa girare il software vero del lettore. [`scripts/emulator`](scripts/emulator) mette la mod su una copia di prova e comanda lo schermo da uno script. Le immagini di questa pagina sono fatte così, con brani inventati.
+**Senza un RX3**: l'[emulatore dell'XDJ-RX3](https://github.com/stegilamusic/xdj-rx3-emu) fa girare il software vero del lettore. [`scripts/emulator`](scripts/emulator) mette la mod su una copia di prova e comanda lo schermo da uno script. Le schermate del lettore in questa pagina sono fatte così.
 
 **Aggiornamenti dell'originale**: la storia di XDJ-RX3 Toolkit è tutta qui, quindi si uniscono normalmente.
 

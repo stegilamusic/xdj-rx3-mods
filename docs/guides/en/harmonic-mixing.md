@@ -16,7 +16,7 @@ Four modules work together. Turn on the ones you want in **Modules > Harmonic mi
 
 ## Key Shift: move a track by semitones
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in 12A, deck 2 in 5A with KEY SYNC +1 offered next to its key."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in 11A with KEY SYNC -1 offered next to its key, deck 2 in 4A as MASTER."></p>
 
 1. Tap **KEY** on the touchscreen (where ZOOM used to be).
 2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. The key in the middle follows, for example `8A (-2)`.
@@ -37,7 +37,7 @@ Two settings, in the app or on the deck:
 
 ## Enhanced Key Match: more colours in BROWSE
 
-<p align="center"><img src="../../images/deck-browse.png" width="720" alt="BROWSE with the third column on KEY. Against the MASTER deck in 1A, the icon before each artist is green for a compatible key, yellow for a +2 Energy Boost and red for +4."></p>
+<p align="center"><img src="../../images/deck-browse.png" width="720" alt="The BROWSE track list with the BPM and Key columns. The tracks loaded on the decks are in green."></p>
 
 The RX3 already marks compatible tracks in green in BROWSE. Enhanced Key Match adds the Energy Boost moves you tick in the app:
 
