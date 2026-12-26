@@ -45,8 +45,8 @@ static void setup(void) {
 class BrowsePerformanceTests(unittest.TestCase):
     run_units = test_framework.FrameworkTests.run_units
 
-    def run_case(self, body):
-        self.run_units(HARNESS + '\nint main(void){setup();\n' + body + '\nreturn 0;}\n',
+    def run_case(self, body, helpers=''):
+        self.run_units(HARNESS + helpers + '\nint main(void){setup();\n' + body + '\nreturn 0;}\n',
                        [], flags=('-Wno-unused-function',))
 
     def test_overlapping_viewports_query_only_entering_tracks(self):
@@ -159,6 +159,40 @@ invalidate_metadata();bind();fetch(7,0);rx3_browse_get_metrics(&m);
 assert(m.scopes==2 && m.misses==2 && m.field_queries==2);
 ''')
 
+    def test_export_strings_become_utf8_paths(self):
+        self.run_case(r'''
+char out[64];
+/* Short ASCII: an odd first byte, its size doubled plus one, itself included. */
+static const uint8_t brief[]={(5<<1)|1,'/','a','.','m'};
+local_text(out,sizeof(out),brief);assert(!strcmp(out,"/a.m"));
+static const uint8_t ascii[]={0x40,8,0,0,'/','b','.','x'};
+local_text(out,sizeof(out),ascii);assert(!strcmp(out,"/b.x"));
+/* UTF-16LE: an accent, a kana and a pair outside the first plane. */
+static const uint8_t wide[]={0x90,14,0,0,'/',0,0xe9,0,0x42,0x30,0x3d,0xd8,0x00,0xde};
+local_text(out,sizeof(out),wide);
+assert(!strcmp(out,"/\xc3\xa9\xe3\x81\x82\xf0\x9f\x98\x80"));
+/* What does not fit, holds a zero or is of an unknown kind is no path. */
+char tight[4];local_text(tight,sizeof(tight),ascii);assert(!tight[0]);
+static const uint8_t broken[]={0x40,8,0,0,'/',0,'.','x'},other[]={0x20,8,0,0,'/','b','.','x'};
+local_text(out,sizeof(out),broken);assert(!out[0]);
+local_text(out,sizeof(out),other);assert(!out[0]);
+static const uint8_t none[]={0x40,2,0,0};local_text(out,sizeof(out),none);assert(!out[0]);
+''')
+
+    def test_one_mark_is_kept_and_leaves_with_its_module(self):
+        self.run_case(r'''
+static const char a,b;
+static const struct rx3_browse_mark empty={0},many={.present=has_package,.count=RX3_BROWSE_MARK_TILES+1u};
+static const struct rx3_browse_mark first={.present=has_package,.count=3},second={.present=has_package,.count=1};
+assert(!rx3_browse.mark());
+assert(!rx3_browse_owned.mark(&a,&empty) && !rx3_browse_owned.mark(&a,&many) && !rx3_browse_owned.mark(0,&first));
+assert(rx3_browse_owned.mark(&a,&first) && rx3_browse.mark()==&first);
+assert(!rx3_browse_owned.mark(&b,&second));
+rx3_browse_owned.unregister_owner(&b);assert(rx3_browse.mark()==&first);
+rx3_browse_owned.unregister_owner(&a);assert(!rx3_browse.mark());
+assert(rx3_browse_owned.mark(&b,&second) && rx3_browse.mark()==&second);
+''', helpers='static int has_package(const char *path){return path[0]==47;}\n')
+
     def test_local_page_copies_metadata_and_never_frees_static_numeric_input(self):
         code = HARNESS + r'''
 static unsigned selection,closed,names_freed,local_requests;
@@ -173,7 +207,10 @@ static void *select_row(int *e,const char *t,const char *idx,unsigned a,unsigned
  assert(!a && !b && !c && n==1 && **id==42);*e=0;selection++;return &context;
 }
 static void *next_row(void *s,int *e){assert(s==&context);*e=0;return &context;}
-static void *column_value(void *r,unsigned n){assert(r==&context);return n==8?&bpm:n==9?&length:&artist;}
+static const uint8_t path_text[]={(5<<1)|1,'/','a','.','m'};
+static unsigned looks,packaged;
+static int has_package(const char *path){assert(!strcmp(path,"/a.m"));looks++;return (int)packaged;}
+static void *column_value(void *r,unsigned n){assert(r==&context);if(n==1)return (void *)path_text;return n==8?&bpm:n==9?&length:&artist;}
 static int close_row(void *s){assert(s==&context);closed++;return 0;}
 static unsigned key_local(unsigned id,unsigned drive){assert(id==42 && (drive==2 || drive==3));local_requests++;return drive==2?9:0;}
 static int artist_text(unsigned t,unsigned aid,unsigned id,uint16_t **name,unsigned kind,unsigned drive) {
@@ -181,43 +218,54 @@ static int artist_text(unsigned t,unsigned aid,unsigned id,uint16_t **name,unsig
 }
 static void free_artist(void *p){assert(p==artist_name);names_freed++;}
 static unsigned wanted_field;
-static void wants(unsigned *field,unsigned *kept){*field=wanted_field;*kept=0;}
+static int wants_key;
+static void wants(unsigned *field,unsigned *kept,int *keyed){*field=wanted_field;*kept=0;*keyed=wants_key;}
 int main(void) {
  setup();original_local_page=server_page;original_local_record=server_original;
  edb_select=select_row;edb_next=next_row;edb_column=column_value;edb_close=close_row;
  table_string=artist_text;edb_free=free_artist;local_key=key_local;
- uint32_t record[9]={42,0,0,0,4};unsigned key=99;
+ uint32_t record[9]={42,0,0,0,4};unsigned key=99,marked=1;
  /* A BPM column reads the content row only: no artist string, no key lookup. */
  struct rx3_browse_column col={0};col.wanted=wants;wanted_field=13;column=&col;
  assert(local_page_rows(&context,0)==7);
  local_record(&context,record,2,1,1,0);
  assert(selection==1 && closed==1 && names_freed==0 && local_requests==0 && !callbacks);
- assert(local_cached_values(2,42,13,value,11,other,&key));
+ assert(local_cached_values(2,42,13,value,11,other,&key,&marked));
  const uint16_t expected_bpm[]={'1','2','8','.','6',0},expected_time[]={'4',':','0','7',0};
  assert(!memcmp(value,expected_bpm,sizeof(expected_bpm)) && !memcmp(other,expected_time,sizeof(expected_time)));
+ /* No key was asked for, and none is reported as "no key". */
+ assert(key==NO_KEY && !marked);
  /* Fields the snapshot did not capture send the client to its own path. */
- assert(!local_cached_values(2,42,7,value,0,other,&key));
- assert(!local_field(10) && !local_values(database,42,10,value,0,other,&key));
- assert(!local_cached_values(2,42,15,value,0,other,&key));
+ assert(!local_cached_values(2,42,7,value,0,other,&key,&marked));
+ assert(!local_field(10) && !local_values(database,42,10,value,0,other,&key,&marked));
+ assert(!local_cached_values(2,42,15,value,0,other,&key,&marked));
  /* An artist column fetches the name. */
  wanted_field=7;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);
  assert(names_freed==1 && local_requests==0);
- assert(local_cached_values(2,42,7,value,13,other,&key) && value[0]=='D' && value[1]=='J' && other[0]=='1');
+ assert(local_cached_values(2,42,7,value,13,other,&key,&marked) && value[0]=='D' && value[1]=='J' && other[0]=='1');
  /* A key column fetches the key, including a track without one. */
  wanted_field=15;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);
- assert(local_requests==1 && local_cached_values(2,42,15,value,0,other,&key) && key==9);
+ assert(local_requests==1 && local_cached_values(2,42,15,value,0,other,&key,&marked) && key==9);
  assert(value[0]=='5' && value[1]=='A');
  assert(!requests && !key_requests && !frees); /* No DBCCmd format/free or mailbox queries. */
- assert(!local_cached_values(3,42,13,value,0,other,&key));
+ assert(!local_cached_values(3,42,13,value,0,other,&key,&marked));
  local_record(&context,record,3,1,1,0);
- assert(local_cached_values(3,42,15,value,0,other,&key) && !key && !value[0]);
+ assert(local_cached_values(3,42,15,value,0,other,&key,&marked) && !key && !value[0]);
  /* Rating bypasses a populated local snapshot and reuses the generic stream. */
  uint8_t row[532]={0};metadata_bind(&context,database,1,2,4,10,0);
  metadata_values(database,42,row,0,10,value,0,other);
  assert(requests==1 && streams==1 && drains==1 && !key_requests && !frees);
  metadata_values(database,42,row,0,10,value,0,other);assert(requests==1);
+ /* A mark asks about the track's own path, once a track and only with a column. */
+ static const struct rx3_browse_mark tiles={.present=has_package,.count=3};
+ static const char owner;assert(!looks && rx3_browse_owned.mark(&owner,&tiles));
+ wanted_field=13;wants_key=1;packaged=1;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);
+ assert(looks==1 && local_cached_values(2,42,13,value,0,other,&key,&marked) && marked && key==9);
+ packaged=0;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);
+ assert(looks==2 && local_cached_values(2,42,13,value,0,other,&key,&marked) && !marked);
+ column=0;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);assert(looks==2);column=&col;
  unsigned saved=selection;local_record(&context,record,2,2,1,0);assert(selection==saved);
- local_page_rows(&context,0);assert(!local_cached_values(2,42,13,value,0,other,&key));
+ local_page_rows(&context,0);assert(!local_cached_values(2,42,13,value,0,other,&key,&marked));
  return 0;
 }
 '''

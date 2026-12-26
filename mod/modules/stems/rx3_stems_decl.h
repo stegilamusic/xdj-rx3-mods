@@ -51,6 +51,20 @@ static float stems_pcm_gain(const struct stem_header *h)
     return gain;
 }
 
+/* A package's waveform section, validated once when the package loads. */
+struct __attribute__((packed)) rx3_wave_header {
+    char magic[8];
+    uint32_t version, size, rate, cadence, count, stride, roles, entry_size;
+    uint8_t source_hash[32], analysis_hash[32];
+    uint64_t frames;
+    uint8_t reserved[16];
+};
+struct __attribute__((packed)) rx3_wave_entry {
+    uint32_t role, stride;
+    uint64_t offset, size;
+    uint8_t hash[32], reserved[8];
+};
+
 struct stem_payload {
     const void *data;
     uint32_t format;
@@ -60,6 +74,11 @@ struct stem_payload {
     size_t block_size;
     const uint8_t *wave;
     unsigned int wave_size;
+    /* Measured from the sound, one part after the other, when `wave` does not
+       serve every display (rx3_stems_bands.h). Held by the first payload. */
+    uint8_t *bands;
+    size_t bands_size;
+    unsigned int band_columns;
 };
 
 /* A role repeating the beat before `origin`. Owned by the audio thread;
@@ -70,6 +89,25 @@ struct stems_echo_tail {
     volatile unsigned int frames;
     int origin, press, leave, leaving;
     float level;
+};
+
+/* The mix at levels that hold still. The player asks for a window of 25 frames
+   for every frame it plays, 44100 times a second on each deck, so all but one
+   of them were asked for just before: what they were and what they became is
+   kept, and only the frames new to the stretch being read are worked out. */
+#define STEMS_KEPT_FRAMES 512u
+#define STEMS_KEPT_WINDOW 128u
+#define STEMS_KEPT_NONE 0xffffffffu             /* no levels: they are 28 bits */
+struct stems_kept {
+    uint32_t levels;                            /* what the rest was made for */
+    unsigned int idle;                          /* the track plays as it is */
+    unsigned int parts;                         /* those that change anything */
+    const Short2 *pcm[3];
+    float factor[3];
+    float residual;                             /* the track's own level */
+    int origin, from, to;                       /* the first frame there is room for, and those kept */
+    float played[STEMS_KEPT_FRAMES][2];         /* left and right, as the player read them */
+    float mixed[STEMS_KEPT_FRAMES][2];
 };
 
 struct stems_deck_context {
@@ -83,12 +121,17 @@ struct stems_deck_context {
     volatile uint32_t levels;
     volatile uint32_t generation;
     volatile int armed;
+    /* Where the deck plays and how long the set is, in frames: the strip's
+       playhead. The audio thread writes the first, a load the second. */
+    volatile int position;
+    volatile unsigned int length;
     volatile unsigned int readers_active;
     float gain[4];
     float from[4];
     float target[4];
     unsigned int transition_cursor;
     unsigned int payload_count;
+    struct stems_kept kept;                     /* audio thread only */
     struct stem_payload payloads[3];
     /* A pad asks; the audio thread answers at its next block. */
     volatile unsigned int echo_request;

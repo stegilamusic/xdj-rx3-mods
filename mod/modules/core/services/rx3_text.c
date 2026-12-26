@@ -31,6 +31,26 @@ static void invalidate(void)
 const struct rx3_text_owned rx3_text_owned = {claim, release};
 const struct rx3_text_service rx3_text = {invalidate, 0};
 
+void rx3_text_ground_painted(const void *rectangle)
+{
+    const struct rx3_text_policy *current = policy;
+    if (!rectangle || !__atomic_load_n(&policy_owner, __ATOMIC_ACQUIRE) || !current ||
+        !current->ground) return;
+    const uint8_t *source = rectangle;
+    struct rx3_text_ground ground;
+    uint16_t layer;
+    uint32_t colour;
+    memcpy(&layer, source + 0x10u, sizeof(layer));
+    ground.layer = layer;
+    memcpy(ground.box, source + 0x18u, sizeof(ground.box));
+    /* A rectangle record holds red in its low byte, five, six and five bits. */
+    memcpy(&colour, source + 0x28u, sizeof(colour));
+    ground.red = (colour & 0x1fu) << 3;
+    ground.green = (colour >> 8 & 0x3fu) << 2;
+    ground.blue = (colour >> 16 & 0x1fu) << 3;
+    current->ground(&ground);
+}
+
 void rx3_text_draw_native(void *render, void *glyph,
                           void (*native_draw)(void *, void *))
 {

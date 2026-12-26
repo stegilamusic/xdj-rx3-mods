@@ -35,7 +35,7 @@ theme_white_prepare()
 theme_white_after_launch()
 {
     say "DISPLAY MODE: Utility or SHIFT + SHORTCUT switches between DARK and LIGHT"
-    say "Light images, waveform palette and Utility port: hardware validation pending"
+    say "Light images, text inks, waveform pane and Utility row: hardware validation pending"
 }
 
 register_prepare_hook theme_white_prepare

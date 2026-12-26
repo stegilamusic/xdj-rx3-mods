@@ -39,6 +39,28 @@ struct rx3_pad_tabs {
     const char *native_selected;
 };
 
+/* The strip: a row's second look. A ruled title, a thin outlined toggle per
+ * control and, under each, a lane with the whole track as that control hears it.
+ * The core owns every size and draws the position; the row supplies what only it
+ * knows. A strip is per deck, and a widget whose kind is RX3_PAD_STATUS is
+ * written on a plain plate with no lane.
+ */
+struct rx3_pad_tint {
+    uint32_t wave;                      /* RGB888, the same in both themes */
+    uint32_t edge[2], face[2];          /* dark then light: outline and label, lit ground */
+};
+struct rx3_pad_strip {
+    const uint16_t *title;
+    const struct rx3_pad_tint *(*tint)(unsigned int deck, unsigned int widget);
+    /* A new value whenever peaks() would answer differently, 0 for no lanes. */
+    unsigned int (*revision)(unsigned int deck);
+    /* Render thread, once per revision and lane width: the loudest point of each
+       of `columns` equal slices of the track, 0 to 255. Returns 0 if unknown. */
+    int (*peaks)(unsigned int deck, unsigned int widget, uint8_t *out, unsigned int columns);
+    /* The slice being played, 0 to columns-1, or -1. Any thread, no waiting. */
+    int (*playhead)(unsigned int deck, unsigned int columns);
+};
+
 /* One row of controls, declared rather than drawn.
  *
  * Nothing a feature supplies here is a coordinate. The core solves the row,
@@ -87,6 +109,8 @@ struct rx3_pad_row {
        visible panel, 0 whenever the core leaves or bypasses it. Calls with
        0 can repeat. Panel 3 replaces the native STATUS tab. */
     void (*activate)(unsigned int active);
+    /* Optional: draw and touch this row as a strip. */
+    const struct rx3_pad_strip *strip;
 };
 
 

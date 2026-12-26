@@ -18,6 +18,7 @@
 #include "../services/rx3_images.h"
 #include "rx3_pad_layout.h"
 #include "rx3_pad_atlas.h"
+#include "rx3_pad_strip.h"
 #include "rx3_pad_widgets.h"
 
 /* What is under the finger, and whether it is still under it. */
@@ -73,6 +74,9 @@ static int pad_row_cells(const struct rx3_pad_row *row, unsigned int deck,
 
     for (i = 0; i < count; i++)
         weights[i] = row->widgets[i].weight;
+    if (row->strip)
+        /* Eleven pixels in from the left edge of either half, like the player's. */
+        return rx3_strip_cells((int)count, (int)deck * RX3_PAD_DECK_STRIDE + 11, cells);
     if (row->scope == RX3_PAD_SCOPE_SCREEN) {
         origin = RX3_PAD_SCREEN_ORIGIN;
         span = RX3_PAD_SCREEN_SPAN;
@@ -286,6 +290,108 @@ static void pad_draw_slider(void *render, const void *model, uint8_t window,
     }
 }
 
+/* One deck's strip. The picture takes the place of the pane backdrop, in the
+ * box the player gave that backdrop: 630x80, from screen x 10 on deck 1 and 640
+ * on deck 2. Two pictures per deck, because the native draw may still be reading
+ * the last one while the next is composed. */
+static uint16_t strip_pixels[2][2][RX3_STRIP_WIDTH * RX3_STRIP_HEIGHT];
+static uint8_t strip_peaks[2][RX3_PAD_CELL_MAX][RX3_STRIP_SPAN];
+static struct {
+    unsigned int revision;
+    int width[RX3_PAD_CELL_MAX], known[RX3_PAD_CELL_MAX];
+} strip_lanes[2];
+static volatile int strip_columns[2], strip_heads[2] = {-1, -1};
+
+static const uint8_t *pad_strip_lane(const struct rx3_pad_strip *strip, unsigned int deck,
+                                     unsigned int widget, int width, unsigned int revision)
+{
+    if (!revision || !strip->peaks || width < 1 || width > RX3_STRIP_SPAN) return 0;
+    if (strip_lanes[deck].revision != revision) {
+        strip_lanes[deck].revision = revision;
+        for (unsigned int i = 0; i < RX3_PAD_CELL_MAX; i++) strip_lanes[deck].width[i] = 0;
+    }
+    if (strip_lanes[deck].width[widget] != width) {
+        uint8_t *peaks = strip_peaks[deck][widget];
+        strip_lanes[deck].width[widget] = width;
+        strip_lanes[deck].known[widget] = strip->peaks(deck, widget, peaks, (unsigned int)width);
+        if (strip_lanes[deck].known[widget]) rx3_strip_normalise(peaks, (unsigned int)width);
+    }
+    return strip_lanes[deck].known[widget] ? strip_peaks[deck][widget] : 0;
+}
+
+static int pad_strip_paint(void *render, const void *model, uint8_t window,
+                           unsigned int deck, const struct rx3_pad_row *row)
+{
+    static unsigned int turn[2];
+    struct rx3_pad_cell cells[RX3_PAD_CELL_MAX];
+    struct rx3_strip_view view = {.title = row->strip->title, .playhead = -1};
+    uint16_t box[4];
+
+    memcpy(box, (const uint8_t *)model + 0x18u, sizeof(box));
+    if (deck >= 2u || box[2] - box[0] < RX3_STRIP_WIDTH - 1 || box[3] - box[1] < RX3_STRIP_HEIGHT - 1)
+        return 0;
+    view.light = rx3_image_is_light();
+    view.count = pad_row_cells(row, deck, cells);
+    view.origin = deck ? 11 : 1;
+    if (view.count <= 0) return 0;
+    unsigned int revision = row->strip->revision ? row->strip->revision(deck) : 0u;
+    int columns = cells[0].x2 - cells[0].x1 + 1;
+    if (revision && row->strip->playhead)
+        view.playhead = row->strip->playhead(deck, (unsigned int)columns);
+    for (int i = 0; i < view.count; i++) {
+        unsigned int widget = (unsigned int)i, kind = pad_widget_kind(row, deck, widget);
+        const struct rx3_pad_tint *tint = row->strip->tint ? row->strip->tint(deck, widget) : 0;
+        struct rx3_strip_cell *cell = &view.cells[i];
+        int mine = pad_press_row == row && pad_press_deck == (int)deck && pad_press_widget == i;
+        cell->label = row->caption ? row->caption(deck, widget, 0u) : 0;
+        cell->plain = kind == RX3_PAD_STATUS || !tint;
+        cell->on = !cell->plain && row->is_on && row->is_on(deck, widget, 0u);
+        cell->pressed = mine && pad_press_inside;
+        cell->level = 100u;
+        if (kind == RX3_PAD_TOGGLE_SLIDER) {
+            unsigned int maximum = row->slider_max ? row->slider_max(deck, widget) : 100u;
+            unsigned int value = row->slider_get(deck, widget);
+            cell->level = maximum ? value * 100u / maximum : 0u;
+            cell->gauge = (mine && pad_drag_active) ||
+                (row->slider_visible && row->slider_visible(deck, widget));
+        }
+        if (tint) {
+            cell->colour = tint->wave;
+            cell->edge = tint->edge[view.light ? 1 : 0];
+            cell->face = tint->face[view.light ? 1 : 0];
+        }
+        if (!cell->plain)
+            cell->peaks = pad_strip_lane(row->strip, deck, widget,
+                                         cells[i].x2 - cells[i].x1 + 1, revision);
+    }
+    turn[deck] ^= 1u;
+    uint16_t *pixels = strip_pixels[deck][turn[deck]];
+    rx3_strip_render(&view, pixels);
+    unsigned int image = rx3_images.frame(pixels, RX3_STRIP_WIDTH, RX3_STRIP_HEIGHT);
+    if (!image) return 0;
+    draw_native_image_local(render, model, window, box[0], box[1],
+                            box[0] + RX3_STRIP_WIDTH, box[1] + RX3_STRIP_HEIGHT, image);
+    strip_columns[deck] = columns;
+    strip_heads[deck] = view.playhead;
+    return 1;
+}
+
+int pad_row_moved(const struct rx3_pad_row *row)
+{
+    if (!row || !row->strip || !row->strip->playhead) return 0;
+    for (unsigned int deck = 0; deck < 2u; deck++)
+        if (strip_columns[deck] > 0 && strip_heads[deck] >= 0 &&
+            row->strip->playhead(deck, (unsigned int)strip_columns[deck]) != strip_heads[deck])
+            return 1;
+    return 0;
+}
+
+int pad_row_covers(const struct rx3_pad_row *row, int y)
+{
+    if (row && row->strip) return y >= RX3_STRIP_TOUCH_TOP && y <= RX3_STRIP_TOUCH_BOTTOM;
+    return y >= RX3_PAD_TOUCH_TOP && y <= RX3_PAD_TOUCH_BOTTOM;
+}
+
 /* One deck's half of the row. */
 void pad_row_paint(void *render, const void *model, uint8_t window,
                           unsigned int deck, const struct rx3_pad_row *row)
@@ -294,6 +400,8 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
     int count, i, part, parts_count;
     int left, right;
 
+    if (row->strip && pad_strip_paint(render, model, window, deck, row))
+        return;
     count = pad_row_cells(row, deck, cells);
     if (count <= 0)
         return;

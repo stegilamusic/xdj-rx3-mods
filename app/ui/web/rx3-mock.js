@@ -297,7 +297,8 @@
     p.setTransform(scale,0,0,scale,0,0);
     function token(name) {return style.getPropertyValue("--mock-dark-"+name).trim();}
     var bg=token("bg"),panel=token("panel"),fg=token("fg"),muted=token("muted"),blue=token("blue");
-    var colours=["#ff0000","#00ff00","#0000ff"];
+    // Same role order as stems_display_order in the module: VOCAL, INST, DRUMS.
+    var colours=["#00ff00","#ff0000","#0000ff"];
     function box(x,y,w,h,color) {p.fillStyle=color;p.beginPath();p.roundRect(x,y,w,h,12);p.fill();}
     function text(value,x,y,size,color) {
       p.font="500 "+size+"px "+style.getPropertyValue("--font-ui").trim();
@@ -329,15 +330,15 @@
         var loops=["1/16","1/8","1/4","1/2","1","2","1/3","3/4"];
         // STEM PADS: echo moves the toggles to pads 1-3 and puts the echo outs on 5-7.
         var echo=stems && canvas.dataset.layout==="echo";
-        // Steps 2 and 3 press pad 6, except the echo layout brings the vocal back on pad 2.
-        var pressed=stems && (step===2 || step===3) ? (echo && step===3 ? 1 : 5) : -1;
+        // Steps 2 and 3 press pad 5, except the echo layout brings the vocal back on pad 1.
+        var pressed=stems && (step===2 || step===3) ? (echo && step===3 ? 0 : 4) : -1;
         if(stems && (step===1 || step===4))finger(300,206);
                 for(var i=0;i<8;i++) {
           var x=487+(i%4)*109,y=110+Math.floor(i/4)*113;
           var role=i>=4&&i<=6?i-4:echo&&i<=2?i:-1;
           var echoPad=prepared && echo && i>=4 && role>=0;
           var stemPad=prepared && role>=0 && !echoPad;
-          var off=stemPad && step===2 && role===1;
+          var off=stemPad && step===2 && role===0;
           var playing=!stems && (step===2 || step===3) && i===0;
           var colour=role>=0&&prepared?colours[role]:slip;
           box(x,y,97,95,bg);
@@ -347,13 +348,13 @@
           // An echo pad is a dimmed LED of its stem's colour, as on the deck.
           if(echoPad) {p.globalAlpha=.3;box(x+10,y+10,77,75,colour);p.globalAlpha=1;}
           // Four repeats, each quieter; kept visible rather than at the true 71 to 9 percent.
-          if(echoPad && step===2 && role===1)[1,.65,.4,.2].forEach(function(level,n) {
+          if(echoPad && step===2 && role===0)[1,.65,.4,.2].forEach(function(level,n) {
             p.globalAlpha=level;p.beginPath();p.arc(x+18+n*12,y+22,4,0,Math.PI*2);p.fillStyle=fg;p.fill();
           });
           p.globalAlpha=1;
           if(i===pressed)finger(x+80,y+22);
-          var lit=stemPad&&!off,ink=role===1?bg:fg;
-          var label=stemPad||echoPad?["INST","VOCAL","DRUMS"][role]:native?String.fromCharCode(65+i):stems?loops[i]:String(i+1);
+          var lit=stemPad&&!off,ink=role===0?bg:fg;
+          var label=stemPad||echoPad?["VOCAL","INST","DRUMS"][role]:native?String.fromCharCode(65+i):stems?loops[i]:String(i+1);
           text(label,x+48,y+47,stemPad||echoPad?17:27,off?muted:lit?ink:playing?bg:fg);
           text(echoPad?"ECHO "+(i+1):stemPad?String(i+1):"",x+48,y+71,15,lit?ink:muted);
         }
@@ -465,22 +466,32 @@
           if(step===2&&phase<.2&&(!sync||data.shift))finger(sync?1158:1206,548,false);
           if(step===3&&phase<.2&&!sync)finger(956,548,false);
         } else if(stems&&opened) {
-          // Same per-deck role order as stems_display_order in the module.
-          var labels=["INST","VOCAL","DRUMS"],colours=["#ff0000","#00ff00","#0000ff"];
-          for(var deck=0;deck<2;deck++)for(var i=0;i<3;i++) {
-            var x=19+deck*640+i*205,y=517,w=185,off=deck===0&&i===1&&step===2;
-            var adjusting=deck===0&&i===1&&step===3,ink=i===0||i===2?fg:bg;
-            var level=adjusting?Math.round(100-31*drag):100;
-            box(x,y,w,39,off?inset:colours[i]);
-            p.strokeStyle="#41474d";p.lineWidth=1;p.strokeRect(x,y,w,39);
-            if(adjusting) {
-              text("VOCAL",x+7,y+18,16,ink,"left");text(level+"%",x+w-7,y+18,16,ink,"right");
-              box(x+8,y+30,w-16,6,"#30363c");box(x+8,y+30,(w-16)*level/100,6,bg);
-              box(x+8+(w-16)*level/100-3,y+28,6,10,bg);
-              finger(x+8+(w-16)*level/100,540,true);
-            } else text(labels[i],x+w/2,y+26,23,off?fg:ink);
+          // The strip as the module draws it: a ruled title, thin outlined toggles
+          // and the whole track under each, in the order of stems_display_order.
+          var labels=["VOCAL","INST","DRUMS"],colours=["#1fce1f","#eb2c2c","#3a58eb"],faces=["#041e04","#230606","#080d23"];
+          for(var deck=0;deck<2;deck++) {
+            var left=11+deck*640;
+            box(left,504,619,1,"#232323");box(left+264,496,91,16,"#000000");
+            text("STEMS",left+310,510,13,"#7d7d7d");
+            for(var i=0;i<3;i++) {
+              var x=left+i*209,y=518,w=201,off=deck===0&&i===0&&step===2;
+              var adjusting=deck===0&&i===0&&step===3;
+              var level=adjusting?Math.round(100-31*drag):100;
+              var ink=off?"#8a8a8a":colours[i];
+              box(x,y,w,20,"#232323");
+              if(!off)box(x+1,y+1,(w-2)*level/100,18,faces[i]);
+              p.strokeStyle=ink;p.lineWidth=1;p.strokeRect(x+.5,y+.5,w-1,19);
+              text(labels[i]+(adjusting?" "+level+"%":""),x+w/2,y+16,15,ink);
+              box(x,548,w,20,"#232323");
+              for(var c=0;c<w;c++) {
+                var h=Math.max(1,Math.round((3+3*Math.abs(Math.sin((c+i*47)*.071))+3*Math.abs(Math.sin(c*.61+i)))*level/100));
+                p.fillStyle=off?"#404040":colours[i];p.fillRect(x+c,558-h,1,h*2);
+              }
+              box(x+68,548,1,20,"#ffffff");
+              if(adjusting)finger(x+8+(w-16)*level/100,528,true);
+            }
           }
-          if(step===2)finger(316,540,false);
+          if(step===2)finger(182,528,false);
         } else if(!stems&&opened) {
           var value=step===3?Math.round(50+25*drag):50;
           box(20,517,1098,39,"#0088ee");box(28,533,1082,6,"#30363c");

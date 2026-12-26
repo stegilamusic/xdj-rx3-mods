@@ -60,6 +60,11 @@ struct rx3_image_service {
        then the copy stays for the life of the process. */
     int (*replace)(unsigned int image, const uint16_t *dark, const uint16_t *light,
                    unsigned int width, unsigned int height);
+    /* Render thread. The ID that draws a picture its caller composes: opaque
+       RGB565, rows end to end, in static memory. Nothing is copied, so the
+       pixels stay as they are until that draw has been presented: compose the
+       next one in a second buffer. A buffer keeps its ID; 0 when none is left. */
+    unsigned int (*frame)(const uint16_t *pixels, unsigned int width, unsigned int height);
 };
 extern const struct rx3_image_service rx3_images;
 #endif

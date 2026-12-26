@@ -3,6 +3,7 @@
 #define RX3_STEMS_LOADER_H
 
 #include "rx3_stems_package.h"
+#include "rx3_stems_bands.h"
 
 /* Loads run as jobs on the core's shared loader. The pending slot per deck
    keeps only the newest request; a job takes whatever is pending. */
@@ -138,6 +139,7 @@ static void stems_load_pending(void *unused)
             packaged ? stems_package_load(request->fds[0], next, other_bytes, &io)
                      : stems_load_set(request->fds, next, other_bytes, &io);
         if (packaged && count) log_line("stems package: package verified");
+        stems_bands_load(next, count, &io);
         stems_lock();
         if (!stems_request_cancelled(request) &&
             context->reader == request->reader) {
@@ -148,6 +150,8 @@ static void stems_load_pending(void *unused)
                 memcpy(context->payloads, next, sizeof(next));
                 memset(next, 0, sizeof(next));
                 context->payload_count = count;
+                __atomic_store_n(&context->length, (unsigned int)context->payloads[0].frames,
+                                 __ATOMIC_SEQ_CST);
                 unsigned int available = (2u << count) - 1u;
                 unsigned int old = __atomic_load_n(&context->selection, __ATOMIC_SEQ_CST);
                 __atomic_store_n(&context->selection,
@@ -211,6 +215,7 @@ static void stems_feature_track_did_load(unsigned int deck, void *reader,
     stems_drain(context);
     for (unsigned int i = 0; i < 3u; i++) release_payload(&context->payloads[i]);
     context->payload_count = 0u;
+    __atomic_store_n(&context->position, 0, __ATOMIC_SEQ_CST);
     stems_reset_mix(context);
     captured_pad_mask[deck] = 0u;
 #ifdef RX3_OVERCUE_PROTOTYPE

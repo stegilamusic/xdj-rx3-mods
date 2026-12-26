@@ -5,8 +5,8 @@
     "fr": "Thème clair"
   },
   "description": {
-    "en": "A light interface for bright rooms. The waveform stays dark so it remains readable.",
-    "fr": "Interface claire pour les lieux éclairés. La forme d'onde reste sombre pour garder sa lisibilité."
+    "en": "A light interface for bright rooms, waveform included. SHIFT + SHORTCUT switches back to dark.",
+    "fr": "Interface claire pour les lieux éclairés, forme d'onde comprise. SHIFT + SHORTCUT repasse en sombre."
   },
   "firmwares": [
     "1.19",

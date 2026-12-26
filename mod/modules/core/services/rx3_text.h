@@ -10,6 +10,8 @@ struct rx3_text_owned {
     void (*release)(const void *owner);
 };
 extern const struct rx3_text_owned rx3_text_owned;
+/* Render thread: a native rectangle record, just before it is painted. */
+void rx3_text_ground_painted(const void *rectangle);
 void rx3_text_draw_native(void *render, void *glyph,
                           void (*native_draw)(void *, void *));
 #endif

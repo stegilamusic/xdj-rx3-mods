@@ -28,6 +28,10 @@ struct rx3_screen_client {
     void (*after_image)(void *render, const void *image, void (*draw)(void *, void *));
     /* Nonzero when the client drew this native text itself, with `draw`. */
     int (*draw_text)(void *render, void *text, void (*draw)(void *, void *));
+    /* Nonzero when the client drew this native solid rectangle itself, with
+       `draw`. Clients are asked in turn until one has; return 0 to only watch
+       the fills go by. */
+    int (*draw_rectangle)(void *render, void *rectangle, void (*draw)(void *, void *));
 };
 struct rx3_screen_service {
     /* Only from start(); the client is released when its module stops. */
@@ -36,6 +40,8 @@ struct rx3_screen_service {
        of the native record `model`, in that window's coordinates. */
     void (*draw_image)(void *render, const void *model,
                        int x1, int y1, int x2, int y2, uint32_t image_id);
+    /* UI thread: draw a solid rectangle record of the caller's own. */
+    void (*draw_rectangle)(void *render, void *rectangle);
     /* A deck view is on screen, not BROWSE. */
     int (*deck_view)(void);
 };

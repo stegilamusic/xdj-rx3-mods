@@ -89,7 +89,8 @@ int main(void) {
             decl.append(f'#define {name} ((void *)1)')
         constants = ['PCM_LOAD','SET_BEATFX_STORAGE','ON_KEY_HOT_CUE',
                      'ON_KEY_BEAT_LOOP','ON_KEY_SLIP_LOOP','ON_KEY_BEAT_JUMP',
-                     'BEATFX_XPAD_CTOR','PAL_DRAW_TEXT','PAL_DRAW_IMAGE','SOLVE_TOUCH','AUDIO_START']
+                     'BEATFX_XPAD_CTOR','PAL_DRAW_TEXT','PAL_DRAW_IMAGE',
+                     'PAL_DRAW_RECTANGLE','SOLVE_TOUCH','AUDIO_START']
         decl += [f'#define {name} {i+1}' for i,name in enumerate(constants)]
         self.run_c('''
 #include <stdlib.h>
@@ -140,7 +141,8 @@ static unsigned rx3_image_contributions(void){return !!(selection&(1|8));}
 static unsigned rx3_screen_clients(void){return 0;}
 static void screen_draw_image(void *r,const void *m,int a,int b,int c,int d,uint32_t i){(void)r;(void)m;(void)a;(void)b;(void)c;(void)d;(void)i;}
 static int performance_overlay_is_visible(void){return 1;}
-static void rx3_screen_bind(void (*d)(void *,const void *,int,int,int,int,uint32_t),int (*v)(void)){(void)d;(void)v;}
+static void screen_draw_rectangle(void *r,void *m){(void)r;(void)m;}
+static void rx3_screen_bind(void (*d)(void *,const void *,int,int,int,int,uint32_t),void (*b)(void *,void *),int (*v)(void)){(void)d;(void)b;(void)v;}
 static unsigned rx3_browse_count(void){return 0;}
 static unsigned rx3_panel_count(void){return !!(selection&(2|4|16|64));}
 static void rx3_modules_stop(void){stops++;}

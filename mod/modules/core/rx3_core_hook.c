@@ -17,6 +17,7 @@
 #define ON_KEY_SLIP_LOOP ((unsigned long)0x00303238)
 #define ON_KEY_BEAT_JUMP ((unsigned long)0x00303294)
 #define PAL_DRAW_TEXT  ((unsigned long)0x001d23e4)
+#define PAL_DRAW_RECTANGLE ((unsigned long)0x001d2dec)
 #define PAL_DRAW_IMAGE ((unsigned long)0x001d3284)
 #define SOLVE_TOUCH    ((unsigned long)0x002dc104)
 #define BEATFX_XPAD_CTOR ((unsigned long)0x0035b0f8)
@@ -64,6 +65,7 @@ enum {
    pinning them to each other and to the image-info guard below. */
 #define EXTENDED_IMAGE_COUNT 0x16a6u
 #define IMAGE_TABLE_POINTER RX3_IMAGE_TABLE_POINTER
+#define FIRST_FONT_POINTER RX3_FIRST_FONT_POINTER
 
 /* Types and libc declarations. */
 
@@ -117,6 +119,9 @@ static const uint8_t hot_cue_guard[8] = {
 };
 static const uint8_t pad_mode_guard[8] = {
     0x0b, 0x30, 0xd1, 0xe5, 0x00, 0x20, 0xa0, 0xe1
+};
+static const uint8_t draw_rectangle_guard[8] = {
+    0xb0, 0x31, 0xd1, 0xe1, 0xf0, 0x4f, 0x2d, 0xe9
 };
 static const uint8_t draw_text_guard[8] = {
     0xf0, 0x4f, 0x2d, 0xe9, 0x4d, 0xdf, 0x4d, 0xe2
@@ -218,12 +223,14 @@ static struct installed_hook slip_loop_hook;
 static struct installed_hook beat_jump_hook;
 static struct installed_hook draw_text_hook;
 static struct installed_hook draw_image_hook;
+static struct installed_hook draw_rectangle_hook;
 static struct installed_hook image_info_hook;
 static struct installed_hook touch_hook;
 static struct installed_hook beatfx_xpad_ctor_hook;
 static struct installed_hook audio_start_hook;
 static struct installed_hook set_beatfx_hook;
 static draw_text_fn original_draw_text;
+static draw_text_fn original_draw_rectangle;
 static void draw_text_with_policy(void *render, void *glyph)
 {
     rx3_text_draw_native(render, glyph, original_draw_text);
@@ -376,6 +383,7 @@ unsigned int now_ms(void)
 }
 
 static void refresh_performance_ui(void);
+static int performance_overlay_is_visible(void);
 static void *performance_native_layer(void *glyph);
 static void refresh_message_header(void);
 
@@ -393,6 +401,8 @@ static unsigned int tab_asset_attempts;
    the row once per draw was measured at 331 paints where 6 were wanted, so the
    window costs about eleven repaints instead of one, and not three hundred. */
 volatile unsigned int performance_refresh_pending;
+/* One repaint, without the window that follows a change of state. */
+static volatile unsigned int performance_refresh_once;
 #define PERFORMANCE_REFRESH_WINDOW_US 1000000u
 #define PERFORMANCE_REFRESH_EVERY_US   100000u
 static uint64_t performance_refresh_until_us;
@@ -631,6 +641,15 @@ static void install_tab_assets(const char *route)
     log_line(route);
 }
 
+/* For the watcher only, which runs beside the player's start-up: a copy taken
+   while the images are still being read has every picture empty until power
+   off. The other routes run on the player's thread, after the read. */
+static int image_table_loaded(void)
+{
+    return *(uint8_t **)IMAGE_TABLE_POINTER != 0 &&
+           __atomic_load_n((uint32_t *)FIRST_FONT_POINTER, __ATOMIC_ACQUIRE) != 0;
+}
+
 /* Set when no performance hook was installed: the watcher then only picks up
    Utility choices, and touches nothing the performance path owns. */
 static unsigned int watch_utility_only;
@@ -645,7 +664,7 @@ static void *watch_patch_state(void *unused)
         rx3_utility_poll(monotonic_enough_us());
         if (watch_utility_only) continue;
         if (ticks % 10u == 0u) (void)rx3_message_allowed();
-        if (!tab_assets_ready &&
+        if (!tab_assets_ready && image_table_loaded() &&
             (!tab_install_not_before_us ||
              monotonic_enough_us() >= tab_install_not_before_us))
             install_tab_assets("image table route: watcher thread");
@@ -658,6 +677,9 @@ static void *watch_patch_state(void *unused)
         if (row && row->needs_refresh && row->needs_refresh() &&
             performance_window_ready)
             __atomic_store_n(&performance_refresh_pending, 1u, __ATOMIC_SEQ_CST);
+        else if (performance_window_ready && performance_overlay_is_visible() &&
+                 pad_row_moved(row))
+            __atomic_store_n(&performance_refresh_once, 1u, __ATOMIC_SEQ_CST);
         ticks++;
         if (ticks % 100u == 0u)
             rx3_modules_report();
@@ -1142,6 +1164,7 @@ static void run_pending_ui(void)
     unsigned int requested_panel = rx3_panel_take_open();
     if (requested_panel) select_custom_panel(requested_panel);
     unsigned int refresh_requested = __atomic_exchange_n(&performance_refresh_pending, 0u, __ATOMIC_SEQ_CST);
+    unsigned int refresh_once = __atomic_exchange_n(&performance_refresh_once, 0u, __ATOMIC_SEQ_CST);
     /* Module refresh windows must never repeatedly clear native BEAT FX or
        STATUS layers after their custom panel has closed. */
     if (!overlay_panel) {
@@ -1164,6 +1187,8 @@ static void run_pending_ui(void)
             performance_refresh_next_us = now + PERFORMANCE_REFRESH_EVERY_US;
             refresh_performance_ui();
         }
+    } else if (refresh_once) {
+        refresh_performance_ui();
     }
     rx3_message_run_pending();
 }
@@ -1279,6 +1304,19 @@ static void hooked_draw_image(void *render, void *image)
     draw_custom_tabs(render, image);
 }
 
+
+/* Every solid rectangle of the native screens: a list row, a divider, a panel. */
+static void screen_draw_rectangle(void *render, void *rectangle)
+{
+    if (!original_draw_rectangle) return;
+    rx3_text_ground_painted(rectangle);
+    original_draw_rectangle(render, rectangle);
+}
+static void hooked_draw_rectangle(void *render, void *rectangle)
+{
+    if (!rx3_screen_draw_rectangle(render, rectangle, screen_draw_rectangle))
+        screen_draw_rectangle(render, rectangle);
+}
 
 static void hooked_draw_text(void *render, void *text)
 {
@@ -1613,7 +1651,10 @@ static int performance_tab_touch(int x, int y)
         return 1;
     } else if (!status &&
                point_in_rect(x, y, 1090, 432, 1179, 482)) {
-        restore_status();
+        /* Already there: a restore would paint the BEAT FX backdrop over pads
+           the player has no reason to draw again. */
+        if (overlay_panel || native_beatfx_selected || beatfx_reselect_pending)
+            restore_status();
         return 1;
     } else if (point_in_rect(x, y, 1181, 432, 1270, 482)) {
         /* BEAT FX is a destination, like STATUS: repeated taps keep it open. */
@@ -1677,7 +1718,7 @@ static void hooked_solve_touch(void *handler, const void *status,
     }
     if (pressed && !*(const uint8_t *)((const uint8_t *)handler + 4u) &&
         performance_overlay_is_visible() &&
-        y >= RX3_PAD_TOUCH_TOP && y <= RX3_PAD_TOUCH_BOTTOM) {
+        pad_row_covers(row_for_id(overlay_panel), y)) {
         unsigned int deck = x >= RX3_PAD_DECK_STRIDE ? 1u : 0u;
         /* A press in a gap between controls is declined, and falls through to
            the player with the native areas parked out of its way. */
@@ -1759,6 +1800,7 @@ static void uninstall_performance_hooks(void)
     else log_line("cleanup retained hook: set_beatfx");
     if (uninstall_hook(&touch_hook)) original_solve_touch = 0;
     else log_line("cleanup retained hook: touch");
+    if (uninstall_hook(&draw_rectangle_hook)) original_draw_rectangle = 0;
     if (uninstall_hook(&draw_image_hook)) original_draw_image = 0;
     else log_line("cleanup retained hook: draw_image");
     if (uninstall_hook(&image_info_hook)) original_image_info = 0;
@@ -1818,7 +1860,7 @@ __attribute__((constructor)) static void initialize(void)
     }
     rx3_input_bind_mode_keys(leave_performance_panel);
     rx3_panels_bind_refresh(refresh_performance_ui);
-    rx3_screen_bind(screen_draw_image, performance_overlay_is_visible);
+    rx3_screen_bind(screen_draw_image, screen_draw_rectangle, performance_overlay_is_visible);
     rx3_message_refresh=refresh_message_header;
     rx3_modules_bind_writer(rx3_write_guarded);
     rx3_modules_bind_settings(&rx3_settings_service);
@@ -1922,6 +1964,13 @@ __attribute__((constructor)) static void initialize(void)
         &draw_image_hook, PAL_DRAW_IMAGE, draw_image_guard, (void *)hooked_draw_image, (void **)&original_draw_image);
     if (!original_draw_image) {
         log_line("rejected: unexpected NS_PALRender_DrawImage prologue");
+        goto reject_performance_hooks;
+    }
+
+    original_draw_rectangle = (draw_text_fn)install_hook(
+        &draw_rectangle_hook, PAL_DRAW_RECTANGLE, draw_rectangle_guard, (void *)hooked_draw_rectangle, (void **)&original_draw_rectangle);
+    if (!original_draw_rectangle) {
+        log_line("rejected: unexpected NS_PALRender_DrawRectangle prologue");
         goto reject_performance_hooks;
     }
 

@@ -26,6 +26,7 @@ static void fake_draw(void *r,const void *m,int x,int y,int x2,int y2,uint32_t i
  assert(x==104 && x2==129 && y==15 && y2==38);
  assert(id>=IMAGE_FIRST && id<IMAGE_FIRST+IMAGE_LIMIT);pixels++;
 }
+static void fake_rectangle(void *r,void *m){(void)r;(void)m;assert(0);}
 static int deck_shown=1;
 static int fake_deck_view(void){return deck_shown;}
 static uint8_t roots[2],texts[2][84],icons[2][84],windows[2][84],foreign[84];
@@ -45,7 +46,7 @@ static void position(int *x,int *y){*x=0;*y=-4;}
 static const int eye[2][2]={{110,605},{750,605}};
 static void setup(void) {
  title_images=rx3_images;title_images.bitmap=title_bitmap;title_services.images=&title_images;
- rx3_screen_bind(fake_draw,fake_deck_view);
+ rx3_screen_bind(fake_draw,fake_rectangle,fake_deck_view);
  title_object=object;title_refresh=refresh_object;title_origin=position;title_shown=is_shown;
  title_abi_checked=title_abi_supported=1;
  uint16_t box[]={135,15,599,48};uint32_t icon=0xbf3;
@@ -178,8 +179,6 @@ int main(void) {
         core = test_framework.MODULES / 'core/rx3_core_hook.c'
         self.run_units(HARNESS + r'''
 #define RX3_DIAGNOSTIC_ONLY 0
-#define RX3_PAD_TOUCH_TOP 500
-#define RX3_PAD_TOUCH_BOTTOM 580
 #define RX3_PAD_DECK_STRIDE 640
 static unsigned touch_calls,captured_touch,captured_touch_deck,overlay_panel,native_calls;
 static void original_solve_touch(void *handler,const void *status,const void *mode) {
@@ -187,6 +186,7 @@ static void original_solve_touch(void *handler,const void *status,const void *mo
 }
 static int rx3_browse_touch(int x,int y,int p){(void)x;(void)y;(void)p;return 0;}
 static void *row_for_id(unsigned id){(void)id;return 0;}
+static int pad_row_covers(void *r,int y){(void)r;(void)y;return 0;}
 static int pad_row_touch(void *r,unsigned d,int x,unsigned p){(void)r;(void)d;(void)x;(void)p;return 0;}
 static int performance_tab_touch(int x,int y){(void)x;(void)y;return 0;}
 static int performance_overlay_is_visible(void){return deck_shown;}

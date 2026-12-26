@@ -58,19 +58,31 @@ static int theme_light_active(void){return rx3_framework->images->light_active()
 static void *test_map(void *a,size_t n,int p,int f,int d,off_t o){
  (void)a;(void)p;(void)f;(void)d;(void)o;assert(n==sizeof(storage));allocations++;return allocation_failure?MAP_FAILED:storage;
 }
-static void counted_unpack(uint16_t p,unsigned *r,unsigned *g,unsigned *b){work++;theme_unpack(p,r,g,b);}
-static uint16_t counted_light(unsigned id,uint16_t p,int artwork){work++;return theme_pixel_light_for_image(id,p,artwork);}
+/* Both passes over a picture go row by row: count the pixels each one is given. */
+static void counted_read(struct theme_picture *p,unsigned y){work+=p->width;theme_read_row(p,y);}
+static void counted_light(const struct theme_picture *p,unsigned y,uint16_t *out){work+=p->width;theme_light_row(p,y,out);}
 static uint16_t counted_dark(uint16_t p){work++;return theme_pixel_dark(p);}
 #define mmap test_map
-#define theme_unpack counted_unpack
-#define theme_pixel_light_for_image counted_light
+#define theme_read_row counted_read
+#define theme_light_row counted_light
 #define theme_pixel_dark counted_dark
 #include "theme-white/rx3_theme_conversion.h"
-#undef theme_unpack
-#undef theme_pixel_light_for_image
+#undef theme_read_row
+#undef theme_light_row
 #undef theme_pixel_dark
+/* The fixture's pictures are this wide. */
+enum { WIDE=128 };
+/* What the pure rule makes of one picture, all at once. */
+static uint16_t expected[32768];
+static const uint16_t *whole(const uint16_t *from,unsigned width,unsigned height){
+ static struct theme_picture p;theme_read_begin(&p,from,width,height);
+ for(unsigned y=0;y<height;y++)theme_read_row(&p,y);
+ theme_read_end(&p);
+ for(unsigned y=0;y<height;y++)theme_light_row(&p,y,expected+y*width);
+ return expected;
+}
 static void record(unsigned id,unsigned start,unsigned count){
- uint8_t *r=fixture.records+id*44;uint16_t w=count,h=1;uint32_t off=132+start*2;
+ uint8_t *r=fixture.records+id*44;uint16_t w=count<WIDE?count:WIDE,h=count<WIDE?1:count/WIDE;uint32_t off=132+start*2;
  memcpy(r+4,&w,2);memcpy(r+6,&h,2);memcpy(r+32,&off,4);r[24]=1;
  memcpy(light+id*44,r,44);
 }
@@ -94,7 +106,7 @@ int main(void){
  assert(work>THEME_PIXEL_BUDGET && work<=THEME_PIXEL_BUDGET*8u);
  assert(!light_selected);
  const uint16_t *result=(const void *)storage;
- assert(result[0]==theme_pixel_light_for_image(0,fixture.pixels[0],0));
+ assert(!memcmp(result,whole(fixture.pixels,WIDE,128),32768));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
@@ -122,9 +134,8 @@ int main(void){
  }
  assert(theme_id_done[0]==7 && observations==reads && allocations==1);
  assert(theme_arena_used==16384u*2u+2u && image_offset(0)==image_offset(1));
- int artwork=theme_is_artwork(fixture.pixels,16384);
- const uint16_t *result=(const void *)storage;
- for(unsigned i=0;i<16384;i++)assert(result[i]==theme_pixel_light_for_image(0,fixture.pixels[i],artwork));
+ /* Cut into bounded pieces, it is the same picture. */
+ assert(!memcmp(storage,whole(fixture.pixels,WIDE,128),32768));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
@@ -146,54 +157,14 @@ int main(void){
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
 
-    def test_light_list_icon_uses_row_background(self):
-        self.run_units(THEME + r'''
+    def test_the_sleeve_stand_in_is_never_converted(self):
+        self.run_units(THEME.replace('#define STOCK_IMAGE_COUNT 3u', '#define STOCK_IMAGE_COUNT 0x1000u')
+                       .replace('static uint8_t theme_id_done[1];', 'static uint8_t theme_id_done[0x200];') + r'''
 int main(void){
- record(0,0,28u*26u);
- uint16_t width=28u,height=26u;
- memcpy(fixture.records+4,&width,2);memcpy(fixture.records+6,&height,2);
- fixture.records[24]=THEME_FORMAT_RGB565_KEYED;
- for(unsigned i=0;i<28u*26u;i++)fixture.pixels[i]=0x2945u;
- fixture.pixels[14u+13u*28u]=0xffffu;
- light_selected=1;available=THEME_ARENA_FLOOR_KB+1024;
- theme_prepare_conversion();theme_remap_image(0);
- for(unsigned pass=0;pass<4 && !theme_id_done[0];pass++)theme_run_conversions();
- assert(theme_id_done[0]);
- const uint16_t *result=(const void *)storage;
- assert(result[0]==COLOUR_KEY);
- assert(result[14u+13u*28u]!=COLOUR_KEY);
- return 0;
-}
-''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
-
-    def test_light_glyph_on_black_plate_gets_a_light_plate(self):
-        self.run_units(THEME + r'''
-/* An orange glyph on a black plate, keyed corners like the deck arcs. */
-static void glyph(unsigned id,unsigned start,unsigned width,unsigned height,unsigned stroke){
- record(id,start,width*height);
- uint16_t w=width,h=height;
- memcpy(fixture.records+id*44+4,&w,2);memcpy(fixture.records+id*44+6,&h,2);
- fixture.records[id*44+24]=THEME_FORMAT_RGB565_KEYED;
- for(unsigned i=0;i<width*height;i++)fixture.pixels[start+i]=0x0000u;
- for(unsigned y=0;y<height;y++)for(unsigned x=0;x<stroke;x++)fixture.pixels[start+y*width+x]=0xfc00u;
- fixture.pixels[start]=COLOUR_KEY;fixture.pixels[start+width*height-1u]=COLOUR_KEY;
-}
-int main(void){
- glyph(0,0,20,30,8);        /* small, mostly plate */
- glyph(1,600,20,30,16);     /* small, mostly colour */
- glyph(2,1200,100,100,40);  /* mostly plate but too large to be a glyph */
- light_selected=1;available=THEME_ARENA_FLOOR_KB+1024;
- theme_prepare_conversion();theme_remap_image(0);theme_remap_image(1);theme_remap_image(2);
- for(unsigned pass=0;pass<16 && (theme_id_done[0]&7)!=7;pass++)theme_run_conversions();
- assert((theme_id_done[0]&7)==7);
- const uint16_t *plated=(const void *)storage, *colour=plated+600, *large=colour+600;
- assert(theme_is_artwork(fixture.pixels,600) && theme_is_artwork(fixture.pixels+600,600));
- /* Plate turns light like chrome, the glyph keeps its own colour. */
- assert(plated[19]==theme_pixel_light_for_image(0,0x0000u,0) && plated[19]!=0x0000u);
- assert(plated[20]==theme_pixel_light_for_image(0,0xfc00u,1));
- /* Not glyphs on a plate: artwork as before, black included. */
- assert(colour[19]==theme_pixel_light_for_image(1,0x0000u,1));
- assert(large[99]==theme_pixel_light_for_image(2,0x0000u,1));
+ /* The disc shown for a track without artwork, in its three sizes. */
+ theme_remap_image(0x994);theme_remap_image(0xada);theme_remap_image(0xbc6);
+ for(unsigned i=0;i<sizeof(theme_requested);i++)assert(!theme_requested[i]);
+ theme_remap_image(0x995);assert(theme_requested[0x995>>3]==1u<<(0x995&7));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
@@ -254,9 +225,7 @@ int main(void){
  assert(theme_job.source==(const void *)(fixture.pixels+16384));
  for(unsigned pass=0;pass<8 && !theme_id_done[0];pass++)theme_run_conversions();
  assert(theme_id_done[0] && theme_arena_used==32768);
- int artwork=theme_is_artwork(fixture.pixels+16384,16384);
- const uint16_t *result=(const void *)storage;
- for(unsigned i=0;i<16384;i++)assert(result[i]==theme_pixel_light_for_image(0,fixture.pixels[16384+i],artwork));
+ assert(!memcmp(storage,whole(fixture.pixels+16384,WIDE,128),32768));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])

@@ -187,9 +187,19 @@ static int add_marker(const struct rx3_browse_marker *marker)
     const void *o = owner();
     return o && rx3_browse_owned.marker && rx3_browse_owned.marker(o, marker) && own(OWNED_BROWSE, o);
 }
+static int add_mark(const struct rx3_browse_mark *mark)
+{
+    const void *o = owner();
+    return o && rx3_browse_owned.mark && rx3_browse_owned.mark(o, mark) && own(OWNED_BROWSE, o);
+}
+/* A row stands in for the pads, so a pad-mode key has to close it: on the path
+   that inlines those keys the player draws its own pads again while the core
+   still hides them. Without that guard the row works, and only its tab closes it. */
 static int register_row(const struct rx3_pad_row *row)
 {
-    return owner() && rx3_panels.register_row(row) && own(OWNED_ROW, row);
+    if (!owner() || !rx3_panels.register_row(row) || !own(OWNED_ROW, row)) return 0;
+    (void)close_panels_on_mode_keys();
+    return 1;
 }
 static int claim_screen(const struct rx3_screen_client *client)
 {
@@ -221,6 +231,7 @@ static void bind_services(void)
     audio.on_beat_fx = on_beat_fx;
     text = rx3_text; text.use_policy = use_policy;
     browse = rx3_browse; browse.add_column = add_column; browse.add_marker = add_marker;
+    browse.add_mark = add_mark;
     panels = rx3_panels; panels.register_row = register_row;
     screen = rx3_screen; screen.claim = claim_screen;
     services.input = &input; services.images = &images; services.audio = &audio;

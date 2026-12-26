@@ -63,13 +63,14 @@ int main(void){
     assert(stems_live_count(0)==3 && stems_widget_kind(0,0)==RX3_PAD_TOGGLE_SLIDER);
     assert(stems_widget_kind(1,0)==RX3_PAD_BUTTON);
     c->payloads[0].data=c;
-    assert(stems_widget_colour(0,0)==0xf800);
-    assert(stems_widget_colour(0,1)==0x07e0);
+    /* VOCAL, INST, DRUMS, left to right. */
+    assert(stems_widget_colour(0,0)==0x07e0);
+    assert(stems_widget_colour(0,1)==0xf800);
     assert(stems_widget_colour(0,2)==0x001f);
     assert(stems_control_bit(15,3)==0);
-    assert(stems_control_bit(3,0)==1 && stems_control_bit(3,1)==2);
+    assert(stems_control_bit(3,0)==2 && stems_control_bit(3,1)==1);
     assert(stems_control_bit(7,2)==4 && stems_control_bit(7,3)==0);
-    stems_fire(0,0,0);assert(stems_slider_get(0,0)==0 && !(stems_selected(c)&1));
+    stems_fire(0,0,0);assert(stems_slider_get(0,0)==0 && !(stems_selected(c)&2) && (stems_selected(c)&1));
     assert(!stems_slider_visible(0,0));
     stems_slider_set(0,0,37,1);assert(stems_slider_get(0,0)==37 && stems_is_on(0,0,0));
     tick=9000;assert(stems_slider_visible(0,0));

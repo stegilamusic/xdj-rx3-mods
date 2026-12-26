@@ -1,17 +1,18 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "../core/api/rx3_module_api.h"
 #include "rx3_browse_columns_feature.h"
-static const uint16_t bpm[]={'B','P','M',0},key[]={'K','E','Y',0},artist[]={'A','R','T','I','S','T',0},duration[]={'T','I','M','E',0},rating[]={'R','A','T','I','N','G',0};
+/* The column the DJ can pick, by the value the setting stores. The key always
+ * has the last column, so picking it leaves its room to the second one. */
+static const struct { char value[3]; uint8_t field; int16_t x; uint8_t right; } picks[]={
+    {"13",13,1079,1},{"15",15,KEY_X,0},{"7",7,904,0},{"11",11,1079,1},{"10",10,1049,0}};
 static int start(void)
 {
-    choice.field=13;choice.caption=bpm;
     const char *s=rx3_framework->settings->value("browse-columns.column");
-    if(s && s[0]=='7' && !s[1]){choice.field=7;choice.caption=artist;}
-    else if(s && s[0]=='1' && s[1] && !s[2]) {
-        if(s[1]=='0'){choice.field=10;choice.caption=rating;}
-        else if(s[1]=='1'){choice.field=11;choice.caption=duration;}
-        else if(s[1]=='5'){choice.field=15;choice.caption=key;}
-    }
+    unsigned pick=0;
+    for(unsigned i=0;s && i<sizeof(picks)/sizeof(*picks);i++)
+        if(s[0]==picks[i].value[0] && s[1]==picks[i].value[1] && (!s[1] || !s[2]))pick=i;
+    choice.field=picks[pick].field;choice.x=picks[pick].x;choice.right=picks[pick].right;
+    choice.caption=field_name(choice.field);
     return column_start();
 }
 RX3_MODULE(rx3_browse_columns_module, .name="browse-columns", .start=start, .stop=column_stop);

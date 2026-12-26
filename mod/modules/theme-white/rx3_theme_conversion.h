@@ -10,9 +10,11 @@ static unsigned int theme_request_cursor;
 static uint64_t theme_memory_next_us;
 static struct {
     const uint16_t *source;
-    unsigned int image, count, cursor, opaque, vivid, plate, width, height, classifying;
-    int light, artwork, clear_icon_backdrop, plated;
+    unsigned int image, width, height, row, reading;
+    int light;
 } theme_job;
+/* The picture of the current job, for the light conversion. */
+static struct theme_picture theme_picture;
 
 /* Watcher only: no renderer opens /proc or allocates the image arena. The
    allocation remains resident, including during theme changes and shutdown. */
@@ -44,12 +46,9 @@ static void theme_prepare_conversion(void)
    core has replaced never reach the conversion: native_image() refuses them. */
 static void theme_remap_image(unsigned int image)
 {
-    /* Native BROWSE category-on artwork carries white ink over blue. */
-    if (image == 0x83cu || image == 0x859u || image == 0x806u ||
-        image == 0x80cu || image == 0x823u || image == 0x84au ||
-        image == 0x829u || image == 0x820u || image == 0x81au ||
-        image == 0x7eeu || image == 0x7fbu ||
-        image == 0x96du) return;
+    /* The disc shown for a track without artwork stands in for a sleeve, and a
+       sleeve is never repainted. */
+    if (image == 0x994u || image == 0xadau || image == 0xbc6u) return;
     if (!rx3_framework->images->variants_ready() || image >= STOCK_IMAGE_COUNT) return;
     unsigned int bit = 1u << (image & 7u);
     if (!(theme_id_done[image >> 3u] & bit)) theme_requested[image >> 3u] |= bit;
@@ -99,20 +98,15 @@ static int theme_begin_conversion(unsigned int image)
         return 0;
     }
     memset(&theme_job, 0, sizeof(theme_job));
-    theme_job.source = source;theme_job.image = image;
-    theme_job.count = native.width * native.height;
+    theme_job.source = source;
+    theme_job.image = image;
     theme_job.width = native.width;
     theme_job.height = native.height;
     /* A switchable DARK screen prewarms its dormant LIGHT table. The global
        dark remap is a separate mode and still converts to dark pixels. */
-    theme_job.light = !theme_global_dark;
-    /* Native list icons are keyed bitmaps, but some use an opaque neutral
-       square behind the symbol. Let the LIGHT row colour show through. */
-    theme_job.clear_icon_backdrop = theme_job.light &&
-        native.format == THEME_FORMAT_RGB565_KEYED &&
-        native.width <= 32u && native.height <= 32u &&
-        source[0] == 0x2945u;
-    theme_job.classifying = theme_job.light;
+    theme_job.light = theme_job.reading = !theme_global_dark;
+    if (theme_job.light)
+        theme_read_begin(&theme_picture, source, native.width, native.height);
     return 0;
 }
 
@@ -128,7 +122,7 @@ static int theme_run_conversions(void)
         if (theme_job.light != !theme_global_dark ||
             !rx3_framework->images->native_image(theme_job.image, &native) ||
             theme_job.source != native.pixels ||
-            theme_job.count != native.width * native.height)
+            theme_job.width != native.width || theme_job.height != native.height)
             memset(&theme_job, 0, sizeof(theme_job));
     }
     unsigned int urgent = !theme_light_active() &&
@@ -142,36 +136,25 @@ static int theme_run_conversions(void)
             changed |= theme_begin_conversion((unsigned int)image);
             if (!theme_job.source) continue;
         }
-        if (theme_job.classifying) {
-            while (remaining && theme_job.cursor < theme_job.count) {
-                uint16_t pixel = theme_job.source[theme_job.cursor++];remaining--;
-                if (pixel == COLOUR_KEY) continue;
-                unsigned int red, green, blue;
-                theme_unpack(pixel, &red, &green, &blue);
-                theme_job.opaque++;
-                if (theme_spread(red, green, blue) > THEME_VIVID_SPREAD) theme_job.vivid++;
-                theme_job.plate += (unsigned int)theme_plate_rgb(red, green, blue);
-            }
-            if (theme_job.cursor != theme_job.count) break;
-            theme_job.artwork = theme_job.opaque &&
-                theme_job.opaque * THEME_ARTWORK_PERCENT <= theme_job.vivid * 100u;
-            theme_job.plated = theme_job.artwork &&
-                theme_is_plated(theme_job.width, theme_job.height,
-                                theme_job.opaque, theme_job.plate);
-            theme_job.classifying = 0;theme_job.cursor = 0;
+        /* Whole rows: the last one may overrun the budget by its own length. */
+        while (theme_job.reading && remaining) {
+            theme_read_row(&theme_picture, theme_job.row++);
+            remaining -= remaining < theme_job.width ? remaining : theme_job.width;
+            if (theme_job.row < theme_job.height) continue;
+            theme_read_end(&theme_picture);
+            theme_job.reading = 0;theme_job.row = 0;
         }
         uint16_t *converted = (void *)(arena + theme_arena_used);
-        while (remaining && theme_job.cursor < theme_job.count) {
-            unsigned int i = theme_job.cursor++;remaining--;
-            uint16_t pixel = theme_job.source[i];
-            converted[i] = theme_job.clear_icon_backdrop && pixel == 0x2945u ?
-                COLOUR_KEY : theme_job.light ?
-                theme_pixel_light_for_image(theme_job.image, pixel, theme_job.artwork &&
-                    !(theme_job.plated && theme_plate_pixel(pixel))) :
-                theme_pixel_dark(pixel);
+        while (!theme_job.reading && remaining && theme_job.row < theme_job.height) {
+            uint16_t *out = converted + theme_job.row * theme_job.width;
+            const uint16_t *in = theme_job.source + theme_job.row * theme_job.width;
+            if (theme_job.light) theme_light_row(&theme_picture, theme_job.row, out);
+            else for (unsigned int x = 0; x < theme_job.width; x++) out[x] = theme_pixel_dark(in[x]);
+            theme_job.row++;
+            remaining -= remaining < theme_job.width ? remaining : theme_job.width;
         }
-        if (theme_job.cursor != theme_job.count) break;
-        theme_arena_used += theme_job.count * 2u;
+        if (theme_job.reading || theme_job.row < theme_job.height) break;
+        theme_arena_used += theme_job.width * theme_job.height * 2u;
         if (theme_seen_count < 4096u) {
             theme_seen_source[theme_seen_count] = theme_job.source;
             theme_seen_pixels[theme_seen_count++] = converted;

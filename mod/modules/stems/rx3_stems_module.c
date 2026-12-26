@@ -78,6 +78,10 @@ static void release_payload(struct stem_payload *payload)
         munmap(payload->block, payload->block_size);
         rx3_framework->memory->release(&stems_decks, payload->block_size);
     }
+    if (payload->bands) {
+        munmap(payload->bands, payload->bands_size);
+        rx3_framework->memory->release(&stems_decks, payload->bands_size);
+    }
     memset(payload, 0, sizeof(*payload));
 }
 
@@ -137,6 +141,22 @@ static int stem_path_for_track(const void *track_info, char *output,
     return path_in_stems(filename, n + sizeof(suffix) - 1u, output, capacity);
 }
 
+/* A track with a package on the drive, for the browser's rows. Database server
+   task: one open, whatever the size of the package. */
+static int stems_present(const char *track_path)
+{
+    char path[1024];
+    if (stem_path_for_track(track_path, path, sizeof(path)) < 0) return 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    close(fd);
+    return 1;
+}
+/* VOCAL, INST and DRUMS, in the strip's own colours. */
+static const struct rx3_browse_mark stems_mark = {
+    .present = stems_present, .count = 3u, .colours = {STEMS_COLOUR_VOCAL, STEMS_COLOUR_INST, STEMS_COLOUR_DRUMS}
+};
+
 #include "rx3_stems_panel.h"
 #include "rx3_stems_feature.h"
 
@@ -154,7 +174,10 @@ static int stems_start(void)
     stems_dir = getenv("RX3_STEMS_DIR");
     if (stems_dir && !stems_dir[0]) stems_dir = 0;
     if (!stems_dir) return 0;
-    return stems_feature_install();
+    if (!stems_feature_install()) return 0;
+    /* Only a mark: the stems work without a browser to show it. */
+    (void)rx3_add_mark(&stems_mark);
+    return 1;
 }
 
 static void stems_stop(void)

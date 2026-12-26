@@ -187,6 +187,8 @@ int main(void) {
         self.run_units(MOCKS + r'''
 extern const struct rx3_module rx3_stems_module;
 #include "stems/rx3_stems_mix.h"
+/* The deck's waveform is a unit of its own. */
+const uint8_t *stemwave_track_heights(unsigned int deck, unsigned int *count) { (void)deck; *count = 0; return 0; }
 int main(void) {
     setenv("RX3_STEMS_DIR", "/nonexistent-stems", 1);
     assert(rx3_stems_module.configured());

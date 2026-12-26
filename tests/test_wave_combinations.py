@@ -15,12 +15,12 @@ int main(void) {
  struct waveform_column columns[2];
  const uint8_t blue[]={0x1f,0xe0};
  stemwave_decode_columns(columns,blue,2,WAVEFORM_BLUE);
- assert(columns[0].amplitude[0]==31 && columns[1].amplitude[0]==0);
+ assert(columns[0].amplitude[0]==77 && columns[1].amplitude[0]==0);
  assert(columns[0].colour[0]!=columns[1].colour[0]);
  const uint8_t rgb[]={0xe0,0x7c,0x03,0xfc};
  stemwave_decode_columns(columns,rgb,2,WAVEFORM_RGB);
- assert(columns[0].amplitude[0]==31 && columns[0].colour[0]==0xe000);
- assert(columns[1].amplitude[0]==31 && columns[1].colour[0]==0x1c);
+ assert(columns[0].amplitude[0]==77 && columns[0].colour[0]==0xe000);
+ assert(columns[1].amplitude[0]==77 && columns[1].colour[0]==0x1c);
  const uint8_t bands[]={20,8,3,0,0,0};
  stemwave_decode_columns(columns,bands,2,WAVEFORM_3BAND);
  assert(columns[0].amplitude[0]==20 && columns[0].amplitude[1]==8 && columns[0].amplitude[2]==3);

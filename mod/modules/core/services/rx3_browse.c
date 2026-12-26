@@ -3,6 +3,8 @@
 #include "rx3_hooks.h"
 #include "../api/rx3_harmony.h"
 #define ROW_HOOK 0x001c8048u
+/* DbClientTASK's context: set when a question to the database was cancelled. */
+#define CANCELLED 0x14u
 #define MAX_MESSAGE 8192u
 /* UI-independent counters: the watcher logs snapshots, never the DB worker. */
 static struct rx3_browse_metrics metrics;
@@ -16,9 +18,10 @@ void rx3_browse_get_metrics(struct rx3_browse_metrics *out)
     METRIC_COPY(key_queries);METRIC_COPY(field_queries);METRIC_COPY(local_hits);METRIC_COPY(local_ms);METRIC_COPY(local_records);
 #undef METRIC_COPY
 }
-static const void *column_owner,*marker_owner;
+static const void *column_owner,*marker_owner,*mark_owner;
 static const struct rx3_browse_column *column;
 static const struct rx3_browse_marker *marker;
+static const struct rx3_browse_mark *mark;
 static struct installed_hook row_hook,heading_hook;
 static unsigned sort_observed;
 static unsigned primary_field,secondary_field;
@@ -30,6 +33,8 @@ static void (*original_refresh)(void);
 /* ui_ListBrowse_RefreshAll picks the second heading image from this copy of
  * the first row's category (UI state 0x0551ab28 + 0x1fa4). */
 static uint16_t *heading_category=(void *)0x0551caccu;
+/* The same state's count of the tracks in the whole list. */
+static const uint16_t *list_total=(const void *)0x0551aba0u;
 static unsigned int callbacks,busy,track_list;
 static const uint8_t *list_context;
 static uint8_t rebuilt[MAX_MESSAGE];
@@ -200,7 +205,7 @@ static int values_for(void *db,unsigned id,unsigned key,unsigned field,uint16_t 
  * The client consumes bounded copies, so it adds no per-track mailbox trips.
  * Each server page replaces this snapshot, including across USB remounts. */
 struct local_metadata {
-    unsigned id,drive,key,bpm,length,valid,generation,has_artist,has_key;
+    unsigned id,drive,key,bpm,length,valid,generation,has_artist,has_key,marked;
     uint16_t artist[128];
 };
 static struct local_metadata local_page[32];
@@ -219,6 +224,31 @@ static int (*table_string)(unsigned,unsigned,unsigned,uint16_t **,unsigned,unsig
 static void (*edb_free)(void *)=(void *)0x175038u;
 static int local_lock(void){return !__atomic_exchange_n(&local_gate,1u,__ATOMIC_ACQUIRE);}
 static void local_unlock(void){__atomic_store_n(&local_gate,0u,__ATOMIC_RELEASE);}
+/* An export string as UTF-8. The first byte says how it is held: odd, ASCII of
+ * half that many bytes, itself included; 0x40 ASCII and 0x90 UTF-16LE, with a
+ * 16-bit size that counts the four bytes before the text. */
+static void local_text(char *out,unsigned capacity,const uint8_t *in)
+{
+    unsigned n=0,kind=in[0],bytes=kind&1u?kind>>1:half(in+1),head=kind&1u?1u:4u;
+    const uint8_t *text=in+head;
+    out[0]=0;
+    if(!(kind&1u) && kind!=0x40u && kind!=0x90u)return;
+    bytes=bytes>head?bytes-head:0;
+    unsigned step=kind==0x90u?2u:1u;
+    for(unsigned i=0;i+step<=bytes;i+=step) {
+        unsigned c=step==2?half(text+i):text[i];
+        if(step==2 && c>=0xd800u && c<=0xdbffu && i+4u<=bytes) {
+            unsigned low=half(text+i+2);
+            if(low>=0xdc00u && low<=0xdfffu){c=0x10000u+((c-0xd800u)<<10)+(low-0xdc00u);i+=2;}
+        }
+        unsigned more=c<0x80u?0u:c<0x800u?1u:c<0x10000u?2u:3u;
+        if(!c || n+more+1u>=capacity){out[0]=0;return;}
+        static const uint8_t lead[]={0,0xc0,0xe0,0xf0};
+        out[n++]=(char)(lead[more]|(c>>(6u*more)));
+        while(more--)out[n++]=(char)(0x80u|((c>>(6u*more))&0x3fu));
+    }
+    out[n]=0;
+}
 static int local_page_rows(void *context,void *request)
 {
     __atomic_add_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
@@ -234,13 +264,14 @@ static void *local_record(void *context,const uint32_t *record,unsigned drive,
     void *result=original_local_record(context,record,drive,kind,mode,category);
     if(result && kind==1 && drive>1 && drive<4 && (mode==1 || mode==2) &&
        (track(record[4]&255u)) && (column || marker)) {
+        const struct rx3_browse_mark *known=__atomic_load_n(&mark,__ATOMIC_SEQ_CST);
         unsigned started=metadata_clock();
         /* Each lookup is a DeviceSQL read on the stick being browsed. Fetch only
          * what a visible field or the key marker can ask for; the client falls
          * back to its own path for anything this snapshot did not capture. */
-        unsigned wanted=0,kept=0;
-        if(column)column->wanted(&wanted,&kept);
-        int want_artist=wanted==7 || kept==7,want_key=marker || wanted==15 || kept==15;
+        unsigned wanted=0,kept=0;int keyed=0;
+        if(column)column->wanted(&wanted,&kept,&keyed);
+        int want_artist=wanted==7 || kept==7,want_key=marker || keyed || wanted==15 || kept==15;
         struct local_metadata item;memset(&item,0,sizeof(item));
         item.generation=__atomic_load_n(&local_generation,__ATOMIC_SEQ_CST);
         item.id=record[0];item.drive=drive;
@@ -250,6 +281,11 @@ static void *local_record(void *context,const uint32_t *record,unsigned drive,
             void *row=edb_next(set,&error);
             if(row && !error) {
                 const void *bpm=edb_column(row,8),*length=edb_column(row,9),*artist=edb_column(row,5);
+                const uint8_t *path=known && column?edb_column(row,1):0;
+                if(path) {
+                    char name[1024];local_text(name,sizeof(name),path);
+                    item.marked=name[0] && known->present(name);
+                }
                 if(bpm && length && artist) {
                     item.bpm=word(bpm);item.length=half(length);item.valid=1;
                     if(want_artist) {
@@ -300,8 +336,10 @@ static int local_value(const struct local_metadata *item,unsigned field,uint16_t
     }
     out[n]=0;return 1;
 }
+/* Not a Camelot key: the snapshot was taken without one. */
+#define NO_KEY 0xffu
 static int local_cached_values(unsigned drive,unsigned id,unsigned field,uint16_t value[128],
-                                unsigned second,uint16_t other[128],unsigned *key)
+                                unsigned second,uint16_t other[128],unsigned *key,unsigned *marked)
 {
     struct local_metadata item;int found=0;
     if(!local_lock())return 0;
@@ -313,18 +351,20 @@ static int local_cached_values(unsigned drive,unsigned id,unsigned field,uint16_
     if(!found)return 0;
     /* A snapshot taken before the key marker registered carries no key. */
     if(marker && !item.has_key)return 0;
-    *key=item.key;
+    *key=item.has_key?item.key:NO_KEY;*marked=item.marked;
+    /* A field this snapshot never holds leaves the caller's text alone. */
+    if(!local_field(field) || !local_field(second))return 0;
     return local_value(&item,field,value) && local_value(&item,second,other);
 }
 static int local_values(void *db,unsigned id,unsigned field,uint16_t value[128],
-                         unsigned second,uint16_t other[128],unsigned *key)
+                         unsigned second,uint16_t other[128],unsigned *key,unsigned *marked)
 {
-    if(!original_local_page || !original_local_record || !local_field(field) || !local_field(second))return 0;
+    if(!original_local_page || !original_local_record)return 0;
     const uint8_t *connection=(void *)(unsigned long)word(db);
     /* SetHeader: db[1] is the drive byte, db[2] the database kind.
      * Remote players have connection[1]!=0 and cannot use our local snapshot. */
     if(!connection || word(connection+4) || word((uint8_t *)db+8)!=1)return 0;
-    return local_cached_values(word((uint8_t *)db+4),id,field,value,second,other,key);
+    return local_cached_values(word((uint8_t *)db+4),id,field,value,second,other,key,marked);
 }
 /* Two viewports, bounded to ~34 KiB. Cache raw metadata, never classifications:
  * MASTER, native green and selected rules are evaluated on every message.
@@ -336,11 +376,13 @@ static struct {
     unsigned connection,index,depth,sort,field,second,epoch;
 } metadata_scope;
 static struct {
-    unsigned used,id,key,key_valid,values_valid,key_time,value_time;
+    unsigned used,id,key,key_valid,values_valid,key_time,value_time,marked;
     uint8_t identity[532];
     uint16_t value[128],other[128];
 } metadata_cache[METADATA_SLOTS];
 static unsigned metadata_next;
+/* Whether the track metadata_values() last served carries the mark. */
+static unsigned metadata_marked;
 static unsigned metadata_clock(void)
 {
     struct {long seconds,micros;} now;
@@ -363,11 +405,11 @@ static void metadata_bind(const void *context,void *db,unsigned index,unsigned d
         metadata_scope.field=field;metadata_scope.second=second;metadata_scope.epoch=epoch;
     }
 }
-static unsigned metadata_values(void *db,unsigned id,const uint8_t identity[532],int need_key,
-                                unsigned field,uint16_t value[128],unsigned second,uint16_t other[128])
+/* The row's cache entry, made when it has none, with what the server's snapshot
+ * of the page still says about the track. */
+static unsigned metadata_slot(void *db,unsigned id,const uint8_t identity[532],
+                              unsigned field,unsigned second)
 {
-    value[0]=other[0]=0;
-    if(!need_key && !field && !second)return 0;
     unsigned slot=METADATA_SLOTS;
     for(unsigned i=0;i<METADATA_SLOTS;i++)if(metadata_cache[i].used && metadata_cache[i].id==id &&
         !memcmp(metadata_cache[i].identity,identity,532)) {slot=i;break;}
@@ -381,13 +423,23 @@ static unsigned metadata_values(void *db,unsigned id,const uint8_t identity[532]
     /* Exported USB metadata follows the native list/source lifetime. A wall
      * clock timeout forced an entire visible page through synchronous I/O. */
     {
-        unsigned key=0;
-        if(local_values(db,id,field,metadata_cache[slot].value,second,metadata_cache[slot].other,&key)) {
-            metadata_cache[slot].values_valid=1;metadata_cache[slot].key=key;
-            metadata_cache[slot].key_valid=key<=24;
+        unsigned key=NO_KEY;
+        if(local_values(db,id,field,metadata_cache[slot].value,second,metadata_cache[slot].other,&key,
+                        &metadata_cache[slot].marked)) {
+            metadata_cache[slot].values_valid=1;
             METRIC_ADD(local_hits,1);
         }
+        if(key<=24){metadata_cache[slot].key=key;metadata_cache[slot].key_valid=1;}
     }
+    return slot;
+}
+static unsigned metadata_values(void *db,unsigned id,const uint8_t identity[532],int need_key,
+                                unsigned field,uint16_t value[128],unsigned second,uint16_t other[128])
+{
+    value[0]=other[0]=0;metadata_marked=0;
+    if(!need_key && !field && !second)return 0;
+    unsigned slot=metadata_slot(db,id,identity,field,second);
+    metadata_marked=metadata_cache[slot].marked;
     unsigned key=0;
     if(need_key) {
         if(!metadata_cache[slot].key_valid) {
@@ -487,20 +539,25 @@ static void process(uint8_t *context,uint8_t *message,
     struct rx3_harmonic_reference harmony=harmonic_reference();
     unsigned ref=word(context+0x10af8) && harmony.key>=0?(unsigned)harmony.key+1:0;
     unsigned native_keys=ref?harmony.native_keys:0;
+    /* Asking the server for a field the snapshot lacks replaces that snapshot:
+     * take every row's share of it before the first question. */
+    if(!local_field(fields.field) || !local_field(replace))for(unsigned i=0;i<count-1;i++)
+        metadata_slot(db,word(context+rows+i*532),context+rows+i*532,fields.field,replace);
     for(unsigned i=0;i<count;i++) {
         uint8_t *entry=message+0x70+source;
         unsigned old_size=22+half(entry+20)*2,category=half(entry),key=0;
-        uint16_t value[128]={0},native_value[128]={0};
+        uint16_t value[128]={0},native_value[128]={0};int marked=0;
         if(i) {
             unsigned id=word(context+rows+(i-1)*532);
             int need_key=(marker && ref) || fields.need_key;
             key=metadata_values(db,id,context+rows+(i-1)*532,need_key,
                                 fields.field,value,replace,native_value);
+            marked=metadata_marked!=0;
             if(marker)category=marker->category(ref,native_keys,key,category);
         }
         unsigned size=old_size;
         if(column) {
-            size=column->row(i,entry,&category,key,value,native_value,rebuilt+0x70+dest);
+            size=column->row(i,entry,&category,key,marked,value,native_value,rebuilt+0x70+dest);
             /* A rewritten field gets its category from the column: mark it again. */
             if(i && marker && replace)category=marker->category(ref,native_keys,key,category);
         } else memcpy(rebuilt+0x70+dest,entry,size);
@@ -525,6 +582,12 @@ static int rows(void *context,void *message,void *request)
         if(started && native_done)METRIC_ADD(native_ms,native_done-started);
         if(native_done && done)METRIC_ADD(added_ms,done-native_done);
     }
+    /* A LOAD or a menu cancels the request while a question of ours is out: the
+     * player then flags its context and drops the cancel. GetRightBrowseList
+     * sends this message all the same, and GetList, seeing the flag, would free
+     * it a second time under its receiver. It has to read as a cancel that came
+     * after the send, which the player expects. */
+    ((uint8_t *)context)[CANCELLED]=0;
     __atomic_sub_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);return result;
 }
 /* rbp reads category 52 as KEY and hides the heading for 51/120-122, so a
@@ -540,6 +603,8 @@ static void refresh_all(void)
     if(swap)*heading_category=(uint16_t)field;
     original_refresh();
     if(swap && *heading_category==field)*heading_category=(uint16_t)native;
+    const struct rx3_browse_column *c=__atomic_load_n(&column,__ATOMIC_SEQ_CST);
+    if(c && c->laid_out)c->laid_out();
     __atomic_sub_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
 }
 static int ensure(void)
@@ -581,11 +646,18 @@ static int register_marker(const void *owner,const struct rx3_browse_marker *m)
     if(!owner || !m || !m->category || marker || !ensure())return 0;
     marker_owner=owner;__atomic_store_n(&marker,m,__ATOMIC_SEQ_CST);return 1;
 }
+static int register_mark(const void *owner,const struct rx3_browse_mark *m)
+{
+    if(!owner || !m || !m->present || !m->count || m->count>RX3_BROWSE_MARK_TILES || mark)return 0;
+    mark_owner=owner;__atomic_store_n(&mark,m,__ATOMIC_SEQ_CST);return 1;
+}
+static const struct rx3_browse_mark *current_mark(void){return __atomic_load_n(&mark,__ATOMIC_SEQ_CST);}
 static void unregister_owner(const void *owner)
 {
     invalidate_metadata();
     if(owner==column_owner){__atomic_store_n(&column,0,__ATOMIC_SEQ_CST);column_owner=0;}
     if(owner==marker_owner){__atomic_store_n(&marker,0,__ATOMIC_SEQ_CST);marker_owner=0;__atomic_store_n(&harmonic_snapshot,0u,__ATOMIC_SEQ_CST);}
+    if(owner==mark_owner){__atomic_store_n(&mark,0,__ATOMIC_SEQ_CST);mark_owner=0;}
     rx3_wait_idle(&callbacks);
     if(!column && !marker && original_rows) {
         if(original_refresh && !detach_hook(&heading_hook))return;
@@ -604,7 +676,7 @@ static struct rx3_browse_view view(void)
 {
     struct rx3_browse_view v={__atomic_load_n(&track_list,__ATOMIC_SEQ_CST),(unsigned)track_layout(),
         __atomic_load_n(&sort_observed,__ATOMIC_SEQ_CST),__atomic_load_n(&primary_field,__ATOMIC_SEQ_CST),
-        __atomic_load_n(&secondary_field,__ATOMIC_SEQ_CST)};
+        __atomic_load_n(&secondary_field,__ATOMIC_SEQ_CST),*list_total};
     return v;
 }
 static unsigned row_id(unsigned row)
@@ -616,5 +688,5 @@ static unsigned row_id(unsigned row)
 }
 static void resorted(void){__atomic_store_n(&secondary_field,0u,__ATOMIC_SEQ_CST);}
 /* The owner-less entries are the module runtime's, filled where it builds the services. */
-const struct rx3_browse_owned rx3_browse_owned={register_column,register_marker,unregister_owner};
-const struct rx3_browse_service rx3_browse={harmonic_reference,publish_key,view,row_id,resorted,0,0};
+const struct rx3_browse_owned rx3_browse_owned={register_column,register_marker,register_mark,unregister_owner};
+const struct rx3_browse_service rx3_browse={harmonic_reference,publish_key,view,row_id,resorted,0,0,0,current_mark};

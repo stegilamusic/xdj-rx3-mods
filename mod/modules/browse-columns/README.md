@@ -1,23 +1,35 @@
 # Browse Columns
 
-Adds a third metadata column to the native Browse track list. The two native
-columns keep their existing source and Rekordbox configuration. Folder/category
-navigation remains native. While this module is active, the floating Browse
-LOAD 1 / LOAD 2 buttons are hidden and their touch actions are disabled. The
-selected row keeps all three values; use the physical LOAD buttons to load a
-track. Other screens retain their native controls.
+Sets the native Browse track list out in columns, after the browser of the
+XDJ-AZ mods: Preview, Track, the player's own second field, one field the DJ
+picks and the key. The second field keeps its Rekordbox configuration; an export
+that names none, which the player would list by title alone, gets Artist.
+Folder/category navigation remains native. While this module is active, the
+floating Browse LOAD 1 / LOAD 2 buttons are hidden and their touch actions are
+disabled. The selected row keeps all its values; use the physical LOAD buttons
+to load a track. Other screens retain their native controls.
 
-Tap a track-list column heading to sort the complete native list by that field;
-tap the active heading again to reverse its order. A small arrow identifies the
-active heading and direction. The selected track is retained by its database ID,
-and sorting does not replace the configured columns. A drag away from the
-heading cancels the tap. Folder/category lists and an open native menu do not
-capture these gestures.
+The heading band names every column in mixed case, with a triangle: grey while
+the list is not sorted by it, blue and turned to the direction once it is. The
+number of tracks in the list stands after Track. Tap a heading to sort the
+complete native list by that field; tap the active heading again to reverse its
+order. In a playlist that shows its numbers, `#` returns to the playlist's own
+order. The selected track is retained by its database ID, the covers and the
+previews move with their tracks, and sorting does not replace the configured
+columns. A drag away from the heading cancels the tap.
+Folder/category lists and an open native menu do not capture these gestures.
+
+The key is always the last column, in Camelot notation, and a dash when a track
+has none. Picking **Key** as the third column leaves that room to the second one.
+BPM and duration stand against the right edge of their column.
+
+A module can add a mark to the rows (`rx3_add_mark()`): Stems adds one to every
+track with a package on the drive.
 
 Overflowing text in the selected row reuses the two native scrolling surfaces.
 It pauses for two seconds, moves at 50 pixels/second until the last character
 has left the cell (plus 24 pixels of trailing space), then returns to the start
-and pauses again. The added third field stays visible; it does not gain a
+and pauses again. The other columns stay visible; they do not gain a
 separate scrolling surface.
 
 Choose **BPM** (default), **Key (Camelot)**, **Artist**, **Duration**, or **Rating** in the Toolkit module settings. The build writes `browse-columns.column` (7, 10, 11, 13 or 15) to the drive's `RX3_RUNTIME/settings.cfg`. The deck reads it as data and keeps BPM for any value that is not one of these five. No settings code is executed. On the deck, UTILITY > RX3 TOOLKIT > THIRD COLUMN changes it too; the new column shows once the drive is plugged in again (the line reads AFTER REPLUG until then).
@@ -39,9 +51,20 @@ field; missing or unrecognised configuration defaults to BPM.
 
 ## Framework boundary
 
-`core/services/rx3_browse.c` owns the native row hook, database record ownership,
-UTF-16 transport, drawing and native sort dispatch. This module only chooses a
-field and caption.
+`core/services/rx3_browse.c` owns the native row hook, database record ownership
+and the track metadata. This module rewrites the rows it is handed, sorts and
+draws.
+
+The native list is laid out from two tables in the player's data: where a
+track's text ends when a second field follows, and where that field starts. The
+module moves the two in place, after checking the values it knows, and puts them
+back when it stops. So rows, scrolling and redraws stay the player's. The heading
+band is a picture composed when it changes (`rx3_browse_header.h`), drawn when
+the player fills that part of the list, and the two rules of the player's second
+column are drawn once per column. `build_heading_font.py` makes its lettering from
+the shipped glyph atlas and from strokes written in the script, with no font
+file; `--check` compares only.
+
 Key Match registers its own classification and image callbacks through the same
 public service, so both modules can run without competing hooks.
 

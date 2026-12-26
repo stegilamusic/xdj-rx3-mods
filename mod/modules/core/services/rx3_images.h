@@ -24,6 +24,9 @@ extern const struct rx3_images_owned rx3_images_owned;
    table adds the tab strip and the glyph atlas reserve after the stock
    records; module.sh patches the player's own bound to match. */
 #define RX3_IMAGE_TABLE_POINTER ((unsigned long)0x05a14f60)
+/* The first font's pointer. The player fills it right after it has read the
+   images, on the same thread. The table's own pointer is set before the read. */
+#define RX3_FIRST_FONT_POINTER ((unsigned long)0x02493848)
 #define RX3_STOCK_IMAGE_COUNT RX3_NATIVE_IMAGE_COUNT
 unsigned int rx3_image_count(void);
 /* Recolours, bitmaps, replacements and a variant policy together. */
@@ -32,6 +35,9 @@ unsigned int rx3_image_contributions(void);
    colour-key semantics come from the source image. */
 unsigned int rx3_image_register_bitmap(const void *owner,unsigned int source,
     const uint16_t *pixels,unsigned int width,unsigned int height);
+/* Buffers frame() keeps an ID for: two for each deck's pad strip, the rest for
+   the modules. */
+#define RX3_IMAGE_FRAMES 12u
 void *rx3_image_resolve(unsigned int id, void *(*lookup)(unsigned int), const void *base);
 /* The table builder's side of the service, on the rendering thread. */
 void rx3_image_install_replacements(uint8_t *table, int light);

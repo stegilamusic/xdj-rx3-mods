@@ -18,8 +18,17 @@ struct rx3_text_draw {
     /* Native list state flags, including whether the list owns focus. */
     unsigned int list_flags;
 };
+/* One solid rectangle of the native screens, as it is painted. The channels are
+ * eight bits each. A text drawn on it later carries the same layer. */
+struct rx3_text_ground {
+    unsigned int layer;
+    uint16_t box[4];
+    unsigned int red, green, blue;
+};
 struct rx3_text_policy {
     unsigned int (*colour)(const struct rx3_text_draw *);
+    /* Optional. Render thread: what later text will stand on. */
+    void (*ground)(const struct rx3_text_ground *);
 };
 struct rx3_text_service {
     /* Render thread at the mode-switch boundary. Queues native text redraw. */

@@ -8,6 +8,7 @@
 struct rx3_browse_owned {
     int (*column)(const void *owner,const struct rx3_browse_column *);
     int (*marker)(const void *owner,const struct rx3_browse_marker *);
+    int (*mark)(const void *owner,const struct rx3_browse_mark *);
     void (*unregister_owner)(const void *owner);
 };
 extern const struct rx3_browse_owned rx3_browse_owned;

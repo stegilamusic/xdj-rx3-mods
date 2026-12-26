@@ -7,12 +7,14 @@ static const struct rx3_screen_client *clients[SCREEN_CLIENTS];
 static const struct rx3_screen_client *capturing;
 static int held;
 static void (*native_draw)(void *, const void *, int, int, int, int, uint32_t);
+static void (*native_rectangle)(void *, void *);
 static int (*native_deck_view)(void);
 
 void rx3_screen_bind(void (*draw)(void *, const void *, int, int, int, int, uint32_t),
-                     int (*deck_view)(void))
+                     void (*rectangle)(void *, void *), int (*deck_view)(void))
 {
     native_draw = draw;
+    native_rectangle = rectangle;
     native_deck_view = deck_view;
 }
 static int claim(const struct rx3_screen_client *client)
@@ -43,12 +45,16 @@ static void draw_image(void *render, const void *model,
 {
     if (native_draw) native_draw(render, model, x1, y1, x2, y2, image_id);
 }
+static void draw_rectangle(void *render, void *rectangle)
+{
+    if (native_rectangle) native_rectangle(render, rectangle);
+}
 static int deck_view(void)
 {
     return native_deck_view && native_deck_view();
 }
 void rx3_screen_release(const struct rx3_screen_client *client) { release(client); }
-const struct rx3_screen_service rx3_screen = {claim, draw_image, deck_view};
+const struct rx3_screen_service rx3_screen = {claim, draw_image, draw_rectangle, deck_view};
 
 unsigned int rx3_screen_clients(void)
 {
@@ -100,6 +106,14 @@ int rx3_screen_draw_text(void *render, void *text, void (*draw)(void *, void *))
     for (unsigned int i = 0; i < SCREEN_CLIENTS; i++) {
         const struct rx3_screen_client *c = __atomic_load_n(&clients[i], __ATOMIC_ACQUIRE);
         if (c && c->draw_text && c->draw_text(render, text, draw)) return 1;
+    }
+    return 0;
+}
+int rx3_screen_draw_rectangle(void *render, void *rectangle, void (*draw)(void *, void *))
+{
+    for (unsigned int i = 0; i < SCREEN_CLIENTS; i++) {
+        const struct rx3_screen_client *c = __atomic_load_n(&clients[i], __ATOMIC_ACQUIRE);
+        if (c && c->draw_rectangle && c->draw_rectangle(render, rectangle, draw)) return 1;
     }
     return 0;
 }

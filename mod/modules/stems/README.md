@@ -1,9 +1,13 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Stem controls
 
-The STEMS tab offers INST and VOCAL for a track prepared with the vocal, and INST, VOCAL and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. In Slip Loop mode, pad 5 is INST (red), pad 6 VOCAL (green) and pad 7 DRUMS (blue); pad 8 keeps its native loop.
+The STEMS tab offers VOCAL and INST for a track prepared with the vocal, and VOCAL, INST and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. In Slip Loop mode, pad 5 is VOCAL (green), pad 6 INST (red) and pad 7 DRUMS (blue); pad 8 keeps its native loop.
 
-The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3 + ECHO 5-7: pad 1 is INST, pad 2 VOCAL and pad 3 DRUMS, and pads 5 to 7 echo the same parts out. Pads 4 and 8 keep their native loops, and a part the track does not have leaves both of its pads native.
+The tab is a strip in the place of the HOT CUE cells, after the stems page of the XDJ-AZ mods: a ruled title, one outlined toggle per role and, under each, a lane. A lane is the whole track as that role plays it, in the role's colour, with the deck's position across it. It comes from the package's waveforms, or from the prepared sound when the package has none; INST is no file, so its lane is then what those roles leave of the deck's own waveform. A muted role keeps its lane in grey. The module supplies the colours, the peaks and the position (`rx3_stems_strip.h`); the core lays the strip out and composes it as one picture (`core/ui/rx3_pad_strip.h`).
+
+With the BROWSE columns module, a track whose package is on the drive carries a mark at the end of its row: a green, a red and a blue bar. The mark says the file is there, not that it is valid.
+
+The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3 + ECHO 5-7: pad 1 is VOCAL, pad 2 INST and pad 3 DRUMS, and pads 5 to 7 echo the same parts out. Pads 4 and 8 keep their native loops, and a part the track does not have leaves both of its pads native.
 
 The Toolkit exports one self-describing `.rx3stem` package per track, with
 all prepared PCM roles, an internal manifest and optional embedded waveforms.
@@ -39,7 +43,7 @@ Legacy optional files can reduce the available set when invalid.
 
 The source port uses the time-stretch playback stream and fades between selections over 256 valid audio frames.
 
-Waveform adaptation is included with Stems. The Toolkit can skip waveform calculation, or calculate/recalculate it later per track without repeating separation. Audio-only packages use container version 3 and require the updated loader; they keep the original player display, including the overview. Available prepared waveforms follow the active stems. This still needs device validation.
+Waveform adaptation is included with Stems. The Toolkit can skip waveform calculation, or calculate/recalculate it later per track without repeating separation. Audio-only packages use container version 3 and require the updated loader. The deck's waveform follows the active stems either way: a part that plays alone takes its colour, VOCAL green, INST red, DRUMS blue, with every part cut the waveform is grey, and two parts of three keep the player's colours. The shape comes from the package's waveforms, or from the prepared sound when it has none (`WAVEFORM.md`). This still needs device validation.
 
 Enabled by default. Prepare tracks in the app's Stems preparation tab.
 
@@ -57,4 +61,4 @@ With RX3WAV3 and the conservative manifest allowance, duration thresholds are:
 The application calculates these thresholds from package sizes, not from
 these rounded durations. RX3WAV3 keeps the six-byte waveform column stride.
 
-Each available stem has one combined button/volume control. Tap to mute (0%) or enable (100%). Hold for 350 ms and move horizontally to adjust the volume relative to its initial value, without a jump on contact or a toggle on release. Intermediate levels keep their slider visible; at 100% it hides two seconds after release, and at 0% the button is off. Drums are blue, vocals green, instrumental red, with bass included in instrumental. A new track resets the levels. Gain changes use the existing 256-frame transition. This control has been exercised in the ARM emulator, not on hardware.
+Each available stem has one combined button/volume control. Tap to mute (0%) or enable (100%). Hold for 350 ms and move horizontally to adjust the volume relative to its initial value, without a jump on contact or a toggle on release. Intermediate levels stay visible: the toggle fills to the level and shows it in percent, and the lane shrinks with it. At 100% the figure hides two seconds after release, and at 0% the toggle is off. Drums are blue, vocals green, instrumental red, with bass included in instrumental. A new track resets the levels. Gain changes use the existing 256-frame transition. This control has been exercised in the ARM emulator, not on hardware.

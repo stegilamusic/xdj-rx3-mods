@@ -5,8 +5,8 @@
     "fr": "3ème colonne BROWSE"
   },
   "description": {
-    "en": "Adds a third column to BROWSE: BPM, key, artist, duration or rating.",
-    "fr": "Ajoute une troisième colonne dans BROWSE : BPM, tonalité, artiste, durée ou note."
+    "en": "Sets BROWSE out in columns: track, artist, the field you choose, and the key. Tap a heading to sort, and see which tracks have stems.",
+    "fr": "Présente BROWSE en colonnes : morceau, artiste, le champ de votre choix et la tonalité. Touchez un en-tête pour trier, et repérez les morceaux qui ont des stems."
   },
   "firmwares": [
     "1.19",
@@ -56,7 +56,7 @@
       "browseColumn.artist": "Artist",
       "browseColumn.time": "Duration",
       "browseColumn.rating": "Rating",
-      "browseColumn.help": "The first two columns follow your rekordbox My Settings."
+      "browseColumn.help": "The second column follows your rekordbox My Settings. The key always has the last one."
     },
     "fr": {
       "browseColumn.field": "Troisième colonne",
@@ -65,7 +65,7 @@
       "browseColumn.artist": "Artiste",
       "browseColumn.time": "Durée",
       "browseColumn.rating": "Note",
-      "browseColumn.help": "Les deux premières colonnes suivent vos paramètres My Settings de rekordbox."
+      "browseColumn.help": "La deuxième colonne suit vos paramètres My Settings de rekordbox. La tonalité a toujours la dernière."
     }
   }
 }

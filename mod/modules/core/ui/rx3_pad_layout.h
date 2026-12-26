@@ -71,15 +71,14 @@ static const int rx3_pad_gap[RX3_PAD_CELL_MAX + 1] = {
  * a call to __aeabi_idiv, which rbp does not export and tests/test_hook_symbols
  * would refuse; __aeabi_uidiv is the one that is available.
  */
-static inline int rx3_pad_solve(const unsigned char *weights, int count,
-                         int origin, int span, struct rx3_pad_cell *out)
+static inline int rx3_pad_spread(const unsigned char *weights, int count,
+                         int origin, int span, int gap, struct rx3_pad_cell *out)
 {
-    int i, x, shares = 0, free_width, gap;
+    int i, x, shares = 0, free_width;
     unsigned int unit, spare;
 
     if (count <= 0 || count > RX3_PAD_CELL_MAX || !weights || !out)
         return 0;
-    gap = rx3_pad_gap[count];
     free_width = span - gap * (count - 1);
     if (free_width < count)
         return 0;
@@ -105,6 +104,14 @@ static inline int rx3_pad_solve(const unsigned char *weights, int count,
         x += width + gap;
     }
     return count;
+}
+
+/* The same, with the measured gap for that many controls. */
+static inline int rx3_pad_solve(const unsigned char *weights, int count,
+                         int origin, int span, struct rx3_pad_cell *out)
+{
+    return count > 0 && count <= RX3_PAD_CELL_MAX ?
+        rx3_pad_spread(weights, count, origin, span, rx3_pad_gap[count], out) : 0;
 }
 
 /* A stepper is one declared widget and three touchable parts: decrement, the

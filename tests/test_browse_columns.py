@@ -75,7 +75,9 @@ int release_hook(struct installed_hook *h){(void)h;return 1;}
 static unsigned requests,streams,formats,text_frees,item_frees,drains,number,missing;
 static uint32_t *current;
 static int meta(void *db,unsigned kind,unsigned id){assert(db && kind==2 && id==42);requests++;return 1;}
-static int rec(void *db,unsigned k,unsigned *f,unsigned n,unsigned x,unsigned y,unsigned z) {
+static uint8_t *cancelled;
+static int native_rows(void *context,void *message,void *request){(void)context;(void)message;(void)request;return 1;}
+static int rec(void *db,unsigned k,unsigned *f,unsigned n,unsigned x,unsigned y,unsigned z) {if(cancelled)*cancelled=1;
     assert(db && k==2 && !*f && n==1 && !x && y==1 && !z);streams++;return 1;
 }
 /* Firmware 1.19 on an XDJ-RX3: the rating record carries the 0..5 value in
@@ -93,6 +95,7 @@ static uint16_t *fmt(uint32_t a,uint32_t b,unsigned kind,unsigned flags) {
 static void drop_text(void *p){assert(p==text);text_frees++;}
 static void drop_item(void *p){assert(p==(void *)1);item_frees++;}
 static void drain(void *db){assert(db);drains++;}
+static unsigned key_of(void *db,unsigned id){assert(db && id==42);return missing?0:7;}
 static int stars(const uint16_t *value,unsigned filled) {
     for(unsigned i=0;i<5;i++)if(value[i]!=(i<filled?0x2605:0x2606))return 0;
     return !value[5];
@@ -137,7 +140,7 @@ int main(void) {
     db[0]=(unsigned long)connection;
     put_word(context_rows+0x6f3c,(unsigned long)db);
     put_word(context_rows+0x17ea8,1);put_word(context_rows+0x17eac,42);put_half(context_rows+0x17eb0,4);
-    const uint16_t caption[]={'R',0};choice.field=10;choice.caption=caption;
+    const uint16_t caption[]={'R',0};choice.field=10;choice.caption=caption;track_key=key_of;
     for(unsigned pass=0;pass<2;pass++) {
         memset(message,0,sizeof(message));invalidate_metadata();
         put_word(message+0x1c,68);put_half(message+0x80,2);
@@ -147,16 +150,31 @@ int main(void) {
         unsigned entry=0x84+22+half(message+0x98)*2;
         assert(track_list && requests==before+1);
         if(!pass) {
-            assert(half(message+entry+20)==9);
+            /* The text, SEP, five stars, KEY, the key, END and SEP. */
+            assert(half(message+entry+20)==12);
             for(unsigned i=0;i<5;i++)assert(half(message+entry+26+i*2)==0x2606);
-        } else assert(half(message+entry+20)==5 && half(message+entry+26)==0x2014);
+            assert(half(message+entry+36)==KEY && half(message+entry+38)=='4' && half(message+entry+40)=='A');
+        } else {
+            assert(half(message+entry+20)==7 && half(message+entry+26)==0x2014);
+            assert(half(message+entry+28)==KEY && half(message+entry+30)==0x2014);
+        }
     }
+    /* A LOAD that cancels the request while the page asks for a field: the
+     * player sends the message whatever the flag says, then frees it if it is
+     * set. The message must leave whole, and the flag must not outlive it. */
+    memset(message,0,sizeof(message));invalidate_metadata();
+    put_word(message+0x1c,68);put_half(message+0x80,2);
+    put_half(message+0x84,13);put_half(message+0x98,1);put_half(message+0x9a,'B');
+    put_half(message+0x9c,13);put_half(message+0xb0,1);put_half(message+0xb2,'0');
+    number=3;missing=0;original_rows=native_rows;column=&column_rows;cancelled=context_rows+0x14;before=requests;
+    assert(rows(context_rows,message,0)==1 && requests==before+1);
+    assert(!context_rows[0x14] && half(message+0x84+22+half(message+0x98)*2+26)==0x2605);
     return 0;
 }
 ''', [], flags=('-Wno-unused-function','-fno-pie','-no-pie'))
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'rbp keeps 32-bit pointers: needs a non-PIE Linux build')
-    def test_sorted_by_rating_the_native_column_keeps_bpm_and_key(self):
+    def test_sorted_by_rating_the_native_column_keeps_the_bpm(self):
         self.run_units(r"""
 #include "core/services/rx3_browse.c"
 #include "core/api/rx3_module_api.h"
@@ -210,12 +228,13 @@ int main(void) {
     assert(semantic_field(100,0)==10 && semantic_field(100,13)==10);
     /* MENU > SORT > RATING: the native column would repeat the stars. */
     page(100,10);
-    assert(native_text(0,text)==100 && same(text,"BPM"));
-    assert(native_text(1,text)==13 && same(text,"124.0 bpm - 4A") && secondary_field==13 && keys);
-    /* Tapping the Rating heading preserves that BPM and key. */
+    /* The heading row is the player's: the band over it names the fields. */
+    assert(native_text(0,text)==100 && same(text,"R"));
+    assert(native_text(1,text)==13 && same(text,"124.0") && secondary_field==13 && keys);
+    /* Tapping the Rating heading preserves that BPM. */
     preserve_field=13;preserve_db=(unsigned)(unsigned long)db;preserve_depth=word((uint8_t *)db+4);
     page(13,10);
-    assert(native_text(1,text)==13 && same(text,"124.0 bpm - 4A"));
+    assert(native_text(1,text)==13 && same(text,"124.0"));
     /* Unsorted, the native composite is left to the firmware. */
     preserve_field=0;secondary_field=0;page(13,10);
     assert(native_text(1,text)==13 && same(text,"x"));
@@ -264,24 +283,32 @@ int detach_hook(struct installed_hook *h){(void)h;return 1;}
 int release_hook(struct installed_hook *h){(void)h;return 1;}
 int main(void) {
     uint8_t source[600]={0},dest[600]={0};uint16_t value[128]={0};
+    const uint16_t none[]={0},key[]={'1','2','A',0};
     put_half(source,7);put_half(source+20,255);
     for(unsigned i=0;i<255;i++)put_half(source+22+i*2,'a');
     for(unsigned n=0;n<=127;n++) {
         for(unsigned i=0;i<128;i++)value[i]=i<n?'x':0;
-        unsigned bytes=append(dest,source,value),length=half(dest+20);
+        unsigned extra=n>120?120:n;
+        unsigned bytes=append(dest,source,value,none,0),length=half(dest+20);
         assert(bytes==532 && length==255 && half(dest)==7);
         for(unsigned i=0;i<length;i++)assert(half(dest+22+i*2)!=0);
         assert(half(dest+22+(length-2)*2)==END);
         assert(half(dest+22+(length-1)*2)==SEP);
-        assert(half(dest+22+(length-n-3)*2)==SEP);
+        assert(half(dest+22+(length-3)*2)==KEY);
+        assert(half(dest+22+(length-extra-4)*2)==SEP);
+        /* With a key and a mark: they stand between the value and the end. */
+        bytes=append(dest,source,value,key,1);
+        assert(bytes==532 && half(dest+20)==255);
+        assert(half(dest+22+252*2)==MARK && half(dest+22+251*2)=='A' && half(dest+22+249*2)=='1');
+        assert(half(dest+22+248*2)==KEY && half(dest+22+(247-extra)*2)==SEP);
     }
     key_text(1,value);assert(value[0]=='1' && value[1]=='A');
     key_text(24,value);assert(value[0]=='1'&&value[1]=='2'&&value[2]=='B');
     key_text(0,value);assert(!value[0]);
     /* A surrogate pair is truncated as a unit, never split across columns. */
-    put_half(source+22+250*2,0xd83d);put_half(source+22+251*2,0xde00);
-    value[0]='x';value[1]=0;append(dest,source,value);
-    assert(half(dest+20)==254 && half(dest+22+249*2)==0x2026);
+    put_half(source+22+249*2,0xd83d);put_half(source+22+250*2,0xde00);
+    value[0]='x';value[1]=0;append(dest,source,value,none,0);
+    assert(half(dest+20)==254 && half(dest+22+248*2)==0x2026);
     assert(!rx3_browse_owned.column(0,0) && !rx3_browse_owned.marker(0,0));
     return 0;
 }
@@ -321,19 +348,19 @@ static int firmware_guard(const void *a,const void *b,size_t n){(void)a;(void)b;
 #include "core/api/rx3_module_api.h"
 #include "browse-columns/rx3_browse_columns_feature.h"
 #undef memcmp
-static unsigned installed,detached,released,paints,loads;
+static unsigned installed,detached,released,loads;
+static uint8_t left_table[15*LEFT_STEP],right_table[RIGHT_STEP],list_state[8];
 static int native_load(unsigned event){loads++;return (int)event;}
-static void paint(void *render,void *model){
-    (void)render;const uint8_t *m=model;paints++;
-    assert(half(m+0x10)==0x0801 && word(m+8)==123);
-    assert(half(m+0x18)==1126 && half(m+0x1c)==1258);
-    assert(m[0x38]==3 && word(m+0x28)==0);
-}
-void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o){(void)o;(void)h;(void)g;assert((a==ROW_HOOK||a==0x20805cu||a==0x207dd0u||a==0x11d9b0u||a==0x11d83cu||a==0x2596ccu||a==0x104edcu||a==0x171780u||a==0x153530u||a==0x2995c8u||a==0x2955d8u||a==0x29992cu||a==0x29b788u)&&r);h->record=(void *)1;installed++;return a==ROW_HOOK?(void *)1:(void *)native_load;}
+void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o){(void)o;(void)h;(void)g;assert((a==ROW_HOOK||a==0x20805cu||a==0x207dd0u||a==0x169b30u||a==0x11d9b0u||a==0x11d83cu||a==0x2596ccu||a==0x104edcu||a==0x171780u||a==0x153530u||a==0x2995c8u||a==0x2955d8u||a==0x29992cu||a==0x29b788u)&&r);h->record=(void *)1;installed++;return a==ROW_HOOK?(void *)1:(void *)native_load;}
 int hook_is_installed(const struct installed_hook *h){return h->record!=0;}
 const uint8_t *hook_original_code(unsigned long a){return (const uint8_t *)a;}
 int detach_hook(struct installed_hook *h){(void)h;detached++;return 1;}
 int release_hook(struct installed_hook *h){h->record=0;released++;return 1;}
+static void stock_tables(uint8_t *left,uint8_t *right){
+    static const uint8_t tracks[]={7,10,14};unsigned icon=1;
+    for(unsigned i=0;i<3;i++)put16(left+tracks[i]*LEFT_STEP+24,LEFT_EDGE);
+    memcpy(right+4,&icon,4);put16(right+34,RIGHT_TEXT_X);
+}
 static unsigned category(unsigned a,unsigned g,unsigned b,unsigned c){(void)a;(void)g;(void)b;return c;}
 static const unsigned char a=1;
 static int add(const struct rx3_browse_column *c){return rx3_browse_owned.column(&a,c);}
@@ -353,30 +380,30 @@ static void bind_module(int (*add)(const struct rx3_browse_column *)){
 int main(void){
     const unsigned char b=2,other=3;static const uint16_t caption[]={'B','P','M',0};
     const struct rx3_browse_marker mark={category};
-    bind_module(add);choice.field=13;choice.caption=caption;
+    bind_module(add);choice.field=13;choice.caption=caption;choice.x=1079;
+    unsigned root=0;root_pointer=&root;browser_state=list_state;
+    left_layouts=left_table;right_layout=right_table;stock_tables(left_table,right_table);
     /* Nine hooks of the module, four of the core's row service. */
     assert(column_start() && rx3_browse_owned.marker(&b,&mark));
-    assert(installed==13 && rx3_browse_count() && shown==&choice);
+    assert(installed==14 && rx3_browse_count() && shown==&choice);
     assert(list_load1(42)==0 && list_load2(42)==0 && loads==0);
     shown=0;assert(list_load1(42)==42 && list_load2(42)==42 && loads==2);shown=&choice;
-    uint32_t heading[21]={0};heading[2]=123;heading[4]=0x0801;
-    unsigned root=0;root_pointer=&root;
-    uint8_t context[0x18000]={0};unsigned count=1;memcpy(context+0x17ea8,&count,4);
-    put_half(context+0x17eb0,4);list_context=context;
-    caption_object=heading;caption_ready=1;track_list=1;
-    assert(native_track_layout());
-    column_caption(0,heading,paint);assert(paints==1);
-    column_caption(0,caption_model,paint);assert(paints==1);
-    track_list=0;column_caption(0,heading,paint);assert(paints==1);
-    track_list=1;put_half(context+0x17eb0,7);assert(!native_track_layout());
-    column_caption(0,heading,paint);assert(paints==1);
     assert(!rx3_browse_owned.column(&other,&column_rows) && !rx3_browse_owned.marker(&other,&mark));
     rx3_browse_owned.unregister_owner(&other);assert(column==&column_rows && marker==&mark);
     /* The runtime detaches the module's own hooks; the row service keeps its four for the marker. */
     rx3_browse_owned.unregister_owner(&a);assert(!column && marker==&mark && !detached);
     rx3_browse_owned.unregister_owner(&b);assert(!rx3_browse_count() && detached==4 && released==4);
-    assert(rx3_browse_owned.column(&a,&column_rows) && installed==17);
+    assert(rx3_browse_owned.column(&a,&column_rows) && installed==18);
     rx3_browse_owned.unregister_owner(&a);assert(detached==8 && released==8);
+    /* The native list's own columns move with the module, and back. */
+    for(unsigned i=0;i<3;i++)assert(half(left_table+(unsigned[]){7,10,14}[i]*LEFT_STEP+24)==SECOND_X-10);
+    assert(!word(right_table+4) && half(right_table+34)==SECOND_X+COLUMN_INSET);
+    column_stop();assert(!shown);
+    for(unsigned i=0;i<3;i++)assert(half(left_table+(unsigned[]){7,10,14}[i]*LEFT_STEP+24)==LEFT_EDGE);
+    assert(word(right_table+4)==1 && half(right_table+34)==RIGHT_TEXT_X);
+    /* Tables that are not the known ones are left alone. */
+    put_half(left_table+10*LEFT_STEP+24,840);assert(!set_columns(1));
+    assert(half(left_table+7*LEFT_STEP+24)==LEFT_EDGE && word(right_table+4)==1);
     return 0;
 }
 ''', [], flags=('-Wno-unused-function',))
@@ -494,13 +521,19 @@ static int enter(void){commands++;return 1;}
 static int request(void *c,unsigned item,unsigned device){(void)c;assert(device==7);requests++;selector=item;return 0;}
 static int sorted(void *c,void *r,void *q,int code,const uint16_t *label){(void)c;(void)r;(void)q;assert(code==0xc004 && !label[0]);return 42;}
 static int validate(void *c,void *m){(void)c;(void)m;return 1;}
+static unsigned forgotten;static void forget(void){forgotten++;}
+static int refuse(void *c,unsigned item,unsigned device){(void)c;(void)item;(void)device;return 1;}
 static int passthrough(void *c,void *r,void *q){(void)c;(void)r;(void)q;forwarded++;return 9;}
 static const struct rx3_services services={.browse=&rx3_browse,.screen=&rx3_screen};
 static int held_down;
 /* As the core's touch hook asks the screen: a press begins a gesture once. */
 static int touch(int x,int y,int pressed){int r=rx3_screen_touch(x,y,pressed,!held_down);held_down=pressed;return r;}
+/* The player's state word at +4 is the list's layout; object 64 is its title. */
+static uint8_t list_state[8],heading_title[84];
+static void *object(void *root,int id){assert(root==(void *)1);return id==64?heading_title:0;}
 int main(void){
-    const uint16_t label[]={'B',0};rx3_framework=&services;choice.field=13;choice.caption=label;
+    const uint16_t label[]={'B',0};rx3_framework=&services;choice.field=13;choice.caption=label;choice.x=1028;
+    unsigned root=1;root_pointer=&root;object_by_id=object;browser_state=list_state;list_state[4]=38;
     assert(rx3_screen.claim(&column_screen));
     assert(observed_sort(8)==136 && observed_sort(0x4008)==8 && observed_sort(0xc004)==132 && observed_sort(2)==2);
     native_task=task_id;
@@ -513,30 +546,70 @@ int main(void){
     sort_keys(9,0xc001,0);assert(compare_flags==0x81 && compare_second==3 && !compare_third);
     primary_field=4;secondary_field=7;
     shown=&choice;track_list=1;browse_visible=is_visible;track_layout=is_visible;menu_visible=is_menu;post_sort=enter;
-    assert(header_at(434,50)==1 && header_at(855,75)==2 && header_at(1118,99)==3);
-    assert(!header_at(1200,100) && !header_at(433,75));
-    assert(touch(1200,75,1) && !commands);
-    assert(touch(1200,75,1) && !commands);
-    assert(touch(1200,75,0) && commands==1 && sort_pending==4);
+    assert(header_at(379,50)==CELL_TRACK && header_at(734,75)==CELL_SECOND);
+    assert(header_at(1028,99)==CELL_PICKED && header_at(1189,99)==CELL_KEY);
+    assert(!header_at(1200,100) && !header_at(378,75) && !header_at(1200,49));
+    /* A playlist that shows its numbers has a column more, its own order. */
+    list_state[4]=4;put_half(heading_title+0x18,434);
+    assert(header_at(400,75)==CELL_POSITION && header_at(434,75)==CELL_TRACK);
+    put_half(heading_title+0x18,379);assert(header_at(400,75)==CELL_TRACK);list_state[4]=38;
+    assert(touch(1100,75,1) && !commands);
+    assert(touch(1100,75,1) && !commands);
+    assert(touch(1100,75,0) && commands==1 && sort_pending==4);
     sort_pending=0;sort_observed=4;
-    touch(1200,75,1);touch(1200,75,0);assert(sort_pending==132);
+    touch(1100,75,1);touch(1100,75,0);assert(sort_pending==132);
     uint8_t context[0x7000]={0},message[128]={0};unsigned command=0x10fe,magic=0x52583353,device=7;
     memcpy(message+0x24,&command,4);memcpy(message+0x28,&magic,4);memcpy(message+0x68,&device,4);
-    native_sort_request=request;original_sort_validate=validate;
+    native_sort_request=request;original_sort_validate=validate;forget_artworks=forget_previews=forget;
     assert(sort_validate(context,message)==0 && requests==1 && selector==0x7e84);
+    /* The covers and the previews go with the rows; a refused sort leaves them. */
+    assert(forgotten==2);
+    native_sort_request=refuse;assert(!sort_validate(context,message) && !sort_pending && forgotten==2);
+    assert(sort_validate(context,message)==1 && forgotten==2);sort_pending=132;
     put_half(message+0x78,selector);
     send_sorted=sorted;original_sort_select=passthrough;
     assert(sort_select(context,0,message)==42 && !sort_pending && context[0x15]==1);
     put_half(message+0x78,3);assert(sort_select(context,0,message)==9 && forwarded==1);
-    touch(900,75,1);touch(1200,75,1);touch(900,75,0);assert(!sort_pending);
-    assert(!touch(1200,120,1));assert(!touch(1200,75,1));assert(!touch(1200,75,0));assert(!sort_pending);
-    visible=0;assert(!touch(1200,75,1));visible=1;menu=1;assert(!touch(1200,75,1));
-    menu=0;track_list=0;assert(!touch(1200,75,1));track_list=1;shown=0;assert(!touch(1200,75,1));
-    touch(1200,75,0);shown=&choice;choice.field=10;sort_observed=4;
-    touch(1200,75,1);touch(1200,75,0);assert(sort_pending==5);
+    touch(900,75,1);touch(1100,75,1);touch(900,75,0);assert(!sort_pending);
+    assert(!touch(1100,120,1));assert(!touch(1100,75,1));assert(!touch(1100,75,0));assert(!sort_pending);
+    visible=0;assert(!touch(1100,75,1));visible=1;menu=1;assert(!touch(1100,75,1));
+    menu=0;track_list=0;assert(!touch(1100,75,1));track_list=1;shown=0;assert(!touch(1100,75,1));
+    touch(1100,75,0);shown=&choice;choice.field=10;sort_observed=4;
+    touch(1100,75,1);touch(1100,75,0);assert(sort_pending==5);
     sort_pending=0;sort_observed=5;
-    touch(1200,75,1);touch(1200,75,0);assert(sort_pending==133);
+    touch(1100,75,1);touch(1100,75,0);assert(sort_pending==133);
+    /* The key has its heading too, whatever the picked field. */
+    sort_pending=0;sort_observed=5;
+    touch(1200,75,1);touch(1200,75,0);assert(sort_pending==12);
+    /* A second touch turns the order round; the playlist's own has only one. */
+    sort_pending=0;sort_observed=12;touch(1200,75,1);touch(1200,75,0);assert(sort_pending==140);
+    sort_pending=0;list_state[4]=4;put_half(heading_title+0x18,434);
+    touch(400,75,1);touch(400,75,0);assert(sort_pending==128);
+    sort_pending=0;sort_observed=0;touch(400,75,1);touch(400,75,0);assert(!sort_pending);
     assert(sort_for_field(10)==5 && sort_for_field(7)==2 && sort_for_field(15)==12 && sort_for_field(11)==8 && !sort_for_field(255));
+    return 0;
+}
+''', [], flags=('-Wno-unused-function',))
+
+    def test_an_export_without_a_second_field_gets_the_artist(self):
+        self.run_units(r'''
+#include "core/services/rx3_browse.c"
+#include "core/api/rx3_module_api.h"
+#include "browse-columns/rx3_browse_columns_feature.h"
+void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o){(void)o;(void)h;(void)a;(void)g;(void)r;return 0;}
+int hook_is_installed(const struct installed_hook *h){(void)h;return 0;}
+int detach_hook(struct installed_hook *h){(void)h;return 1;}
+int release_hook(struct installed_hook *h){(void)h;return 1;}
+static unsigned named;
+static unsigned native(unsigned drive){(void)drive;return named;}
+int main(void){
+    original_beside_title=native;shown=&choice;
+    assert(beside_title(2)==2 && beside_title(3)==2);
+    /* What rekordbox set stays, and so does every other source. */
+    named=13;assert(beside_title(2)==13);
+    named=0;assert(!beside_title(0) && !beside_title(1) && !beside_title(4));
+    /* A stopped module leaves the list as the player has it. */
+    shown=0;assert(!beside_title(2) && !column_callbacks);
     return 0;
 }
 ''', [], flags=('-Wno-unused-function',))
@@ -557,7 +630,7 @@ static void *object(void *root,int id){assert(root==(void *)1 && id==9);return g
 static void kill(unsigned w,unsigned id){assert(w==0x82a && id==4);}
 static void timer(unsigned w,unsigned id,unsigned delay){assert(w==0x82a && id==4);timer_delay=delay;timer_calls++;}
 static void prepare(unsigned lane,unsigned row){
-    assert(lane==1 && !row && half(glyph+0x1c)==1110);
+    assert(lane==1 && !row && half(glyph+0x1c)==1028-8);
     const uint16_t *s=(void *)(strings+0x1ce4+0x238);assert(s[0]=='L' && s[1]=='o' && !s[4]);
     put_word(states+0x74+0x38,4);
 }
@@ -566,7 +639,7 @@ static void show(void *g,unsigned value){assert(g==glyph && value==1);showed++;}
 static void run(unsigned lane){assert(lane==1);uint8_t *s=states+0x74;int x=(int)word(s+0x58)-3;put_word(s+0x58,(unsigned)x);assert(x>=-134);assert(word(s+0x48)==234);steps++;}
 int main(void){
     static const struct rx3_services services={.browse=&rx3_browse};rx3_framework=&services;
-    const uint16_t caption[]={'B',0};choice.field=13;choice.caption=caption;shown=&choice;
+    const uint16_t caption[]={'B',0};choice.field=13;choice.caption=caption;choice.x=1028;shown=&choice;
     scroll_state=states;scroll_strings=strings;scroll_ids=ids;track_layout=layout;
     unsigned root=1;root_pointer=&root;object_by_id=object;put_half(ids+0x118,9);put_half(glyph+0x1c,1020);
     const uint16_t full[]={'L','o','n','g',SEP,1,'1','2','8',END,SEP,0};
@@ -597,18 +670,24 @@ static int firmware_guard(const void *a,const void *b,size_t n){(void)a;(void)b;
 #undef memcmp
 static unsigned expected,registered;
 static int add(const struct rx3_browse_column *c){assert(c==&column_rows && choice.caption && choice.field==expected);
-if(expected==10){const uint16_t rating[]={'R','A','T','I','N','G',0};assert(!memcmp(choice.caption,rating,sizeof(rating)));}registered++;return 1;}
+assert(expected==15?choice.x==KEY_X:choice.x>SECOND_X && choice.x<KEY_X);
+if(expected==10){const uint16_t rating[]={'R','a','t','i','n','g',0};assert(!memcmp(choice.caption,rating,sizeof(rating)));}registered++;return 1;}
 static void *hook(unsigned long a,const uint8_t g[8],void *r,void **o){(void)a;(void)g;(void)r;(void)o;return (void *)1;}
 static const uint8_t *stock(unsigned long a){static const uint8_t code[8];(void)a;return code;}
 static int claim(const struct rx3_screen_client *c){return c==&column_screen;}
 static const struct rx3_browse_service browse={.add_column=add};
 static const struct rx3_screen_service screen={.claim=claim};
+static uint8_t left_table[15*LEFT_STEP],right_table[RIGHT_STEP],list_state[8];
 static const char *chosen;
 static const char *value(const char *key){assert(!strcmp(key,"browse-columns.column"));return chosen;}
 static const struct rx3_settings_service settings={value};
 static const struct rx3_services api={.browse=&browse,.settings=&settings,.hook=hook,.stock_code=stock,.screen=&screen};
 int main(void){
     const char *choices[]={"13","15","7","11","10","14","15junk",0};unsigned fields[]={13,15,7,11,10,13,13,13};
+    static const uint8_t tracks[]={7,10,14};unsigned icon=1,root=0;
+    for(unsigned i=0;i<3;i++)put16(left_table+tracks[i]*LEFT_STEP+24,LEFT_EDGE);
+    memcpy(right_table+4,&icon,4);put16(right_table+34,RIGHT_TEXT_X);
+    root_pointer=&root;browser_state=list_state;left_layouts=left_table;right_layout=right_table;
     for(unsigned i=0;i<8;i++) {
         chosen=choices[i];expected=fields[i];
         assert((*rx3_browse_columns_module.services=&api,rx3_browse_columns_module.start()) && shown==&choice);

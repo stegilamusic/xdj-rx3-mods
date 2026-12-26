@@ -11,16 +11,34 @@
 
 ### ✨ Improved
 
+- **Stems**: the STEMS tab has a new look, after the stems page of the XDJ-AZ mods. Each part has a thin button in its colour and, under it, the whole track as that part plays it, with the deck's position. A part you cut turns grey and keeps its waveform, so you see what comes back. The order is now VOCAL, INST, DRUMS, on the screen and on the pads. In SLIP LOOP, pad 5 is the vocal and pad 6 the instrumental (pads 1 and 2 with the echo option).
+- **Stems**: the deck's waveform shows what you hear. Play one part alone and the waveform takes its shape and its colour: green for the vocal, red for the instrumental, blue for the drums. Cut everything and it turns grey. The small waveforms follow, in BROWSE too. It works with every stems file, including those prepared without waveforms.
+- **Third BROWSE column**: the track list is set out in columns, after the browser of the XDJ-AZ mods: Track with the number of tracks, Artist, the column you choose, and the key, which now always has the last column. The headings show how the list is sorted, and `#` brings back a playlist's own order. Three small bars, green, red and blue, mark the tracks that have stems on the drive.
+- **Light theme**: redone after the Day theme of the XDJ-AZ mods. Every screen turns light, the waveform too, in Blue, RGB and 3Band. In LIGHT and in DARK, the waveform stands on one plain colour instead of a gradient. The greys are neutral, small text is easier to read, and coloured rows and warnings keep their contrast.
 - **FX FREQUENCY**: the bands split like on Pioneer's XDJ-AZ. HIGH now starts at about 3.1 kHz instead of 4.6 kHz. With HELIX and ROLL, a band you turn dark is cut at once, tail included. The other effects keep their tail.
 - **Heard key**: the KEY panel shows the "~" too when the tempo sits between two keys, as the deck's key line already did.
 
 ### 🐛 Fixed
 
+- **BROWSE**: pressing LOAD while the list was being read could stop the player, mostly right after another load or with a track menu open. The third column and the KEY tab had to be on together.
+- **Start-up**: now and then the player came up with every icon and label missing until the next restart. The mod could copy the player's pictures before the player had read them.
+- **Light theme**: switching with SHIFT + SHORTCUT on the main screen no longer loses INFO and the clocks. In UTILITY it redraws the menu instead of drawing the track list over it, and in a list it no longer leaves margins of the other mode round the deck strips.
 - **Start-up**: with every mod switched on, Samples included, the deck could start without the toolkit. It now starts with all of them.
+- **Stems**: cutting a part takes far less of the player's time, about a tenth of what it did. In the emulator, two decks with a part cut could crackle, slow down and catch up. A stopped deck costs less too.
 - **Stems**: in the colour waveform of a stem mix, the loudest moment no longer drops to an empty column. It now reaches full height.
+- **Stems**: in Blue and RGB, the waveform of a stem mix was drawn at less than half its height.
+- **BROWSE**: a drive whose rekordbox export names no second column listed titles alone, without the third column or the key. It now shows Artist there, and the other columns with it.
+- **BROWSE**: after sorting the list from a heading, covers and previews stayed on their old rows. They now move with the tracks.
+- **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
+- **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
 
 ### 🔧 Under the hood
 
+- A panel row can be drawn as a strip: the module supplies the colours, the peaks and the position, and the core lays it out and draws it as one picture (`.strip` in `api/rx3_panel_api.h`).
+- New module services: an image ID for a picture a module composes itself (`rx3_image_of()`), a mark on the BROWSE rows (`rx3_add_mark()`), a screen client that stands in for a native rectangle, and a text policy that is told what is painted under the text.
+- Small lettering comes from two generated headers. `build_label_font.py` and `build_heading_font.py` make them from the glyph atlas and from strokes of their own, with no font file, and `--check` tells when they are stale.
+- `scripts/generate_light_tabs.py` makes every light tab from its dark one with the theme's own rule, and replaces the converter `generate_sample_tabs.py` carried.
+- The light theme's rules, the strip and the BROWSE headings are rendered and checked on a computer (`test_theme_pixels.py`, `test_theme_text.py`, `test_pad_strip.py`, `test_browse_header.py`).
 - README and guides: typos are fixed, and the sentences are clearer and shorter, without semicolons. The stock Beat Jump length (8 beats, not 16) and what VOL does on the SAMPLES tab are corrected.
 - Toolkit wording: a few sentences are split in two, and none runs over 30 words. The Stems tutorial no longer asks you to choose stems and a quality.
 - `make lint` runs ruff in CI (pyflakes and a complexity ceiling); unused code removed.
@@ -45,7 +63,7 @@
 - The BROWSE third column moved from the core into the BROWSE columns module, with its header sort, its scrolling and its LOAD buttons. The core keeps the row hook and the track metadata, and hands each page to the module. The screen service can now replace a text draw and draw after an image, and a module can read the stock code under a hook (`services->stock_code`).
 - Key Match now marks the stock Traffic Light's green keys in BROWSE itself, as it already did for its yellow, orange and red ones. The core still reads the MASTER deck's key and the keys the deck accepts against it, because Key Sync's harmonic mode needs them without Key Match.
 - The stems waveform reads which stems play, and their columns, straight from Stems, because both belong to the same module. The core no longer relays them, and `services->mix_state`, `waveform`, `provide_mix` and `provide_waveform` are gone.
-- A C module calls its services as flat functions, such as `rx3_on_key()`, `rx3_register_row()` or `rx3_hook()`, and a missing service answers 0. The core hands each module its services before `start()` and keeps the hook handles itself, so a module stores neither. The hook pool now holds 64 hooks, enough for every shipped hook at once, and a refused hook logs its address.
+- A C module calls its services as flat functions, such as `rx3_on_key()`, `rx3_register_row()` or `rx3_hook()`, and a missing service answers 0. The core hands each module its services before `start()` and keeps the hook handles itself, so a module stores neither. The hook pool now holds 72 hooks, enough for every shipped hook at once, and a refused hook logs its address.
 
 ## 1.1.1
 

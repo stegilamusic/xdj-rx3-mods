@@ -93,7 +93,7 @@ class PadTests(unittest.TestCase):
 int main(void) {
     sources(); fill(2);
     for (unsigned int bit = 1; bit <= 4; bit <<= 1) {
-        unsigned int pad = bit == 1 ? 0x4117u : bit == 2 ? 0x4118u : 0x4119u;
+        unsigned int pad = bit == 1 ? 0x4118u : bit == 2 ? 0x4117u : 0x4119u;
         assert(tap(pad) && !(stems_selected(c) & bit));
         assert(tap(pad) && (stems_selected(c) & bit));
         assert(!c->echo_request);
@@ -104,16 +104,16 @@ int main(void) {
     assert(!stems_pad(&other) && stems_selected(c) == 7u);
     fill(1);
     assert(!tap(0x4119u) && !tap(0x411du));
-    assert(tap(0x4118u) && tap(0x4118u));
+    assert(tap(0x4117u) && tap(0x4117u));
     /* The gesture is the deck's: a release without our press stays native. */
     struct rx3_pad_event alone = {0x411bu, 3, 1, 0, 2};
     assert(!stems_pad(&alone));
     /* An echo pad cuts its role and asks for one beat, once. */
     fill(2); bpm_reads = 0;
-    assert(tap(0x411bu) && !(stems_selected(c) & 1u));
+    assert(tap(0x411cu) && !(stems_selected(c) & 1u));
     assert(c->echo_request == 1u && c->echo_frames == BEAT && bpm_reads == 1);
     /* Nothing is left to echo: the gesture is still taken. */
-    assert(tap(0x411bu) && c->echo_request == 1u && bpm_reads == 2);
+    assert(tap(0x411cu) && c->echo_request == 1u && bpm_reads == 2);
     return 0;
 }
 ''')
@@ -134,13 +134,13 @@ int main(void) {
     /* Pads 5 to 7 toggle, never echo, and never ask the player for its BPM. */
     bpm_reads = 0;
     for (unsigned int bit = 1; bit <= 4; bit <<= 1) {
-        unsigned int pad = bit == 1 ? 0x411bu : bit == 2 ? 0x411cu : 0x411du;
+        unsigned int pad = bit == 1 ? 0x411cu : bit == 2 ? 0x411bu : 0x411du;
         assert(tap(pad) && !(stems_selected(c) & bit));
         assert(tap(pad) && (stems_selected(c) & bit));
     }
     assert(!c->echo_request && !bpm_reads && !tap(0x411eu));
-    assert(look(4).state == RX3_LIGHT_ON && look(4).rgb == 0xff0000u);
-    assert(tap(0x411cu) && look(5).state == RX3_LIGHT_DIM && look(5).rgb == 0x00ff00u);
+    assert(look(5).state == RX3_LIGHT_ON && look(5).rgb == 0xff0000u);
+    assert(tap(0x411bu) && look(4).state == RX3_LIGHT_DIM && look(4).rgb == 0x00ff00u);
     assert(look(7).state == RX3_LIGHT_NATIVE);
     /* The stream is the plain stem mix. */
     static Float2 mixed[8192];
@@ -166,25 +166,25 @@ static struct rx3_light look(unsigned int control) {
 int main(void) {
     sources(); fill(2);
     /* Ready: the top row lit, the bottom row dimmed in the same colours. */
-    assert(look(0).state == RX3_LIGHT_ON && look(0).rgb == 0xff0000u);
-    assert(look(1).state == RX3_LIGHT_ON && look(1).rgb == 0x00ff00u);
+    assert(look(1).state == RX3_LIGHT_ON && look(1).rgb == 0xff0000u);
+    assert(look(0).state == RX3_LIGHT_ON && look(0).rgb == 0x00ff00u);
     assert(look(2).state == RX3_LIGHT_ON && look(2).rgb == 0x78c8ffu);
-    assert(look(4).state == RX3_LIGHT_DIM && look(4).rgb == 0xff0000u);
+    assert(look(5).state == RX3_LIGHT_DIM && look(5).rgb == 0xff0000u);
     assert(look(6).state == RX3_LIGHT_DIM && look(6).rgb == 0x78c8ffu);
     assert(look(3).state == RX3_LIGHT_NATIVE && look(7).state == RX3_LIGHT_NATIVE);
     /* Ringing: the top pad dims, the echo pad blinks in its colour. */
-    assert(tap(0x411cu));
-    assert(look(1).state == RX3_LIGHT_DIM && look(5).state == RX3_LIGHT_BLINK);
-    assert(look(5).rgb == 0x00ff00u && look(4).state == RX3_LIGHT_DIM);
+    assert(tap(0x411bu));
+    assert(look(0).state == RX3_LIGHT_DIM && look(4).state == RX3_LIGHT_BLINK);
+    assert(look(4).rgb == 0x00ff00u && look(5).state == RX3_LIGHT_DIM);
     run(0, BEAT * 5, 512);
     /* Rung out: nothing left to echo, so the pad goes dark. */
     assert(!stems_echo_running(c, 7u));
-    assert(look(5).state == RX3_LIGHT_DIM && !look(5).rgb);
+    assert(look(4).state == RX3_LIGHT_DIM && !look(4).rgb);
     /* A role not prepared stays native; loading blinks both rows. */
     fill(1);
     assert(look(2).state == RX3_LIGHT_NATIVE && look(6).state == RX3_LIGHT_NATIVE);
     c->payloads[0].data = 0; loading = 1;
-    assert(look(0).state == RX3_LIGHT_BLINK && look(4).state == RX3_LIGHT_BLINK);
+    assert(look(1).state == RX3_LIGHT_BLINK && look(5).state == RX3_LIGHT_BLINK);
     return 0;
 }
 ''')
@@ -236,7 +236,7 @@ int main(void) {
     sources(); fill(3);
     run(0, BEAT * 2, 512);
     unsigned int cut = BEAT * 2;
-    assert(tap(0x411bu));
+    assert(tap(0x411cu));
     run(cut, cut + BEAT, 512);
     /* INST contains the bass, so its dry part is vocal plus drums only. */
     for (unsigned int at = 512; at < BEAT - 64; at += 97) {
@@ -253,7 +253,7 @@ int main(void) {
     sources(); fill(2);
     run(0, BEAT * 2, 512);
     unsigned int cut = BEAT * 2;
-    assert(tap(0x411cu));                /* VOCAL */
+    assert(tap(0x411bu));                /* VOCAL */
     run(cut, cut + BEAT, 512);
     assert(tap(0x411du));                /* DRUMS, one beat later */
     run(cut + BEAT, cut + BEAT * 2, 512);
@@ -316,11 +316,11 @@ static Float2 first[FRAMES];
 int main(void) {
     sources(); fill(2);
     unsigned int cut = BEAT + 1000u;
-    run(0, cut, 512); assert(tap(0x411cu)); run(cut, cut + BEAT * 5, 512);
+    run(0, cut, 512); assert(tap(0x411bu)); run(cut, cut + BEAT * 5, 512);
     memcpy(first, played, sizeof(first));
     fill(2);
     /* The press must land on a block boundary of both runs. */
-    run(0, cut, 64); assert(tap(0x411cu)); run(cut, cut + BEAT * 5, 64);
+    run(0, cut, 64); assert(tap(0x411bu)); run(cut, cut + BEAT * 5, 64);
     assert(!memcmp(first, played, (cut + BEAT * 5) * sizeof(Float2)));
     return 0;
 }
@@ -389,15 +389,15 @@ int main(void) {
     sources(); fill(2);
     run(0, BEAT * 2, 512);
     unsigned int cut = BEAT * 2;
-    assert(tap(0x411bu));
+    assert(tap(0x411cu));
     run(cut, cut + 2048, 512);
-    assert(tap(0x4117u));
+    assert(tap(0x4118u));
     run(cut + 2048, cut + 2560, 512);
     assert(!stems_echo_running(c, 7u));
     /* Half a beat later the history holds only that half. */
     unsigned int press = cut + 2560 + BEAT / 2;
     run(cut + 2560, press, 512);
-    assert(tap(0x411bu));
+    assert(tap(0x411cu));
     run(press, press + BEAT, 512);
     for (unsigned int at = 512; at < BEAT / 2 - 64; at += 97)
         near(played[press + at].left, vocal_at(press + at) + drums_at(press + at));
@@ -414,7 +414,7 @@ int main(void) {
     sources(); fill(2);
     run(0, BEAT * 2, 512);
     unsigned int cut = BEAT * 2;
-    assert(tap(0x411bu) && tap(0x411du));
+    assert(tap(0x411cu) && tap(0x411du));
     run(cut, cut + 1024, 512);
     /* A hot cue: the repeats go on from where they were, with what they froze. */
     unsigned int cue = cut + 60000u;
@@ -489,7 +489,7 @@ int main(void) {
     fill(2);
     run(0, BEAT / 2, 512);
     unsigned int cut = BEAT / 2;
-    assert(tap(0x411bu) && tap(0x411du));
+    assert(tap(0x411cu) && tap(0x411du));
     run(cut, cut + BEAT, 512);
     for (unsigned int at = 512; at < BEAT / 2 - 64; at += 97)
         near(played[cut + at].left, vocal_at(cut + at));

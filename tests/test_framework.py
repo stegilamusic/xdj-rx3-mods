@@ -291,16 +291,19 @@ int main(void) {
 #include "core/runtime/rx3_modules.h"
 #include "core/services/rx3_images.h"
 #include "core/services/rx3_panels.h"
-static struct installed_hook *first, *second;
-static char trace[64]; static unsigned traced, stuck;
+static struct installed_hook *first, *second, *keys;
+static char trace[64]; static unsigned traced, stuck, foreign;
 static void note(char c) { trace[traced++]=c; }
 void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o) {
-    (void)g;(void)o; if(a==0x1000)first=h; else second=h;
+    (void)g;(void)o;
+    /* The row asks for the pad-mode keys, which the input service hooks. */
+    if(a==0x306b78u) { if(foreign) return 0; keys=h; note('K'); return r; }
+    if(a==0x1000)first=h; else second=h;
     h->record=(struct hook_record *)1; note(h==first?'I':'i'); return r;
 }
 int uninstall_hook(struct installed_hook *h) { (void)h; return 1; }
-int detach_hook(struct installed_hook *h) { note(h==first?'D':'d'); return !(stuck && h==second); }
-int release_hook(struct installed_hook *h) { note(h==first?'R':'r'); h->record=0; return 1; }
+int detach_hook(struct installed_hook *h) { note(h==first?'D':h==second?'d':'k'); return !(stuck && h==second); }
+int release_hook(struct installed_hook *h) { if(h!=keys)note(h==first?'R':'r'); h->record=0; return 1; }
 void log_line(const char *s) { assert(s); }
 static int added(const struct rx3_utility_choice *row) { (void)row; note('U'); return 1; }
 static void removed(const struct rx3_utility_choice *row) { (void)row; note('u'); }
@@ -333,7 +336,7 @@ int main(void) {
     /* A start that fails halfway: hooks detached newest first, the rest
        released, stop(), then the trampolines. */
     fail=1; assert(rx3_modules_start()==0 && rx3_modules_failures()==1);
-    assert(!strcmp(trace,"IiUdDuSrR") && first!=second);
+    assert(!strcmp(trace,"IiKUdDukSrR") && first!=second);
     /* The core holds the handles; released ones serve again. */
     struct installed_hook *const was[2]={first,second};
     /* Outside start() nothing registers: there is no module to own it. */
@@ -342,12 +345,16 @@ int main(void) {
     /* A module that started is released the same way when it stops. */
     memset(trace,0,sizeof(trace)); traced=0; fail=0;
     assert(rx3_modules_start()==1 && rx3_image_count()==1 && rx3_panel_find(5));
-    rx3_modules_stop(); assert(!strcmp(trace,"IiUdDuSrR") && stops==2);
+    rx3_modules_stop(); assert(!strcmp(trace,"IiKUdDukSrR") && stops==2);
     assert(first==was[0] && second==was[1]);
+    /* A player whose key dispatcher is not the known one keeps its rows. */
+    memset(trace,0,sizeof(trace)); traced=0; foreign=1;
+    assert(rx3_modules_start()==1 && rx3_panel_find(5));
+    rx3_modules_stop(); assert(!strcmp(trace,"IiUdDuSrR") && stops==3); foreign=0;
     /* A hook that stays attached keeps the whole module, its state included. */
     memset(trace,0,sizeof(trace)); traced=0; stuck=1;
     assert(rx3_modules_start()==1); rx3_modules_stop();
-    assert(!strcmp(trace,"IiUdD") && stops==2 && rx3_image_count()==1 && rx3_panel_find(5));
+    assert(!strcmp(trace,"IiKUdD") && stops==3 && rx3_image_count()==1 && rx3_panel_find(5));
     return 0;
 }
 ''', ['core/runtime/rx3_modules.c', 'core/services/rx3_notice.c', 'core/services/rx3_dsp.c', 'core/services/rx3_panels.c'])

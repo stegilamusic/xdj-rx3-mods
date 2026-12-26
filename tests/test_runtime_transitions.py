@@ -54,7 +54,12 @@ class RuntimeTransitionTests(unittest.TestCase):
         readers = feature[feature.index("struct stems_mix_state stems_mix_read("):
                           feature.index("static int stems_setting_is")]
         self.run_c(r'''
+#include <sys/mman.h>
+#include "core/api/rx3_module_api.h"
+#include "stems/rx3_stems_decl.h"
 #include "stems/rx3_stems_mix.h"
+static const struct rx3_services *rx3_framework;
+#include "stems/rx3_stems_bands.h"
 static unsigned int stems_publishing;
 static struct stems_mix_state stems_mix_state(unsigned int deck) {
     struct stems_mix_state state = {deck + 1u, 3u, 1u}; return state;
@@ -70,8 +75,20 @@ int main(void) {
     assert(stems_mix_read(1).selected == 2 && stems_wave_read(1, 1, 3, out, 4) == 4);
     assert(!stems_mix_read(2).ready && !stems_wave_read(2, 1, 0, out, 4));
     assert(!stems_wave_read(0, 1, 4, out, 4) && !stems_wave_read(0, 1, 0, 0, 4));
+    /* The measured shape: only from an armed set, on nearly the same columns. */
+    static uint8_t bands[100 * STEMS_BAND_BYTES], columns[120];
+    struct stems_deck_context *deck = &stems_decks[1];
+    memset(columns, 77, sizeof(columns));
+    deck->payloads[0].bands = bands; deck->payloads[0].band_columns = 100; deck->payload_count = 1;
+    assert(!stems_wave_derive(1, 2, 0, columns, 100));
+    deck->reader = deck; assert(!stems_wave_derive(1, 2, 0, columns, 100) && columns[0] == 77);
+    deck->armed = 1; assert(!stems_wave_derive(1, 2, 0, columns, 109) && !stems_wave_derive(1, 2, 0, columns, 91));
+    assert(!stems_wave_derive(2, 2, 0, columns, 100) && !stems_wave_derive(1, 0, 0, columns, 100));
+    assert(columns[0] == 77 && stems_wave_derive(1, 2, 0, columns, 108) == 108 && !columns[0] && !columns[107] && columns[108] == 77);
+    deck->payloads[0].bands = 0; assert(!stems_wave_derive(1, 2, 0, columns, 100) && !deck->readers_active);
+    deck->payloads[0].bands = bands;
     stems_publishing = 0;
-    assert(!stems_mix_read(0).ready && !stems_wave_read(0, 1, 0, out, 4));
+    assert(!stems_mix_read(0).ready && !stems_wave_read(0, 1, 0, out, 4) && !stems_wave_derive(1, 2, 0, columns, 100));
     return 0;
 }
 ''')
@@ -725,6 +742,9 @@ static void rx3_log_number(const char *s, unsigned long n) { (void)s; (void)n; }
    loaded, so the captions draw nothing, which is what a deck with no artwork
    does too. */
 static int rx3_image_is_light(void) { return 0; }
+/* No row here is a strip, so no picture is ever composed. */
+#include "core/services/rx3_images.h"
+const struct rx3_image_service rx3_images={0};
 #include "core/ui/rx3_pad_atlas.c"
 
 /* A box is placed in the coordinates of the deck window it is drawn into, so
@@ -962,6 +982,8 @@ int main(void){
  assert(beatfx_reselect_pending&&native_beatfx_selected);
  samples_callbacks_enabled=0;assert(performance_tab_touch(1135,457));
  assert(!overlay_panel && !native_beatfx_selected);
+ /* STATUS is already on screen: nothing to restore, nothing to repaint. */
+ unsigned before=refreshes;assert(performance_tab_touch(1135,457)&&refreshes==before);
  samples_callbacks_enabled=1;tab_assets_ready=0;assert(!performance_tab_touch(1135,457));
  available=1;
  assert(performance_tab_touch(1135,409)&&overlay_panel==1);
@@ -1118,34 +1140,6 @@ int main(void) {
 }
 ''')
 
-    def test_light_tabs_are_the_dark_tabs_as_the_theme_converts_them(self):
-        # Otherwise KEY / STEMS / SAMPLES no longer look like STATUS / BEAT FX in LIGHT.
-        pairs = [(str(light).replace("-light.rgb565", ".rgb565"), str(light))
-                 for light in sorted(MODULES.glob("*/assets/*-light.rgb565"))
-                 if light.name != "glyph-atlas-light.rgb565"]
-        self.assertGreaterEqual(len(pairs), 11)
-        files = ",".join('{"%s","%s"}' % pair for pair in pairs)
-        self.run_c(r'''
-#include <stdio.h>
-#include "theme-white/rx3_theme_decl.h"
-#include "theme-white/rx3_theme_pixels.h"
-static const char *pairs[][2] = {''' + files + r'''};
-int main(void) {
-    static uint16_t dark[9000], light[9000];
-    for (unsigned p = 0; p < sizeof(pairs) / sizeof(pairs[0]); p++) {
-        FILE *d = fopen(pairs[p][0], "rb"), *l = fopen(pairs[p][1], "rb");
-        assert(d && l);
-        /* A whole strip is 9000 pixels, a row's half of the two-row strip 4500. */
-        size_t count = fread(dark, 2, 9000, d);
-        assert((count == 9000 || count == 4500) && fread(light, 2, 9000, l) == count);
-        for (unsigned i = 0; i < count; i++)
-            assert(light[i] == theme_pixel_light_for_image(0u, dark[i], 0));
-        fclose(d); fclose(l);
-    }
-    return 0;
-}
-''')
-
     def test_theme_pixels_and_utility_choice_are_bounded(self):
         utility = MODULES / "theme-white/rx3_theme_utility.h"
         self.run_c(r'''
@@ -1156,13 +1150,6 @@ static int theme_toggle_pending, light_state;
 static int theme_light_active(void) { return light_state; }
 ''' + function(utility, "utility_theme_current") + function(utility, "utility_theme_chosen") + r'''
 int main(void) {
-    assert(theme_pixel_light_for_image(0xa3f,0x3907,1)==0xce59);
-    assert(theme_pixel_light_for_image(0xa82,0x28e6,0)==0xdedb);
-    assert(theme_pixel_light_for_image(0,0xf81f,0)==0xf81f);
-    assert(theme_pixel_light_for_image(0,0,0)==0xe71c);
-    assert(theme_pixel_light_for_image(0,0,1)==0);
-    for(unsigned pixel=0;pixel<65536;pixel++)
-        if(pixel!=0xf81f) assert(theme_pixel_light_for_image(0,(uint16_t)pixel,0)!=0xf81f);
     /* The dark conversion: the transparent key and anything with real colour
        in it are left alone, and what is already grey comes down to about a
        third. The four values are computed from the reference's own shifts. */
@@ -1191,13 +1178,14 @@ int main(void) {
         core = MODULES / "core/rx3_core_hook.c"
         theme = MODULES / "theme-white/rx3_theme_feature.h"
         self.run_c(r'''
-static unsigned performance_refresh_pending, performance_refresh_reported, overlay_panel;
+static unsigned performance_refresh_pending, performance_refresh_once, performance_refresh_reported, overlay_panel;
 static uint64_t performance_refresh_until_us, performance_refresh_next_us;
 static int render_probe_enabled, drawing, pending, light_state, switches, passes, invalidations, window_dirty, header_pending, header_visible;
-static unsigned theme_render_active, theme_home_repaint_pending;
+static unsigned theme_render_active, theme_home_repaint_pending, theme_header_repaint_pending, theme_utility_repaint_pending;
+static unsigned header_draws, utility_draws;
 static int theme_global_dark;
 static int theme_light_active(void) { return light_state; }
-static int test_view(void) { return 3; }
+static int theme_view(void) { return 3; }
 static int converted_next, requests_left;
 static unsigned theme_browse_refresh_due, theme_refresh_pending;
 static int theme_run_conversions(void) { int c=converted_next; converted_next=0; return c; }
@@ -1216,6 +1204,7 @@ static void theme_run_pending_toggle(void) {
     assert(!drawing);
     if(pending) { light_state=!light_state; pending=0; switches++; }
 }
+static unsigned theme_refresh_utility(void) { utility_draws++; return 1; }
 static void theme_refresh_text_for_view(void) {}
 static void theme_run_margin_repaint(void) {}
 static void theme_refresh_utility_name(void *manager) { (void)manager; }
@@ -1234,12 +1223,12 @@ static void native_render(void *manager) {
     }
     drawing=0; passes++;
 }
-static unsigned int theme_refresh_header(void) { assert(!drawing && (passes==2 || passes>=4)); header_pending=1; return 1; }
+static unsigned int theme_refresh_header(void) { assert(!drawing && (passes==2 || passes>=4)); header_pending=1; header_draws++; return 1; }
 static unsigned int theme_refresh_home_child(unsigned int target) { (void)target; return 0; }
 static int dirty_windows(void) { assert(!drawing); invalidations++; window_dirty=1; return 1; }
 #define THEME_DIRTY_WINDOWS dirty_windows
 static void (*original_theme_render_pass)(void *)=native_render;
-''' + function(theme, "hooked_theme_render_pass").replace("((int (*)(void))0x001126d0u)()", "test_view()") + r'''
+''' + function(theme, "hooked_theme_render_pass") + r'''
 int main(void) {
     hooked_theme_render_pass((void *)123);
     assert(pending && !switches && !light_state);
@@ -1254,6 +1243,14 @@ int main(void) {
     requests_left=0;
     hooked_theme_render_pass((void *)123);
     assert(!theme_browse_refresh_due && theme_refresh_pending);
+    /* What the switch asked to be drawn again after the native pass: once,
+       in a pass of its own, and never while one is running. */
+    int before=passes; unsigned headers=header_draws;
+    theme_utility_repaint_pending=1; theme_header_repaint_pending=1;
+    hooked_theme_render_pass((void *)123);
+    assert(utility_draws==1 && header_draws==headers+1 && passes==before+3);
+    hooked_theme_render_pass((void *)123);
+    assert(utility_draws==1 && header_draws==headers+1 && passes==before+4);
     return 0;
 }
 ''')
@@ -1375,6 +1372,26 @@ int main(void) {
 }
 ''')
 
+    def test_watcher_waits_until_the_images_are_read(self):
+        core = MODULES / "core/rx3_core_hook.c"
+        self.run_c(r'''
+static uint8_t *table;
+static uint32_t font;
+#define IMAGE_TABLE_POINTER ((uintptr_t)&table)
+#define FIRST_FONT_POINTER ((uintptr_t)&font)
+''' + function(core, "image_table_loaded") + r'''
+int main(void) {
+    uint8_t records[44];
+    assert(!image_table_loaded());
+    /* The player sets the table's pointer first, then reads the file into it. */
+    table=records;assert(!image_table_loaded());
+    font=1;assert(image_table_loaded());
+    table=0;assert(!image_table_loaded());
+    return 0;
+}
+''')
+        self.assertIn("!tab_assets_ready && image_table_loaded()", function(core, "watch_patch_state"))
+
     def test_image_lookup_uses_runtime_address_not_file_offset(self):
         core = (MODULES / "core/rx3_core_hook.c").read_text()
         def verify(source):
@@ -1450,7 +1467,7 @@ int main(void){
     def test_custom_refresh_window_cannot_repaint_native_panels(self):
         core = MODULES / 'core/rx3_core_hook.c'
         self.run_c(r'''
-static unsigned overlay_panel=1,performance_refresh_pending=1,performance_refresh_reported,render_probe_enabled,refreshes;
+static unsigned overlay_panel=1,performance_refresh_pending=1,performance_refresh_once,performance_refresh_reported,render_probe_enabled,refreshes;
 static uint64_t performance_refresh_until_us,performance_refresh_next_us,clock_us=100;
 #define PERFORMANCE_REFRESH_WINDOW_US 1000000u
 #define PERFORMANCE_REFRESH_EVERY_US 100000u
@@ -1468,6 +1485,10 @@ int main(void){
  overlay_panel=0;performance_refresh_pending=1;clock_us+=100000;
  run_pending_ui();assert(refreshes==1 && !performance_refresh_until_us && !performance_refresh_pending);
  for(unsigned i=0;i<20;i++){clock_us+=100000;run_pending_ui();}assert(refreshes==1);
+ /* One redraw asked for: one, with no window behind it. */
+ overlay_panel=1;performance_refresh_once=1;
+ for(unsigned i=0;i<20;i++){clock_us+=100000;run_pending_ui();}
+ assert(refreshes==2 && !performance_refresh_until_us && !performance_refresh_once);
  return 0;
 }
 ''')

@@ -4,7 +4,6 @@
 
 #include "rx3_stems_audio.h"
 
-static const uint16_t stems_text_instrumental[] = {'I','N','S','T','R','U','M','E','N','T','A','L',0};
 static const uint16_t stems_text_inst[] = {'I','N','S','T',0};
 static const uint16_t stems_text_vocal[] = {'V','O','C','A','L',0};
 static const uint16_t stems_text_drums[] = {'D','R','U','M','S',0};
@@ -13,13 +12,13 @@ static const uint16_t stems_text_failed[] = {'S','T','E','M','S',' ','E','R','R'
 /* Last committed full-volume adjustment, in the core's millisecond clock. */
 static unsigned int stems_slider_until[2][4];
 
-/* Both rows of SLIP LOOP pads and the touch controls, left to right: INST,
-   VOCAL, DRUMS. Pads 4 and 8 have no role and keep their native loops. A legacy
+/* Both rows of SLIP LOOP pads and the touch controls, left to right: VOCAL,
+   INST, DRUMS. Pads 4 and 8 have no role and keep their native loops. A legacy
    bass payload has no bit here: it plays at the INST level. */
-static const unsigned int stems_display_order[4] = {1u,2u,4u,0u};
+static const unsigned int stems_display_order[4] = {2u,1u,4u,0u};
 struct stems_rgb { uint8_t red, green, blue; };
 static const struct stems_rgb stems_pad_colour[4] = {
-    {255u,0u,0u}, {0u,255u,0u}, {120u,200u,255u}, {0u,0u,0u}
+    {0u,255u,0u}, {255u,0u,0u}, {120u,200u,255u}, {0u,0u,0u}
 };
 
 static unsigned int stems_control_count(unsigned int available)
@@ -61,9 +60,7 @@ static const uint16_t *stems_caption(unsigned int deck, unsigned int widget,
     switch (stems_control_bit(available, widget)) {
     case 4u: return stems_text_drums;
     case 2u: return stems_text_vocal;
-    /* The long name only when there is room for it. */
-    default: return stems_control_count(available) > 2u ? stems_text_inst
-                                                        : stems_text_instrumental;
+    default: return stems_text_inst;
     }
 }
 
@@ -177,6 +174,7 @@ static void stems_slider_set(unsigned int deck, unsigned int widget,
     __atomic_store_n(&stems_slider_until[deck][widget],
                      committed && value >= 100u ? now_ms() + 2000u : 0u, __ATOMIC_SEQ_CST);
 }
+#include "rx3_stems_strip.h"
 static const struct rx3_pad_widget stems_widgets[4] = {
     {RX3_PAD_TOGGLE_SLIDER,1}, {RX3_PAD_TOGGLE_SLIDER,1},
     {RX3_PAD_TOGGLE_SLIDER,1}, {RX3_PAD_TOGGLE_SLIDER,1}
@@ -189,6 +187,6 @@ static const struct rx3_pad_row stems_row = {
     .caption=stems_caption, .is_on=stems_is_on, .fire=stems_fire,
     .slider_max=stems_slider_max, .slider_get=stems_slider_get, .slider_set=stems_slider_set,
     .needs_refresh=stems_panel_needs_refresh, .kind=stems_widget_kind, .colour=stems_widget_colour,
-    .slider_visible=stems_slider_visible
+    .slider_visible=stems_slider_visible, .strip=&stems_strip
 };
 #endif /* RX3_STEMS_PANEL_H */

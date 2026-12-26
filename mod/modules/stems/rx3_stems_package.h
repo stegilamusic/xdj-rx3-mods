@@ -14,18 +14,6 @@ struct __attribute__((packed)) rx3_package_entry {
     uint32_t crc, reserved;
     char name[32];
 };
-struct __attribute__((packed)) rx3_wave_header {
-    char magic[8];
-    uint32_t version, size, rate, cadence, count, stride, roles, entry_size;
-    uint8_t source_hash[32], analysis_hash[32];
-    uint64_t frames;
-    uint8_t reserved[16];
-};
-struct __attribute__((packed)) rx3_wave_entry {
-    uint32_t role, stride;
-    uint64_t offset, size;
-    uint8_t hash[32], reserved[8];
-};
 static int package_zero(const uint8_t *p, unsigned int n)
 {
     for (unsigned int i=0;i<n;i++) if(p[i]) return 0;

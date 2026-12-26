@@ -17,40 +17,11 @@ static int theme_global_dark;
 
 /* The fill colour the core's adapter hands over. Three channels in one word:
  * blue at bits 0..4, green at 8..13, red at 16..20. Green carries six bits
- * where the others carry five, which is why a comparison across all three
- * shifts it down by one first.
+ * where the others carry five.
  */
 #define THEME_FILL_BLUE_SHIFT  0u
 #define THEME_FILL_GREEN_SHIFT 8u
 #define THEME_FILL_RED_SHIFT   16u
-
-/* What a dark neutral fill is replaced by. Read as channels, the first is
- * about #d0 and the second about #e0: the ground the interface sits on, and
- * the panels that sit on the ground.
- */
-#define THEME_FILL_GROUND 0x001a341au
-#define THEME_FILL_PANEL  0x001c381cu
-
-/* Only a fill that is already dark and close to neutral is replaced. Anything
- * brighter is a deliberate colour, and anything with a spread across channels
- * is carrying meaning: a status, a warning, an artwork edge. Recolouring those
- * is how a light theme turns into a broken one.
- */
-#define THEME_FILL_MAX_CHANNEL 0x0bu
-#define THEME_FILL_MAX_SPREAD  2u
-
-/* Rectangles the player draws for whole panes. Anything smaller than the area
- * below is a control rather than a pane, and takes the panel colour.
- */
-#define THEME_PANE_MIN_AREA 300000u
-#define THEME_PANE_WIDE     0x444u
-#define THEME_PANE_NARROW   0x43bu
-#define THEME_PANE_MID      0x410u
-#define THEME_PANE_SHORT    0x37cu
-#define THEME_PANE_TALL     0x20du
-#define THEME_PANE_MEDIUM   0x212u
-#define THEME_PANE_LOW      0x202u
-#define THEME_PANE_SHALLOW  0x1bcu
 
 /* The key that completes SHIFT + SHORTCUT. The core's input service tracks
  * SHIFT per channel, because the player reports it as an ordinary key.
@@ -129,6 +100,7 @@ static const uint8_t theme_hw_fill_rect_guard[8] = {
 #define THEME_WINDOW_WALK_LIMIT 400u
 #define THEME_MARGIN_MAX_WIDTH 20u
 #define THEME_MARGIN_TOP 709
+#define THEME_MARGIN_LIST_TOP 710
 #define THEME_MARGIN_BOTTOM 789
 #define THEME_MARGIN_REPAINT_PASSES 3u
 
@@ -159,6 +131,10 @@ static const uint8_t theme_utility_root_literal_guard[8] = {
     0x10, 0x46, 0x68, 0x02, 0xb8, 0x97, 0x4c, 0x00
 };
 #define THEME_UTILITY_ROOT_PTR ((unsigned long)0x02684610)
+/* The menu's own area under the title, and a native solid rectangle record. */
+#define THEME_UTILITY_ROWS_HEIGHT 659u
+#define THEME_RECTANGLE_TYPE 3u
+#define THEME_RECTANGLE_WORDS 13u
 
 /* Magenta. The player writes every other value to the framebuffer and skips
  * this one, so it is transparency and never a colour. Converting it would
@@ -182,13 +158,48 @@ static const uint8_t theme_utility_root_literal_guard[8] = {
 #define THEME_FORMAT_RGB565 1u
 #define THEME_FORMAT_RGB565_KEYED 2u
 
-/* At least this share of the opaque pixels must be vivid for a bitmap to count
- * as artwork and keep its hue. Below it the bitmap is chrome, and chrome is
- * what the theme exists to repaint.
+/* The light interface, as lightness. Black is the ground everything sits on;
+ * the dark greys the player builds its panels from rise from it to white; its
+ * highlights step down from THEME_HIGHLIGHT; anything brighter is ink and is
+ * inverted, white coming out black and black coming out THEME_GROUND.
  */
-#define THEME_ARTWORK_PERCENT 25u
-/* How far apart the channels must be for one pixel to count as vivid. */
-#define THEME_VIVID_SPREAD 0x37u
+#define THEME_GROUND 0xdcu
+#define THEME_SURFACE_TOP 0x40u
+#define THEME_HIGHLIGHT_TOP 0x78u
+#define THEME_HIGHLIGHT 0xd8u
+/* Neutral ink is never lighter than this: 4.4 to 1 on the ground. */
+#define THEME_INK_LIGHTEST 0x60u
+/* Coloured ink is never lighter than this, as a sum of weighted squares: a
+ * little over 4.5 to 1 on the ground.
+ */
+#define THEME_INK_LIGHT 7712u
+/* Dim lettering drawn into a picture, and a disabled light button. */
+#define THEME_DIM_INK 0x78u
+#define THEME_DIM_PANEL 0x90u
+
+/* Channels this close make a grey; up to the second, a tinted neutral, such as
+ * the slate of the keyboard; beyond it, a colour.
+ */
+#define THEME_GREY_SPREAD 12u
+#define THEME_COLOUR_SPREAD 0x30u
+
+/* Reading a picture. A grey that covers one part in five is a panel; one in
+ * fifty is lettering rather than its soft edges; a picture whose background is
+ * one third see-through has no panel of its own.
+ */
+#define THEME_PANEL_SHARE 5u
+#define THEME_INK_SHARE 50u
+#define THEME_FLOATING_SHARE 3u
+/* The smallest coloured tag that carries a letter, how many one picture can
+ * hold, and the side of a coloured square no letter's stroke contains.
+ */
+#define THEME_BOX_MIN_WIDTH 10u
+#define THEME_BOX_MIN_HEIGHT 8u
+#define THEME_BOXES 8u
+#define THEME_SHAPE_SIDE 6u
+/* The largest icon of a list row. */
+#define THEME_ICON_SIDE 48u
+#define THEME_PICTURE_WIDTH 1280u
 
 /* The dark conversion is decided on a tighter spread than anything above: a
    pixel is taken down only if it is already grey. */
@@ -201,58 +212,109 @@ static const uint8_t theme_utility_root_literal_guard[8] = {
 #define THEME_LUMA_RED 0x36u
 #define THEME_LUMA_GREEN 0xb7u
 #define THEME_LUMA_BLUE 0x13u
-/* Nothing in the light interface is brighter than this, so a colour above it
- * is scaled down rather than left to glare against a pale ground.
- */
-#define THEME_LUMA_CEILING 0x66u
-/* Chrome is folded into this range, inverted: what was near black becomes near
- * white, and the ends stay off the extremes so the panes keep their edges.
- */
-#define THEME_GREY_FLOOR 0x30u
-#define THEME_GREY_SPAN 0xb0u
-/* Below the first spread a pixel is neutral and fully inverted; above the
- * second it is treated as artwork; between them the two are blended.
- */
-#define THEME_NEUTRAL_SPREAD 0x19u
-#define THEME_LIGHT_SPREAD 0x38u
 
-/* The blend, exactly. One spread step is eight parts in two hundred and
- * fifty-six, counted from one below the neutral threshold, so a pixel that has
- * only just stopped being neutral keeps almost none of its colour and one that
- * is about to count as artwork keeps almost all of it.
+/* Native text names its colour by style. GS_DEFAULT_Gamma_argb16 takes the
+ * style from the second byte of the colour word and a variant from the first,
+ * 0 or 4, and reads three shades of it from one table: the two soft edges of a
+ * letter, then its body. Style 0 is white. The table has thirty styles; a word
+ * can point 2299 entries into it. The function finds it through one literal.
+ */
+#define THEME_INK_TABLE ((unsigned long)0x00442ee8)
+#define THEME_INK_LITERAL ((unsigned long)0x001a2fac)
+#define THEME_INK_WORDS 2300u
+#define THEME_INK_STYLES 30u
+#define THEME_INK_VARIANT 4u
+/* Where the light copy of style 0 goes, past every stock one. */
+#define THEME_INK_FIRST 32u
+/* The stock black on light, for a player whose table is not this one. */
+#define THEME_INK_FALLBACK 0x0c04u
+/* Between the ground and the panels: what a letter's edges fade into. A pixel
+ * of zero is see-through, so black is one step above it.
+ */
+#define THEME_INK_GROUND 0xe6u
+#define THEME_INK_BLACK 8u
+
+/* The waveform pane (ui_PLAYMODE_Set). It is painted afresh for every frame:
+ * the whole buffer is cleared, each column is drawn upwards from the middle
+ * line, its beat ticks go on top, and the upper half is then mirrored.
  *
- * Two hundred and fifty-six and not two hundred and fifty-five: the products
- * are masked straight into the colour fields, so the total has to be a power
- * of two or every blended pixel is off by a fraction of a step.
+ * THEME_PANE_CLEAR is where the clear begins, with the buffer in r0; the clear
+ * itself ends at THEME_PANE_CLEARED. Every path that has drawn the columns, of
+ * either deck and any style, passes THEME_PANE_DRAWN before it mirrors them.
  */
-#define THEME_BLEND_BASE 0x18u
-#define THEME_BLEND_STEP 8u
-#define THEME_BLEND_TOTAL 0x100u
+#define THEME_PANE_CLEAR ((unsigned long)0x0024fed0)
+static const uint8_t theme_pane_clear_guard[8] __attribute__((unused)) = {
+    0x00, 0x10, 0xa0, 0xe3, 0x20, 0x26, 0x01, 0xe3
+};
+#define THEME_PANE_CLEARED ((unsigned long)0x0024fee0)
+#define THEME_PANE_DRAWN ((unsigned long)0x002501cc)
+static const uint8_t theme_pane_drawn_guard[8] __attribute__((unused)) = {
+    0x14, 0x70, 0x9d, 0xe5, 0x00, 0x00, 0x57, 0xe3
+};
+/* BLUE and RGB columns end in a shade, brightest at the bars. The branch that
+ * goes to it goes to the end of the routine instead, so what the clear left
+ * there stays: one colour behind the wave, in either mode. 3BAND has no shade.
+ */
+#define THEME_PANE_SHADE_BLUE ((unsigned long)0x0024d920)
+#define THEME_PANE_SHADE_RGB ((unsigned long)0x0024d4e4)
+#define THEME_PANE_SHADE_DRAWN 0x0a00002cu
+#define THEME_PANE_SHADE_NONE 0x0afffffbu
+#define THEME_PANE_BUFFER ((unsigned long)0x02498cc8)
+#define THEME_PANE_STRIDE 892u
+#define THEME_PANE_ROWS 222u
+#define THEME_PANE_HALF 111u
+/* #dcdcdc, THEME_GROUND, as the pane holds it. */
+#define THEME_PANE_GROUND 0xdefbu
+/* Four strips hold the cue marks, one above and one below each deck; every
+ * pixel of theirs that is not zero is laid over the pane. A hole this narrow in
+ * a mark is part of a letter.
+ */
+#define THEME_PANE_MARKS ((unsigned long)0x02498cd0)
+#define THEME_PANE_MARK_STRIPS 4u
+#define THEME_PANE_MARK_ROWS 20u
+#define THEME_PANE_MARK_HOLE 9u
+#define THEME_PANE_MARK_INK 0x0841u
+/* The dim orange above a marked stretch, and its light counterpart. */
+#define THEME_PANE_MARKED 0x6160u
+#define THEME_PANE_MARKED_LIGHT 0xee32u
 
-/* The waveform pane is not remapped like the rest of the interface. It stays a
- * dark well whichever mode the room is in, because a waveform read at a glance
- * needs contrast against its own background and not against the furniture.
- *
- * Two entries of the pane's own palette change, and one instruction that
- * chooses how far the pane is inset. Everything else in the table is checked
- * and left alone, so a firmware whose table is not this one is not written to.
+/* The same 3BAND waveform, small: the deck's whole track (ui_Counter and
+ * ui_Simple_Counter FillWaveBuff_3Band) loads its white in two instructions,
+ * once for the part already played and once for the rest. Zero is a hole in
+ * these windows, so their ink is not zero.
  */
-#define THEME_WAVE_TABLE ((unsigned long)0x004422f8)
-#define THEME_WAVE_TABLE_WORDS 8u
-#define THEME_WAVE_INSET_INDEX 3u
-#define THEME_WAVE_TINT_INDEX 6u
-#define THEME_WAVE_INSET_DARK 0x02bcu
-#define THEME_WAVE_INSET_LIGHT 0x04feu
-#define THEME_WAVE_TINT_DARK 0xb341u
-#define THEME_WAVE_TINT_LIGHT 0xc461u
+#define THEME_SMALL_WAVE_WORDS 4u
+static const struct { unsigned long address; uint32_t white, ink; } theme_small_wave[]
+    __attribute__((unused)) = {
+    {0x00287320, 0xe30f0fffu, 0xe3000841u}, {0x0028759c, 0xe3e00000u, 0xe3000841u},
+    {0x002b0c28, 0xe30f0fffu, 0xe3000841u}, {0x002b0e94, 0xe3e02000u, 0xe3002841u}
+};
+/* And a track's preview in the list (ui_ListBrowse_DrawPreviewWave): where it
+ * is about to be copied into its window, from r8, r5 by r6 pixels.
+ */
+#define THEME_PREVIEW_COPY ((unsigned long)0x00298410)
+static const uint8_t theme_preview_guard[8] __attribute__((unused)) = {
+    0x96, 0x05, 0x02, 0xe0, 0x68, 0x30, 0x9d, 0xe5
+};
+#define THEME_PREVIEW_PIXELS (256u * 50u)
+/* One window a row, there while the list shows a preview in it, and
+ * ui_ListBrowse_SetPreviewWaveLine, which paints one again.
+ */
+#define THEME_PREVIEW_WINDOWS ((unsigned long)0x02684708)
+#define THEME_PREVIEW_WINDOW_STEP 28u
+#define THEME_PREVIEW_ROWS 12u
+#define THEME_PREVIEW_PAINT ((unsigned long)0x00298610)
 
-/* One instruction, rewritten in place: `mov r1, #0` for dark and `mov r1,
- * #0x4a` for light. Guarded the same way a hook prologue is, so an address
- * that is not this instruction is left alone.
+/* The playhead is white, red or yellow by what the deck is doing. White is
+ * lost on the light ground, so the two instructions that load it load the
+ * stock red instead: `mvn r2, #0` for deck 1 and `mvneq r12, #0` for deck 2.
  */
-#define THEME_WAVE_INSTRUCTION ((unsigned long)0x0024fed0)
-#define THEME_WAVE_OPCODE_DARK 0xe3a01000u
-#define THEME_WAVE_OPCODE_LIGHT 0xe3a0104au
+#define THEME_PLAYHEAD_ONE ((unsigned long)0x00250390)
+#define THEME_PLAYHEAD_ONE_WHITE 0xe3e02000u
+#define THEME_PLAYHEAD_ONE_RED 0xe3a02b3eu
+#define THEME_PLAYHEAD_TWO ((unsigned long)0x0025050c)
+#define THEME_PLAYHEAD_TWO_WHITE 0x03e0c000u
+#define THEME_PLAYHEAD_TWO_RED 0x03a0cb3eu
 
 /* Asks the player to draw one deck again, so the pane picks the change up
  * without waiting for the next track.

@@ -139,6 +139,8 @@ static inline int rx3_use_image_variants(const struct rx3_image_policy *policy)
 static inline int rx3_replace_image(unsigned int image, const uint16_t *dark, const uint16_t *light,
                                     unsigned int width, unsigned int height)
 { RX3_CALL(images, replace, image, dark, light, width, height); }
+static inline unsigned int rx3_image_of(const uint16_t *pixels, unsigned int width, unsigned int height)
+{ RX3_CALL(images, frame, pixels, width, height); }
 
 /* Text (rx3_text_api.h). */
 static inline int rx3_use_text_policy(const struct rx3_text_policy *policy)
@@ -161,6 +163,8 @@ static inline int rx3_add_column(const struct rx3_browse_column *column)
 { RX3_CALL(browse, add_column, column); }
 static inline int rx3_add_marker(const struct rx3_browse_marker *marker)
 { RX3_CALL(browse, add_marker, marker); }
+static inline int rx3_add_mark(const struct rx3_browse_mark *mark)
+{ RX3_CALL(browse, add_mark, mark); }
 
 /* Native hooks: rx3_services.hook above. */
 static inline void *rx3_hook(unsigned long address, const uint8_t guard[8],

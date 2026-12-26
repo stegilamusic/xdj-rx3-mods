@@ -1,17 +1,26 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* The added BROWSE column, moved from the core browse service. The core keeps
- * the row hook and its metadata; this file rewrites the rows it is handed,
- * sorts by a touched header, scrolls the selected row and draws the column. */
+/* The track list set out in columns: Track, the player's own second field, one
+ * the DJ picks and the key. The core keeps the row hook and its metadata; this
+ * file rewrites the rows it is handed, sets out the native list's columns, sorts
+ * by a touched heading, scrolls the selected row and draws the added fields. */
+#include "rx3_browse_header.h"
+/* What an added row carries after its native text: SEP value KEY key END SEP,
+ * with MARK before END on a marked track. */
 #define SEP 0xfdd0u
 #define END 0xfdd1u
-/* Lib_Obj_CTRL_LIST_BROWSE property index 55, not the generated name suffix 220. */
-#define COLUMN_HEADING_ID 55
-struct column_choice { unsigned int field; const uint16_t *caption; };
+#define KEY 0xfdd2u
+#define MARK 0xfdd3u
+/* `x` is where the picked column starts, KEY_X when the pick is the key itself;
+ * numbers stand against the column's right edge. */
+struct column_choice { unsigned int field; const uint16_t *caption; int x,right; };
 /* The field the DJ picked, and the same choice while the column is registered. */
 static struct column_choice choice;
 static const struct column_choice *shown;
 static struct rx3_browse_view list_view(void){return rx3_framework->browse->view();}
 static int (*native_sort_request)(void *,unsigned,unsigned)=(void *)0x110c50u;
+/* What the player calls behind its own requests for another list. */
+static void (*forget_artworks)(void)=(void *)0x109a6cu;
+static void (*forget_previews)(void)=(void *)0x109fbcu;
 static int (*original_sort_validate)(void *,void *);
 static int (*original_sort_select)(void *,void *,void *);
 static unsigned task_sort[49];
@@ -33,11 +42,8 @@ static int (*send_message)(unsigned,void *)=(void *)0x186e18u;
 static unsigned (*native_time)(void)=(void *)0x187290u;
 static unsigned (*active_deck)(void)=(void *)0x1341d8u;
 static int (*send_sorted)(void *,void *,void *,int,const uint16_t *)=(void *)0x256030u;
-static void (*rectangle)(void *,void *)=(void *)0x1d2decu;
 static int (*original_load[2])(unsigned);
-static unsigned int column_callbacks,caption_ready;
-static uint32_t caption_model[21];
-static void *caption_object;
+static unsigned int column_callbacks;
 static const void *root_pointer=(void *)0x02684700u;
 static void *(*object_by_id)(void *,int)=(void *)0x0018dae8u;
 static void (*refresh_object)(void *,int)=(void *)0x0018e1a0u;
@@ -80,11 +86,13 @@ static void column_key(unsigned key,uint16_t *out)
 /* Extension travels inside each native row, so queued updates, scrolling and
  * duplicate artist names cannot associate a value with the wrong track.
  * Only this renderer interprets the noncharacter-delimited suffix. */
-static unsigned append(uint8_t *dest,const uint8_t *entry,const uint16_t *value)
+static unsigned append(uint8_t *dest,const uint8_t *entry,const uint16_t *value,
+                       const uint16_t *key,int marked)
 {
-    unsigned len=h16(entry+20),extra=0;
-    while(extra<127 && value[extra])extra++;
-    unsigned prefix=len,room=255u-extra-3u;
+    unsigned len=h16(entry+20),extra=0,keys=0;
+    while(extra<120 && value[extra])extra++;
+    while(keys<4 && key[keys])keys++;
+    unsigned prefix=len,room=255u-extra-keys-4u-(marked?1u:0u);
     if(prefix>room)prefix=room;
     const uint16_t *text=(const void *)(entry+22);
     if(prefix && text[prefix-1]>=0xd800 && text[prefix-1]<=0xdbff)prefix--;
@@ -93,6 +101,9 @@ static unsigned append(uint8_t *dest,const uint8_t *entry,const uint16_t *value)
     unsigned n=prefix;
     put16(dest+22+n++*2,SEP);
     memcpy(dest+22+n*2,value,extra*2);n+=extra;
+    put16(dest+22+n++*2,KEY);
+    memcpy(dest+22+n*2,key,keys*2);n+=keys;
+    if(marked)put16(dest+22+n++*2,MARK);
     put16(dest+22+n++*2,END);put16(dest+22+n++*2,SEP);
     put16(dest+20,n);return 22+n*2;
 }
@@ -108,20 +119,11 @@ static uint8_t *replace_row_field(uint8_t *entry,uint8_t replacement[532],
     if(*category!=52)*category=field;
     return replacement;
 }
-/* A Rating third column already shows the stars the native column switches to
- * when sorted by rating, and a preserved BPM drops the key. In both cases the
- * native column shows BPM and key instead, as it does unsorted. */
-static int native_bpm_key(const struct column_choice *shown,unsigned second,unsigned preserved)
+/* A Rating column already shows the stars the native column switches to when the
+ * list is sorted by rating: the native column shows the BPM instead. */
+static int native_bpm(const struct column_choice *shown,unsigned second)
 {
-    return shown && shown->field==10 && (second==10 || (preserved && second==13));
-}
-static void bpm_key_text(uint16_t value[128],unsigned key)
-{
-    static const uint16_t unit[]={' ','b','p','m',0},dash[]={' ','-',' ',0};
-    unsigned n=0;while(n<127 && value[n])n++;
-    if(!n)return;
-    n+=column_copy(value+n,unit,127-n);
-    if(key>=1 && key<=24 && n<120){n+=column_copy(value+n,dash,127-n);column_key(key,value+n);}
+    return shown && shown->field==10 && second==10;
 }
 /* Only the on-screen list actions are intercepted; physical LOAD keys call
  * UiKey_Load1/2 directly. Never leave an invisible load action under metadata. */
@@ -140,6 +142,24 @@ static int install_load_hooks(void)
     original_load[0]=(void *)rx3_hook(0x11d9b0u,guard,(void *)list_load1, (void **)&original_load[0]);
     if(original_load[0])original_load[1]=(void *)rx3_hook(0x11d83cu,guard,(void *)list_load2, (void **)&original_load[1]);
     return original_load[0] && original_load[1];
+}
+/* Which field rekordbox shows beside the title of the tracks on a drive: its own
+ * number, or zero for an export that names none. The player then lays the list
+ * out with titles alone and no column has a place, so ask for the artist. */
+static unsigned (*original_beside_title)(unsigned);
+static unsigned beside_title(unsigned drive)
+{
+    __atomic_add_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    unsigned field=original_beside_title(drive);
+    if(!field && drive>1 && drive<4 && __atomic_load_n(&shown,__ATOMIC_SEQ_CST))field=2;
+    __atomic_sub_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    return field;
+}
+static int install_beside_title(void)
+{
+    static const uint8_t guard[8]={0x10,0x40,0x2d,0xe9,0x00,0x40,0xa0,0xe1};
+    original_beside_title=(void *)rx3_hook(0x169b30u,guard,(void *)beside_title, (void **)&original_beside_title);
+    return original_beside_title!=0;
 }
 /* Native sort IDs differ from metadata categories. Default/title sorts use
  * 1, artist 2, BPM 4, duration 8 and key 12. Direction is supplied separately to the native comparator. */
@@ -182,6 +202,9 @@ static int sort_validate(void *context,void *message)
         if(!result || !shown || !list_view().track_list || !list_view().track_layout || !browse_visible() || menu_visible() ||
            native_sort_request(context,0x7e00u|pending,w32((uint8_t *)message+0x68)))
             __atomic_store_n(&sort_pending,0u,__ATOMIC_SEQ_CST);
+        /* The sorted list is the same list to the player, so each line would
+         * keep the cover and the preview of the track it showed before. */
+        else {forget_artworks();forget_previews();}
         /* Consume this command before native MENU_ENTER checks its menu-only
          * cursor. Its normal DB response will update the browser. */
         result=0;
@@ -202,7 +225,7 @@ static int sort_select(void *context,void *response,void *request)
             preserve_db=w32(ctx+(index+0x1bceu)*4u+4u);
             preserve_depth=preserve_db?w32((uint8_t *)(unsigned long)preserve_db+4):0;
             ctx[0x15]=1;
-            unsigned native_code=0x4000u|(code&127u)|((code&128u)?0x8000u:0u);
+            unsigned native_code=code&127u?0x4000u|(code&127u)|((code&128u)?0x8000u:0u):0u;
             result=send_sorted(context,response,request,(int)native_code,empty);
         } else result=0;
         __atomic_store_n(&sort_pending,0u,__ATOMIC_SEQ_CST);
@@ -251,7 +274,7 @@ static int install_sort_hooks(void)
         {0x187068,0xe3500000,0x012fff1e},{0x186e18,0xeaffde69,0xeaffded6},
         {0x187290,0xe52de004,0xe24dd00c},{0x1341d8,0xe30c3a08,0xe3403114},{0xd07d8,0xe2800004,0xe12fff1e},
         {0x112e10,0xe30f38b8,0xe3403326},{0x256030,0xe92d4ff0,0xe1a09002},
-        {0x1d2dec,0xe1d131b0,0xe92d4ff0},{0x110c50,0xe92d4070,0xe24dd010}};
+        {0x110c50,0xe92d4070,0xe24dd010},{0x109a6c,0xe92d4010,0xe3a00000},{0x109fbc,0xe92d4070,0xe3a00000}};
     for(unsigned i=0;i<sizeof(guards)/sizeof(*guards);i++)
         if(memcmp(rx3_framework->stock_code(guards[i].address),&guards[i].a,8))return 0;
     static const uint8_t req_guard[]={0x38,0x40,0x2d,0xe9,0x01,0x50,0xa0,0xe1};
@@ -264,10 +287,15 @@ static int install_sort_hooks(void)
     if(original_sort_keys)original_sort_dispatch=(void *)rx3_hook(0x153530u,dispatch_guard,(void *)sort_dispatch, (void **)&original_sort_dispatch);
     return original_sort_validate && original_sort_select && original_sort_keys && original_sort_dispatch;
 }
+/* The columns a touch can sort by. POSITION is the playlist's own order, there
+ * only while the player shows its number column. */
+enum { CELL_TRACK=1, CELL_SECOND, CELL_PICKED, CELL_KEY, CELL_POSITION };
+static int list_numbered(void);
 static unsigned header_at(int x,int y)
 {
-    if(y<50 || y>=100 || x<434 || x>=1280)return 0;
-    return x<855?1u:x<1118?2u:3u;
+    if(y<50 || y>=100 || x<TITLE_X || x>=LIST_RIGHT || !shown)return 0;
+    if(x<PLAYLIST_TITLE_X && list_numbered())return CELL_POSITION;
+    return x<SECOND_X?CELL_TRACK:x<shown->x?CELL_SECOND:x<KEY_X?CELL_PICKED:CELL_KEY;
 }
 /* The screen asks only on a gesture's first press, then for every event of a
  * gesture this captured. */
@@ -282,10 +310,13 @@ static int column_touch(int x,int y,int pressed)
             unsigned target=sort_capture;sort_capture=0;
             if(!sort_cancelled && !sort_pending) {
                 struct rx3_browse_view view=list_view();
-                unsigned field=target==3?shown->field:target==1?view.primary:view.second;
-                unsigned code=sort_for_field(field);
+                unsigned field=target==CELL_PICKED?shown->field:target==CELL_KEY?15u:
+                    target==CELL_TRACK?view.primary:view.second;
+                /* Bit 7 alone asks for the list's own order. */
+                unsigned code=target==CELL_POSITION?128u:sort_for_field(field);
                 if(code) {
                     if((view.sort&127u)==code)code=view.sort^128u;
+                    if(code==(view.sort|128u) && !(view.sort&127u))return 1;
                     __atomic_store_n(&sort_pending,code,__ATOMIC_SEQ_CST);if(!post_sort())sort_pending=0;
                 }
             }
@@ -329,7 +360,7 @@ static void scroll_prepare(unsigned lane,unsigned row)
         unsigned right=glyph?h16((uint8_t *)glyph+0x1c):0;
         /* The native right lane sees only its own text and actual width;
          * our in-row metadata transport never reaches the scroll surface. */
-        if(lane==1 && glyph)put16((uint8_t *)glyph+0x1c,1110);
+        if(lane==1 && glyph)put16((uint8_t *)glyph+0x1c,(unsigned)shown->x-8u);
         memcpy(source,scroll_text[lane],(n+1)*2);
         original_scroll_prepare(lane,row);
         memcpy(source,saved,sizeof(saved));
@@ -443,150 +474,273 @@ static int install_scroll_hooks(void)
     if(original_scroll_start)original_scroll_run=(void *)rx3_hook(0x29992cu,run,(void *)scroll_run, (void **)&original_scroll_run);
     return original_scroll_run!=0;
 }
-/* Native glyph ABI: rect at 0x18, UTF-16 at 0x34, length byte at 0x38.
- * Keep the native font, colour, alignment and window ancestry. */
+/* A record of the player's own, filled over a box in its window. */
+static void column_fill(void *render,const void *model,int x1,int y1,int x2,int y2,uint32_t rgb)
+{
+    uint32_t shape[21];memcpy(shape,model,sizeof(shape));uint8_t *r=(void *)shape;
+    /* Red in the low byte here, five, six and five bits. */
+    uint32_t colour=((rgb>>19)&31u)|(((rgb>>10)&63u)<<8)|(((rgb>>3)&31u)<<16);
+    memcpy(r+0x28,&colour,4);r[0x31]=1;r[0x24]=1;
+    put16(r+0x18,(unsigned)x1);put16(r+0x1a,(unsigned)y1);
+    put16(r+0x1c,(unsigned)x2);put16(r+0x1e,(unsigned)y2);
+    rx3_framework->screen->draw_rectangle(render,r);
+}
+/* The mark: one short bar a colour, halfway down the end of the row. The text's
+ * box starts lower than its row, and ends with it. */
+static void column_mark(void *render,const void *model)
+{
+    enum { WIDTH=12,TILE=4,STEP=7,X=1262,ROW=50 };
+    const struct rx3_browse_mark *mark=rx3_framework->browse->mark?rx3_framework->browse->mark():0;
+    if(!mark)return;
+    const uint8_t *m=model;
+    int count=(int)mark->count,height=count*STEP-(STEP-TILE);
+    int y=(int)h16(m+0x1e)-(ROW+height)/2;
+    for(int i=0;i<count;i++,y+=STEP)
+        column_fill(render,model,X,y,X+WIDTH,y+TILE,mark->colours[i]);
+}
+/* Native glyph ABI: rect at 0x18, UTF-16 at 0x34, length byte at 0x38, text
+ * alignment at 0x3c: up and down modulo three, then left, centre and right in
+ * steps of three. Keep the native font, colour and window ancestry. */
+static void column_cell(void *render,const void *model,void (*text)(void *,void *),
+                        const uint16_t *from,unsigned length,int left,int right,int against_right)
+{
+    uint32_t clone[21];uint16_t copy[256]={0};
+    if(!length || length>255)return;
+    memcpy(clone,model,sizeof(clone));memcpy(copy,from,length*2);
+    uint8_t *c=(void *)clone;uint32_t pointer=(uint32_t)(unsigned long)copy;
+    memcpy(c+0x34,&pointer,4);c[0x38]=(uint8_t)length;
+    put16(c+0x18,(unsigned)left);put16(c+0x1c,(unsigned)right);
+    if(against_right)c[0x3c]=(uint8_t)(c[0x3c]%3+6);
+    text(render,c);
+}
 static int column_draw_text(void *render,void *model,void (*text)(void *,void *))
 {
     const struct column_choice *selected=__atomic_load_n(&shown,__ATOMIC_SEQ_CST);
     if(selected)scroll_observe(model);
+    else selected=&choice;
     uint8_t *m=model;
-    unsigned left=h16(m+0x18),right=h16(m+0x1c);
     const uint16_t *s=(void *)(unsigned long)w32(m+0x34);
     unsigned n=m[0x38],split=0;
     if(!s || !n)return 0;
     if(n==255){n=0;while(n<255 && s[n])n++;}
-    if(n<3 || s[n-2]!=END || s[n-1]!=SEP)return 0;
+    if(n<4 || s[n-2]!=END || s[n-1]!=SEP)return 0;
     while(split<n-2 && s[split]!=SEP)split++;
-    if(split>=n-2)return 0;
-    unsigned extra=n-split-3u;
-    if(extra>127)return 0;
-    uint32_t clone[21];memcpy(clone,model,sizeof(clone));
-    uint8_t *c=(void *)clone;
-    if(right<=left+24)return 0;
-    /* The selected row normally ends at LOAD 1. Reclaim the same right edge
-     * as unselected rows now that the touch actions are disabled. */
-    if(selected && right==1020)right=1258;
-    unsigned edge=right-140;
-    uint16_t prefix[256]={0},value[128]={0};
-    memcpy(prefix,s,split*2);memcpy(value,s+split+1,extra*2);
-    uint32_t ptr=(uint32_t)(unsigned long)prefix;
-    memcpy(c+0x34,&ptr,4);c[0x38]=(uint8_t)split;
-    put16(c+0x1c,edge-8);
-    int native_prefix=selected && scroll_owned[1] && w32(scroll_state+0x74+0x24) &&
+    unsigned end=n-2,value=split+1,key=value;
+    while(key<end && s[key]!=KEY)key++;
+    if(key>=end)return 0;
+    int marked=s[end-1]==MARK;if(marked)end--;
+    int left=(int)h16(m+0x18);
+    int native_prefix=scroll_owned[1] && w32(scroll_state+0x74+0x24) &&
         (void *)(unsigned long)w32(scroll_state+0x74+0x1c)==model;
-    if(!native_prefix)text(render,c);
-    memcpy(clone,model,sizeof(clone));
-    ptr=(uint32_t)(unsigned long)value;memcpy(c+0x34,&ptr,4);c[0x38]=(uint8_t)extra;
-    put16(c+0x18,edge+8);put16(c+0x1c,right);c[0x3c]=(uint8_t)(c[0x3c]%3);
-    text(render,c);
-    if(selected && !caption_ready) {
-        void *root=(void *)(unsigned long)w32(root_pointer);
-        if(root) {
-            caption_object=object_by_id(root,COLUMN_HEADING_ID);
-            if(caption_object) {
-                memcpy(caption_model,model,sizeof(caption_model));caption_ready=1;
-                refresh_object(root,COLUMN_HEADING_ID);
-            }
-        }
-    }
+    /* The selected row natively ends at LOAD 1; every row ends where its column
+     * does, now that the touch actions are off. */
+    if(!native_prefix)column_cell(render,model,text,s,split,left,selected->x-8,0);
+    if(selected->x<KEY_X)
+        column_cell(render,model,text,s+value,key-value,selected->x+(selected->right?4:COLUMN_INSET),
+                    KEY_X-9,selected->right);
+    column_cell(render,model,text,s+key+1,end-key-1,KEY_X+COLUMN_INSET,LIST_RIGHT-22,0);
+    if(marked)column_mark(render,model);
     return 1;
 }
 
-/* Headings are native images in a different render context from scrolling
- * rows. Draw after that image using its own window and rectangle, and a real
- * row font. The first row schedules this single refresh once its font exists. */
-static void column_caption(void *render,const void *image,void (*text)(void *,void *))
+/* The native list is laid out from two tables in the player's data: where a
+ * track's text ends when a second field follows, and where that field starts,
+ * behind an icon of its own. Three left layouts and one right one serve every
+ * track list; the columns move there, so rows, scrolling and redraws stay the
+ * player's. Restored as they were when the module stops. */
+enum { LEFT_STEP=28, RIGHT_STEP=36, LEFT_EDGE=844, RIGHT_TEXT_X=898, NATIVE_RULE_X=855,
+       OBJECT_HEADER=66, OBJECT_PREVIEW=68, OBJECT_ROW_RULE=47, OBJECT_HEADER_RULE=51 };
+static uint8_t *left_layouts=(void *)0x00526c4cu,*right_layout=(void *)(0x00526b08u+2u*RIGHT_STEP);
+static const uint8_t *browser_state=(void *)0x0551ab28u;
+static int set_columns(int ours)
 {
-    void *model=(void *)image;
-    const struct column_choice *c=__atomic_load_n(&shown,__ATOMIC_SEQ_CST);
-    struct rx3_browse_view view=list_view();
-    if(!c || !caption_ready || !view.track_list )return;
+    static const uint8_t tracks[]={7,10,14};
+    unsigned from=ours?LEFT_EDGE:SECOND_X-10,to=ours?SECOND_X-10:LEFT_EDGE;
+    unsigned text=ours?RIGHT_TEXT_X:SECOND_X+COLUMN_INSET,icon=ours?1u:0u;
+    for(unsigned i=0;i<sizeof(tracks);i++)
+        if(h16(left_layouts+tracks[i]*LEFT_STEP+24)!=from)return 0;
+    if(w32(right_layout+4)!=icon || h16(right_layout+34)!=text)return 0;
+    for(unsigned i=0;i<sizeof(tracks);i++)put16(left_layouts+tracks[i]*LEFT_STEP+24,to);
+    icon=ours?0u:1u;memcpy(right_layout+4,&icon,4);
+    put16(right_layout+34,ours?SECOND_X+COLUMN_INSET:RIGHT_TEXT_X);return 1;
+}
+/* The native layouts of a track list with a second field: a playlist, a list of
+ * tracks, and that list with its numbers. */
+static int list_columns(void)
+{
+    unsigned mode=w32(browser_state+4);
+    return mode==4 || mode==38 || mode==40;
+}
+static int list_numbered(void)
+{
+    unsigned mode=w32(browser_state+4);
     void *root=(void *)(unsigned long)w32(root_pointer);
-    int primary=root && model==object_by_id(root,64);
-    if(model!=caption_object && !primary)return;
-    if(!list_view().track_layout)return;
-    uint32_t clone[21];memcpy(clone,caption_model,sizeof(clone));
-    uint8_t *m=(void *)clone,*source=model;
-    memcpy(m+8,source+8,12);memcpy(m+0x18,source+0x18,8);
-    uint16_t label[128]={0};unsigned n=column_copy(label,c->caption,127);
-    uint32_t ptr=(uint32_t)(unsigned long)label,color=0,fill=0;
-    memcpy(m+0x34,&ptr,4);m[0x38]=(uint8_t)n;m[0x3c]=1;
-    put16(m+0x18,1126);put16(m+0x1c,1258);
-    unsigned center=(h16(source+0x1a)+h16(source+0x1e))/2;
-    put16(m+0x1a,center>20?center-20:0);put16(m+0x1e,center+20);
-    /* Browse text uses the native neutral style ALL_COLOR_LIST_TEXT[0]. */
-    memcpy(m+0x28,&color,4);memcpy(m+0x40,&fill,4);
-    if(!primary)text(render,m);
-    unsigned active=view.sort&127u;
-    unsigned first=sort_for_field(view.primary),second=sort_for_field(view.second);
-    unsigned x=0;
-    if(primary && active==first)x=828;
-    if(!primary && active==second)x=1092;
-    if(!primary && active==sort_for_field(c->field))x=1244;
-    if(x && active) {
-        uint32_t shape[21];memcpy(shape,model,sizeof(shape));uint8_t *r=(void *)shape;
-        unsigned white=0xffffffffu;memcpy(r+0x28,&white,4);r[0x31]=1;r[0x24]=1;
-        for(unsigned line=0;line<6;line++) {
-            unsigned y=center-3+((view.sort&128u)?5-line:line);
-            put16(r+0x18,x+5-line);put16(r+0x1c,x+6+line);
-            put16(r+0x1a,y);put16(r+0x1e,y+1);rectangle(render,r);
-        }
+    const uint8_t *title=list_columns() && root?object_by_id(root,64):0;
+    return mode!=38 && title && h16(title+0x18)>=PLAYLIST_TITLE_X;
+}
+static const uint16_t *field_name(unsigned field)
+{
+    static const struct { uint8_t field; uint16_t name[13]; } names[]={
+        {7,{'A','r','t','i','s','t'}},{2,{'A','l','b','u','m'}},{13,{'B','P','M'}},
+        {10,{'R','a','t','i','n','g'}},{6,{'G','e','n','r','e'}},{35,{'C','o','m','m','e','n','t'}},
+        {11,{'T','i','m','e'}},{41,{'R','e','m','i','x','e','r'}},{14,{'L','a','b','e','l'}},
+        {40,{'O','r','i','g','.',' ','A','r','t','i','s','t'}},{15,{'K','e','y'}},
+        {16,{'B','i','t','r','a','t','e'}},{17,{'Y','e','a','r'}},
+        {46,{'D','a','t','e',' ','A','d','d','e','d'}}};
+    static const uint16_t none[]={0};
+    for(unsigned i=0;i<sizeof(names)/sizeof(*names);i++)if(names[i].field==field)return names[i].name;
+    return none;
+}
+/* What the band shows now, and one word that changes with it. The second field
+ * is unknown for the moment between a sort and its first page: keep the last. */
+static unsigned header_second;
+static unsigned header_now(struct header_view *view,const struct column_choice *c)
+{
+    static const uint16_t number[]={'#',0},title[]={'T','r','a','c','k',0};
+    struct rx3_browse_view list=list_view();
+    int numbered=list_numbered(),n=0;
+    unsigned second=list.second?list.second:header_second;
+    header_second=second;
+    memset(view,0,sizeof(*view));
+    view->sort=list.sort;view->total=list.total;
+    view->light=rx3_framework->images->light_active()!=0;
+    if(numbered)view->columns[n++]=(struct header_column){TITLE_X,0,number,0};
+    view->columns[n++]=(struct header_column){numbered?PLAYLIST_TITLE_X:TITLE_X,1,title,1};
+    unsigned sort=sort_for_field(second);
+    view->columns[n++]=(struct header_column){SECOND_X,sort?sort:SORT_NONE,field_name(second),0};
+    if(c->x<KEY_X)view->columns[n++]=(struct header_column){c->x,sort_for_field(c->field),c->caption,0};
+    view->columns[n++]=(struct header_column){KEY_X,12,field_name(15),0};
+    view->count=n;
+    /* Never zero, which stands for a band not composed yet. */
+    return 0x8000u|(list.total&0x7fffu)|(list.sort&255u)<<16|(second&63u)<<24|
+        (unsigned)(view->light|numbered<<1)<<30;
+}
+/* The band is composed when it changes, each time in the buffer not on screen. */
+static uint16_t header_pixels[2][HEADER_WIDTH*HEADER_HEIGHT],preview_pixels[2][PREVIEW_WIDTH*HEADER_HEIGHT];
+static unsigned header_shown,header_turn,preview_ready;
+static int draw_header(void *render,const void *model,const struct column_choice *c,int preview)
+{
+    const uint8_t *m=model;int top=(int)h16(m+0x1a);unsigned image;
+    /* A picture is drawn from an image's record: the native heading's own. */
+    model=object_by_id((void *)(unsigned long)w32(root_pointer),preview?67:64);
+    if(!model)return 0;
+    if(preview) {
+        int light=rx3_framework->images->light_active()!=0;
+        if(!(preview_ready&(1u<<light))){header_preview_render(light,preview_pixels[light]);preview_ready|=1u<<light;}
+        image=rx3_image_of(preview_pixels[light],PREVIEW_WIDTH,HEADER_HEIGHT);
+        if(image)rx3_framework->screen->draw_image(render,model,PREVIEW_X,top,LIST_X,top+HEADER_HEIGHT,image);
+        return image!=0;
     }
+    struct header_view view;unsigned state=header_now(&view,c);
+    if(state!=header_shown) {
+        header_turn^=1u;header_render(&view,header_pixels[header_turn]);header_shown=state;
+    }
+    image=rx3_image_of(header_pixels[header_turn],HEADER_WIDTH,HEADER_HEIGHT);
+    if(image)rx3_framework->screen->draw_image(render,model,LIST_X,top,LIST_RIGHT,top+HEADER_HEIGHT,image);
+    return image!=0;
+}
+/* The band's own fills carry the pictures, so whatever part of it is drawn
+ * again shows the same thing. The two rules the player keeps for its second
+ * column span every column of ours and draw them all. */
+static int list_object(const void *model,unsigned id)
+{
+    void *root=(void *)(unsigned long)w32(root_pointer);
+    return root && model==object_by_id(root,(int)id);
+}
+static int column_rectangle(void *render,void *model,void (*draw)(void *,void *))
+{
+    __atomic_add_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    const struct column_choice *c=__atomic_load_n(&shown,__ATOMIC_SEQ_CST);
+    const uint8_t *m=model;int drawn=0;
+    if(c && h16(m+0x10)==0x801u && list_columns()) {
+        if(h16(m+0x18)==SECOND_X && h16(m+0x1c)==KEY_X+1) {
+            /* In the header the pictures hold the rules. */
+            if(list_object(model,OBJECT_HEADER_RULE))drawn=1;
+            else if(list_object(model,OBJECT_ROW_RULE)) {
+                const int x[3]={SECOND_X,c->x,KEY_X};
+                for(int i=0;i<3;i++)if(!i || x[i]!=x[i-1]) {
+                    uint32_t rule[21];memcpy(rule,model,sizeof(rule));
+                    put16((uint8_t *)rule+0x18,(unsigned)x[i]);put16((uint8_t *)rule+0x1c,(unsigned)x[i]+1u);
+                    draw(render,rule);
+                }
+                drawn=1;
+            }
+        } else if(list_object(model,OBJECT_HEADER))drawn=draw_header(render,model,c,0);
+        else if(list_object(model,OBJECT_PREVIEW))drawn=draw_header(render,model,c,1);
+    }
+    __atomic_sub_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    return drawn;
+}
+/* The player has put its own rules back: stretch them over our columns, or
+ * leave them to the lists that are not ours. */
+static void column_laid_out(void)
+{
+    static const uint8_t rules[]={OBJECT_ROW_RULE,OBJECT_HEADER_RULE};
+    const struct column_choice *c=__atomic_load_n(&shown,__ATOMIC_SEQ_CST);
+    void *root=(void *)(unsigned long)w32(root_pointer);
+    if(!root)return;
+    int ours=c && list_columns();
+    for(unsigned i=0;i<sizeof(rules);i++) {
+        uint8_t *rule=object_by_id(root,rules[i]);if(!rule)continue;
+        int wide=h16(rule+0x18)==SECOND_X && h16(rule+0x1c)==KEY_X+1;
+        if(wide==ours)continue;
+        put16(rule+0x18,ours?SECOND_X:NATIVE_RULE_X);put16(rule+0x1c,ours?KEY_X+1:NATIVE_RULE_X+1);
+        refresh_object(root,rules[i]);
+    }
+    if(!ours)return;
+    struct header_view view;
+    if(header_now(&view,c)!=header_shown)refresh_object(root,OBJECT_HEADER);
 }
 
-/* Property IDs 8/9 belong to the two floating Browse LOAD images. Restrict by
- * object identity, not shared image IDs: track-info and other screens survive. */
+/* Images of the track list this module stands in for: 8 and 9 are the two
+ * floating Browse LOAD images, the others the native headings under our band.
+ * Restrict by object identity, not shared image IDs: track-info and other
+ * screens survive. */
 static int column_hide_image(const void *model)
 {
-    if(!__atomic_load_n(&shown,__ATOMIC_SEQ_CST))return 0;
-    void *root=(void *)(unsigned long)w32(root_pointer);
-    return root && (model==object_by_id(root,8) || model==object_by_id(root,9));
+    static const uint8_t headings[]={67,65,64,55};
+    if(!__atomic_load_n(&shown,__ATOMIC_SEQ_CST) || h16((const uint8_t *)model+0x10)!=0x801u)return 0;
+    if(list_object(model,8) || list_object(model,9))return 1;
+    if(!list_columns())return 0;
+    for(unsigned i=0;i<sizeof(headings);i++)if(list_object(model,headings[i]))return 1;
+    return 0;
 }
 
-
 /* The row pass, on the database worker: one page, then each of its rows. */
-static unsigned page_bpm_key,page_replace;
+static unsigned page_replace;
 static struct rx3_browse_fields column_page(const struct rx3_browse_page *page)
 {
     if(preserve_field && (preserve_db!=page->db || preserve_depth!=page->depth))preserve_field=0;
     unsigned second=preserve_field?preserve_field:page->second;
-    page_bpm_key=(unsigned)native_bpm_key(&choice,second,preserve_field);
     /* The field the native column is rewritten with, if any. */
-    page_replace=page_bpm_key?13u:preserve_field;
-    if(page_bpm_key)second=13;
-    struct rx3_browse_fields fields={choice.field,page_replace,second,
-        page_bpm_key || choice.field==15 || page_replace==15};
+    page_replace=native_bpm(&choice,second)?13u:preserve_field;
+    if(page_replace)second=page_replace;
+    struct rx3_browse_fields fields={choice.x<KEY_X?choice.field:0u,page_replace,second,1};
     return fields;
 }
-static unsigned column_row(unsigned i,uint8_t *entry,unsigned *category,unsigned key,
+static unsigned column_row(unsigned i,uint8_t *entry,unsigned *category,unsigned key,int marked,
                            uint16_t value[128],uint16_t native_value[128],uint8_t *out)
 {
-    if(i) {
-        if(page_bpm_key)bpm_key_text(native_value,key);
-        if(!value[0]){value[0]=0x2014;value[1]=0;}
-    } else column_copy(value,choice.caption,127);
+    static const uint16_t dash[]={0x2014,0},name[]={'K','E','Y',0};
+    uint16_t camelot[4];column_key(key,camelot);
+    if(!i)column_copy(value,choice.caption,120);
+    else if(!value[0])column_copy(value,dash,1);
     uint8_t replacement[532];
-    if(page_replace) {
-        if(!i && page_bpm_key) {
-            /* Heading only: its category is also the native filter state. */
-            static const uint16_t heading[]={'B','P','M',0};unsigned keep=*category;
-            entry=replace_row_field(entry,replacement,heading,13,1,&keep);
-        } else entry=replace_row_field(entry,replacement,native_value,page_replace,i,category);
-    }
-    return append(out,entry,value);
+    if(page_replace)entry=replace_row_field(entry,replacement,native_value,page_replace,i,category);
+    return append(out,entry,value,i?camelot[0]?camelot:dash:name,marked);
 }
-static void column_wanted(unsigned *field,unsigned *kept)
+static void column_wanted(unsigned *field,unsigned *kept,int *key)
 {
-    *field=choice.field;*kept=__atomic_load_n(&preserve_field,__ATOMIC_SEQ_CST);
+    *field=choice.field;*kept=__atomic_load_n(&preserve_field,__ATOMIC_SEQ_CST);*key=1;
 }
-static const struct rx3_browse_column column_rows={column_page,column_row,column_wanted};
+static const struct rx3_browse_column column_rows={column_page,column_row,column_wanted,column_laid_out};
 static const struct rx3_screen_client column_screen={
-    .touch=column_touch,.hide_image=column_hide_image,
-    .after_image=column_caption,.draw_text=column_draw_text};
+    .touch=column_touch,.hide_image=column_hide_image,.draw_text=column_draw_text,
+    .draw_rectangle=column_rectangle};
 static int column_start(void)
 {
-    if(!install_load_hooks() || !install_sort_hooks() || !install_scroll_hooks() ||
-       !rx3_add_column(&column_rows))return 0;
+    if(!install_load_hooks() || !install_beside_title() || !install_sort_hooks() || !install_scroll_hooks() ||
+       !rx3_add_column(&column_rows) || !set_columns(1))return 0;
     __atomic_store_n(&shown,&choice,__ATOMIC_SEQ_CST);
     return rx3_claim_screen(&column_screen);
 }
@@ -596,5 +750,6 @@ static void column_stop(void)
     __atomic_store_n(&shown,0,__ATOMIC_SEQ_CST);
     rx3_wait_idle(&column_callbacks);
     release_scroll();
-    sort_pending=0;sort_capture=0;preserve_field=0;
+    set_columns(0);column_laid_out();
+    sort_pending=0;sort_capture=0;preserve_field=0;header_shown=0;
 }

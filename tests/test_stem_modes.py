@@ -298,12 +298,12 @@ int main(void){
             subprocess.run([COMPILER, "-std=c11", "-I" + str(ROOT / "mod/modules"), str(source), "-o", str(exe)],
                            check=True, capture_output=True)
             lines = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.splitlines()
-        # Column 1 INST red, 2 VOCAL green, 3 DRUMS blue, 4 no role.
-        self.assertEqual(lines[:4], ["1 255 0 0", "2 0 255 0", "4 120 200 255", "0 0 0 0"])
-        self.assertEqual(lines[4], "3 2 INSTRUMENTAL:f800 VOCAL:07e0")
-        self.assertEqual(lines[5], "7 3 INST:f800 VOCAL:07e0 DRUMS:001f")
+        # Column 1 VOCAL green, 2 INST red, 3 DRUMS blue, 4 no role.
+        self.assertEqual(lines[:4], ["2 0 255 0", "1 255 0 0", "4 120 200 255", "0 0 0 0"])
+        self.assertEqual(lines[4], "3 2 VOCAL:07e0 INST:f800")
+        self.assertEqual(lines[5], "7 3 VOCAL:07e0 INST:f800 DRUMS:001f")
         # A legacy package with bass shows the same three controls.
-        self.assertEqual(lines[6], "7 3 INST:f800 VOCAL:07e0 DRUMS:001f")
+        self.assertEqual(lines[6], "7 3 VOCAL:07e0 INST:f800 DRUMS:001f")
 
 
 def noise(frames, seed, scale):

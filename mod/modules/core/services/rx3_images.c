@@ -67,10 +67,45 @@ unsigned int rx3_image_count(void)
     for(unsigned int i=0;i<IMAGE_LIMIT;i++) n+=variants[i].owner!=0;
     return n;
 }
+/* Frames sit past the variants. The record is cut from a stock RGB565 one, the
+   180x50 tab, so every field nobody has named keeps a value the player uses. */
+#define FRAME_FIRST (IMAGE_FIRST+0x80u)
+#define FRAME_SOURCE 0x1598u
+static struct {
+    const uint16_t *pixels;
+    uint16_t width, height;
+    uint32_t record[11];
+} frames[RX3_IMAGE_FRAMES];
+static unsigned int image_frame(const uint16_t *pixels,unsigned int width,unsigned int height)
+{
+    unsigned int slot=0;
+    if(!pixels || !width || !height || width>1280u || height>800u) return 0;
+    while(slot<RX3_IMAGE_FRAMES && frames[slot].pixels && frames[slot].pixels!=pixels) slot++;
+    if(slot==RX3_IMAGE_FRAMES) return 0;
+    frames[slot].pixels=pixels;
+    frames[slot].width=(uint16_t)width;frames[slot].height=(uint16_t)height;
+    return FRAME_FIRST+slot;
+}
+static void *resolve_frame(unsigned int slot,void *(*lookup)(unsigned int),const void *base)
+{
+    const uint8_t *source=frames[slot].pixels ? lookup(FRAME_SOURCE) : 0;
+    if(!source) return 0;
+    uint8_t *record=(uint8_t *)frames[slot].record;
+    uint32_t pixels=(uint32_t)(unsigned long)frames[slot].pixels;
+    uint32_t offset=(uint32_t)((unsigned long)frames[slot].pixels-(unsigned long)base);
+    memcpy(record,source,44);
+    memcpy(record+4,&frames[slot].width,2);memcpy(record+6,&frames[slot].height,2);
+    memcpy(record+0x0c,&pixels,4);
+    record[0x18]=1u;record[0x19]=0u;
+    memcpy(record+0x20,&offset,4);memset(record+0x24,0,4);
+    return record;
+}
 /* Firmware adapter calls on the serialized native rendering thread. Offsets
    always use the current image-table base, including after a theme change. */
 void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void *base)
 {
+    if(id>=FRAME_FIRST && id<FRAME_FIRST+RX3_IMAGE_FRAMES && lookup && base)
+        return resolve_frame(id-FRAME_FIRST,lookup,base);
     if(id<IMAGE_FIRST || id>=IMAGE_FIRST+IMAGE_LIMIT || !lookup || !base) return 0;
     struct variant *v=&variants[id-IMAGE_FIRST];
     if(!__atomic_load_n(&v->owner,__ATOMIC_SEQ_CST)) return 0;
@@ -341,5 +376,6 @@ const struct rx3_images_owned rx3_images_owned={
 };
 const struct rx3_image_service rx3_images={
     variants_ready, native_image, publish_variant, select_variant, light_active, replaced,
-    0, 0, 0, 0 /* recolour, bitmap, use_variants, replace: the module runtime's */
+    0, 0, 0, 0, /* recolour, bitmap, use_variants, replace: the module runtime's */
+    image_frame
 };

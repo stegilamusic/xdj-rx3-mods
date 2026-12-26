@@ -5,7 +5,8 @@
 /* Metadata categories are native semantic values, not coordinates.
  * Descriptors and callbacks have process lifetime; registration and removal
  * run on the lifecycle thread. Classification runs on the database worker.
- * A single optional column and a single marker provider share the row hook. */
+ * A single optional column, a single marker and a single mark provider share the
+ * row hook. */
 /* A track page the native list is about to show. db and depth name the list;
  * second is the field its second column shows. */
 struct rx3_browse_page { unsigned int db,depth,second; };
@@ -16,15 +17,32 @@ struct rx3_browse_fields { unsigned int field,replace,second; int need_key; };
 struct rx3_browse_column {
     struct rx3_browse_fields (*page)(const struct rx3_browse_page *);
     /* Writes row `index` (0: the heading) from the native `entry` into `out`
-     * and returns its size. value and native hold the fields page() asked for. */
+     * and returns its size. value and native hold the fields page() asked for;
+     * marked says the mark provider knows this track. */
     unsigned int (*row)(unsigned int index,uint8_t *entry,unsigned int *category,
-                        unsigned int key,uint16_t value[128],uint16_t native[128],uint8_t *out);
-    /* The added field and the kept native one, for the USB snapshot. Any thread. */
-    void (*wanted)(unsigned int *field,unsigned int *kept);
+                        unsigned int key,int marked,uint16_t value[128],uint16_t native[128],
+                        uint8_t *out);
+    /* The added field, the kept native one and whether the key is shown, for the
+     * USB snapshot. Any thread. */
+    void (*wanted)(unsigned int *field,unsigned int *kept,int *key);
+    /* Optional. UI thread: the player has just laid the list out again and put
+     * its own headings and rules back. */
+    void (*laid_out)(void);
+};
+/* A mark at the end of the tracks its owner has something for. present() runs
+ * on the database server task, once for each row the player prepares, with the
+ * track's path on its drive in UTF-8: one look at the drive, no more. The
+ * colours, 0xRRGGBB from the top, are for whoever draws the rows. */
+#define RX3_BROWSE_MARK_TILES 4u
+struct rx3_browse_mark {
+    int (*present)(const char *path);
+    unsigned int count;
+    uint32_t colours[RX3_BROWSE_MARK_TILES];
 };
 /* What the native list shows: whether its last page was tracks, whether its
- * left list shows tracks now, its sort, and its first and second fields. */
-struct rx3_browse_view { unsigned int track_list,track_layout,sort,primary,second; };
+ * left list shows tracks now, its sort, its first and second fields, and how
+ * many tracks the whole list holds. */
+struct rx3_browse_view { unsigned int track_list,track_layout,sort,primary,second,total; };
 /* reference and key are one-based Camelot, zero when unknown. native_keys has
  * bit key-1 set for each key the stock Traffic Light accepts against it. */
 struct rx3_browse_marker {
@@ -46,6 +64,9 @@ struct rx3_browse_service {
        that is starting and releases it when that module stops. */
     int (*add_column)(const struct rx3_browse_column *);
     int (*add_marker)(const struct rx3_browse_marker *);
+    int (*add_mark)(const struct rx3_browse_mark *);
+    /* The registered mark, null when there is none. Any thread. */
+    const struct rx3_browse_mark *(*mark)(void);
 };
 extern const struct rx3_browse_service rx3_browse;
 #endif

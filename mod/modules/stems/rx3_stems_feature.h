@@ -7,10 +7,16 @@
 
 static int block_is_silent(const struct rx3_stereo *output, unsigned int frames)
 {
-    for (unsigned int i = 0; i < frames; i++)
-        if (output[i].left != 0.0f || output[i].right != 0.0f)
-            return 0;
-    return 1;
+    /* A deck that stands still asks this at every sample. As words, less the
+       sign bit, a whole window costs less than a few float comparisons. */
+    const uint8_t *bytes = (const uint8_t *)output;
+    uint32_t sounding = 0;
+    for (unsigned int i = 0; i < frames && !sounding; i++) {
+        uint32_t words[2];
+        __builtin_memcpy(words, bytes + i * sizeof(words), sizeof(words));
+        sounding = (words[0] | words[1]) << 1;
+    }
+    return !sounding;
 }
 
 /* Audio thread, after the deck's TimeStretch stage. The reader check keeps a
@@ -22,6 +28,7 @@ static void stems_stream(unsigned int deck, const void *reader, int position,
     struct stems_deck_context *context = &stems_decks[deck];
     __sync_add_and_fetch(&context->readers_active, 1u);
     if (__atomic_load_n(&context->reader, __ATOMIC_SEQ_CST) == reader) {
+        __atomic_store_n(&context->position, position, __ATOMIC_SEQ_CST);
         int silent = block_is_silent(output, frames);
         if (!stems_echo_pads) {
             if (!silent) stems_mix(context, position, output, frames);
@@ -131,7 +138,7 @@ static unsigned int stems_waveform(unsigned int deck, unsigned int mask,
     __sync_add_and_fetch(&context->readers_active,1u);
     if (!__atomic_load_n(&context->reader,__ATOMIC_SEQ_CST) ||
         !context->armed) goto done;
-    /* Audio without prepared waveforms must retain the native display. */
+    /* Audio without prepared waveforms: the shape is in the sound. */
     if(context->payloads[0].data && !context->payloads[0].wave) {
         copied=0xfffffffeu; goto done;
     }
@@ -144,7 +151,7 @@ static unsigned int stems_waveform(unsigned int deck, unsigned int mask,
     /* Rekordbox measures a lossy source a few columns from the decoder that built
        the package, as much as four across a real library. Copy the columns both
        axes share and leave a missing tail silent; only a larger gap, or a legacy
-       file, keeps the native waveform. */
+       file, is no waveform of this track. */
     unsigned int shared=count<header->count?count:header->count;
     unsigned int gap=count<header->count?header->count-count:count-header->count;
     if(!count || gap>(header->version>=2u?8u:0u)) { copied=0xffffffffu; goto done; }
@@ -191,6 +198,27 @@ unsigned int stems_wave_read(unsigned int deck, unsigned int mask, unsigned int 
 {
     return deck < 2u && format < 4u && out && __atomic_load_n(&stems_publishing, __ATOMIC_SEQ_CST)
         ? stems_waveform(deck, mask, format, out, count) : 0;
+}
+
+unsigned int stems_wave_derive(unsigned int deck, unsigned int mask, unsigned int format,
+                               uint8_t *columns, unsigned int count)
+{
+    unsigned int made = 0;
+    if (deck >= 2u || !columns || !mask || !__atomic_load_n(&stems_publishing, __ATOMIC_SEQ_CST))
+        return 0;
+    struct stems_deck_context *context = &stems_decks[deck];
+    __sync_add_and_fetch(&context->readers_active, 1u);
+    const struct stem_payload *first = &context->payloads[0];
+    if (__atomic_load_n(&context->reader, __ATOMIC_SEQ_CST) && context->armed && first->bands) {
+        unsigned int have = first->band_columns, gap = count < have ? have - count : count - have;
+        if (gap <= STEMS_BAND_GAP) {
+            unsigned int parts = context->payload_count > 2u ? 2u : context->payload_count;
+            stems_bands_apply(first->bands, parts, have, mask, format, columns, count);
+            made = count;
+        }
+    }
+    __sync_sub_and_fetch(&context->readers_active, 1u);
+    return made;
 }
 
 static int stems_setting_is(const char *value, const char *word)
