@@ -32,7 +32,7 @@ Compared with XDJ-RX3 Toolkit 1.1.1:
 |:--|:--|:--|
 | **STEMS tab** | Three large coloured buttons | Thin buttons in the colour of each part. Under them, the whole track as that part plays it, with the deck's position |
 | **Order of the parts** | INST, VOCAL, DRUMS | VOCAL, INST, DRUMS, on the screen and on the pads |
-| **Deck waveform** | Follows the parts in the usual colours, when the stem file holds waveforms | One part alone gives the waveform its shape and its colour, with any stem file. Everything cut turns it grey |
+| **Deck waveform** | Follows the parts in the usual colours, when the stem file holds waveforms | One part alone gives the waveform its shape and one solid colour, with any stem file. Everything cut turns it grey |
 | **BROWSE** | A third column beside the stock two | A list in columns with headings, the number of tracks, the key always last and a mark on tracks with stems |
 | **Light theme** | White panels, dark waveform | Every screen turns light, the waveform too |
 | **Waveform background** | A gradient | One plain colour, in LIGHT and in DARK |
@@ -62,7 +62,7 @@ The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
 - In **SLIP LOOP** pad mode, pad **5** is VOCAL (green), **6** INST (red), **7** DRUMS (blue). Pad 8 keeps its loop.
 - For an echo out, set **STEM PADS** to **CUT 1-3 + ECHO 5-7** in the app or in **MENU (UTILITY)**. Pads **5** to **7** then cut a part with a one-beat echo that fades out in time.
-- The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it takes its colour: green for the vocal, red for the instrumental, blue for the drums.
+- The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it turns to one solid colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
 - If a track's stems cannot be loaded, the panel shows **STEMS ERR** and the track plays normally ([why](#faq)).
 

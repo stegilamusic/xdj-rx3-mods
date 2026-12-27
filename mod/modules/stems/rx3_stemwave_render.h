@@ -20,20 +20,11 @@ static uint32_t stemwave_tint_for(struct stemwave_selection selection)
     }
 }
 
-/* One pixel of a waveform in a part's colour, as light or as dark as the
-   player drew it: the lows deep, the highs pale, so the shape inside the
-   waveform still reads. The light interface draws the highs in ink. */
-static uint16_t stemwave_tone(unsigned int pixel, uint32_t tint, int light)
+/* A part alone is one flat colour, the one of the STEMS tab: no shades for the
+   lows, mids and highs inside it. */
+static uint16_t stemwave_pixel_of(uint32_t colour)
 {
-    unsigned int red = pixel >> 8 & 0xf8u, green = pixel >> 3 & 0xfcu, blue = pixel << 3 & 0xf8u;
-    unsigned int level = (red * 77u + green * 150u + blue * 29u) >> 8, out[3];
-    if (light && red >= 0xf8u && green >= 0xf8u && blue >= 0xf8u) level = 0u;
-    for (unsigned int i = 0; i < 3u; i++) {
-        unsigned int channel = tint >> (16u - 8u * i) & 0xffu;
-        out[i] = level < 160u ? channel * (110u + level * 146u / 160u) >> 8
-                              : channel + (255u - channel) * (level - 160u) / 128u;
-    }
-    return (uint16_t)((out[0] & 0xf8u) << 8 | (out[1] & 0xfcu) << 3 | out[2] >> 3);
+    return (uint16_t)((colour >> 8 & 0xf800u) | (colour >> 5 & 0x07e0u) | (colour >> 3 & 0x001fu));
 }
 
 enum stemwave_action { STEMWAVE_KEEP, STEMWAVE_REQUEST, STEMWAVE_PAINT };
@@ -104,17 +95,13 @@ static void stemwave_read_columns(const struct waveform_column *columns, uint8_t
 }
 
 static void stemwave_tint_columns(struct waveform_column *columns, unsigned int count,
-                                  unsigned int shape, uint32_t tint, int light)
+                                  unsigned int shape, uint32_t tint)
 {
-    unsigned int layers = shape == WAVEFORM_3BAND ? 3u : 1u, last = 0x10000u, made = 0;
+    unsigned int layers = shape == WAVEFORM_3BAND ? 3u : 1u, pixel = stemwave_pixel_of(tint);
+    /* An empty column too: it still draws the middle line in its colour. */
     for (unsigned int i = 0; i < count; i++)
-        for (unsigned int layer = 0; layer < layers; layer++) {
-            /* An empty BLUE or RGB column still draws the middle line in its colour. */
-            if (layers == 3u && !columns[i].amplitude[layer]) continue;
-            unsigned int pixel = stemwave_pixel(columns[i].colour[layer]);
-            if (pixel != last) made = stemwave_tone(last = pixel, tint, light);
-            columns[i].colour[layer] = made;
-        }
+        for (unsigned int layer = 0; layer < layers; layer++)
+            columns[i].colour[layer] = pixel;
 }
 
 /* How much is left of each column of the small waveform: its tallest point
@@ -143,9 +130,7 @@ static void stemwave_small_paint(uint16_t *pixels, unsigned int stride, unsigned
                                  const uint8_t left[SMALL_WAVE_COLUMNS], uint32_t tint)
 {
     uint16_t *ground = pixels + (SMALL_WAVE_ROWS - 1u) * stride;
-    /* The player paints with a handful of colours: the last one is kept. */
-    unsigned int known = 0u;
-    uint16_t toned = 0u;
+    uint16_t flat = stemwave_pixel_of(tint);
     for (unsigned int x = 0; x < width; x++) {
         uint16_t made[SMALL_WAVE_ROWS];
         unsigned int height = 0;
@@ -156,12 +141,7 @@ static void stemwave_small_paint(uint16_t *pixels, unsigned int stride, unsigned
         unsigned int now = (height * share + 127u) / 255u;
         /* Row y * height / now of the old column, stepped without dividing. */
         for (unsigned int y = 0, row = 0, rest = 0; y < now; y++) {
-            unsigned int pixel = *(ground + x - row * stride);
-            if (tint && pixel != known) {
-                known = pixel;
-                toned = stemwave_tone(pixel, tint, 0);
-            }
-            made[y] = tint ? toned : (uint16_t)pixel;
+            made[y] = tint ? flat : *(ground + x - row * stride);
             for (rest += height; rest >= now; rest -= now) row++;
         }
         for (unsigned int y = 0; y < height; y++)

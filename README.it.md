@@ -32,7 +32,7 @@ Rispetto a XDJ-RX3 Toolkit 1.1.1:
 |:--|:--|:--|
 | **Pannello STEMS** | Tre grandi pulsanti colorati | Pulsanti sottili nel colore di ogni parte. Sotto, tutto il brano come lo suona quella parte, con la posizione del deck |
 | **Ordine delle parti** | INST, VOCAL, DRUMS | VOCAL, INST, DRUMS, sullo schermo e sui pad |
-| **Forma d'onda del deck** | Segue le parti con i colori soliti, solo se il file degli stems contiene le onde | Una parte da sola dà alla forma d'onda la sua forma e il suo colore, con qualsiasi file di stems. Se tagli tutto diventa grigia |
+| **Forma d'onda del deck** | Segue le parti con i colori soliti, solo se il file degli stems contiene le onde | Una parte da sola dà alla forma d'onda la sua forma e un colore a tinta unita, con qualsiasi file di stems. Se tagli tutto diventa grigia |
 | **BROWSE** | Una terza colonna accanto alle due originali | Lista a colonne con intestazioni, numero di brani, tonalità sempre in fondo e un segno sui brani con gli stems |
 | **Tema chiaro** | Pannelli chiari, forma d'onda scura | Tutte le schermate diventano chiare, forma d'onda compresa |
 | **Sfondo delle onde** | Sfumato | Tinta unita, sia nel tema chiaro sia in quello scuro |
@@ -61,7 +61,7 @@ Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e *
 
 - Tocca **STEMS** sullo schermo. Tocca una parte per tagliarla, toccala di nuovo per riportarla. Tienila premuta e trascina per regolarne il livello.
 - Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
-- Se suoni una parte sola, la forma d'onda del deck prende la sua forma e il suo colore: verde per la voce, rosso per la strumentale, blu per la batteria.
+- Se suoni una parte sola, la forma d'onda del deck prende la sua forma e un colore a tinta unita: verde per la voce, rosso per la strumentale, blu per la batteria.
 - Con i pad in **SLIP LOOP**, il **5** è VOCAL, il **6** INST e il **7** DRUMS. Il pad 8 tiene il suo loop.
 - Per far uscire una parte in eco, imposta **STEM PADS** su **CUT 1-3 + ECHO 5-7** in **MENU (UTILITY)**. I pad da **5** a **7** tagliano la parte con un eco di un beat che sfuma a tempo.
 - Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.

@@ -6,11 +6,11 @@ The render port runs under QEMU and in the desktop emulator (firmware 1.20). It 
 | Playing | Deck waveform |
 | --- | --- |
 | Everything | The player's own, untouched |
-| One part | That part's shape in its colour: VOCAL green, INST red, DRUMS blue |
+| One part | That part's shape in one flat colour: VOCAL green, INST red, DRUMS blue |
 | Two parts of three | Their shape in the player's colours |
 | Nothing | The track, in grey |
 
-The colours are the ones of the STEMS tab (`STEMS_COLOUR_*` in `rx3_stems_mix.h`). A part's colour comes in shades: each colour of the player keeps its lightness, so the lows, mids and highs still read. In the light interface the highs, which the player draws white, are the darkest.
+The colours are the ones of the STEMS tab (`STEMS_COLOUR_*` in `rx3_stems_mix.h`). A part alone is drawn in that single colour, the same in both themes and in every waveform style, with no shades for the lows, mids and highs. The middle line of a silent passage takes it too.
 
 ## Where the shape comes from
 

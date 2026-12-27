@@ -24,12 +24,13 @@ Il firmware di riferimento è l'**1.20**.
 
 - Sfondo delle onde a tinta unita, mai sfumato.
 - Barrette degli stems nel browser centrate in verticale.
-- Se suona una parte sola, l'onda ha il colore di quella parte: verde voce, rosso strumentale, blu batteria.
+- Se suona una parte sola, l'onda ha il colore di quella parte, a tinta unita e uniforme (nessuna sfumatura per bassi, medi e alti): verde voce, rosso strumentale, blu batteria.
 - Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
 
 ## Da fare o da verificare
 
 - Mai provata su un XDJ-RX3 vero: solo nell'emulatore. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
+- `docs/images/deck-stems-alone.png` mostra ancora le vecchie sfumature: va rifatta con i brani del proprietario, quando collega la chiavetta.
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - L'app per computer (`make app`) di questa versione non è stata aperta a mano.

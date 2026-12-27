@@ -43,7 +43,7 @@ Legacy optional files can reduce the available set when invalid.
 
 The source port uses the time-stretch playback stream and fades between selections over 256 valid audio frames.
 
-Waveform adaptation is included with Stems. The Toolkit can skip waveform calculation, or calculate/recalculate it later per track without repeating separation. Audio-only packages use container version 3 and require the updated loader. The deck's waveform follows the active stems either way: a part that plays alone takes its colour, VOCAL green, INST red, DRUMS blue, with every part cut the waveform is grey, and two parts of three keep the player's colours. The shape comes from the package's waveforms, or from the prepared sound when it has none (`WAVEFORM.md`). This still needs device validation.
+Waveform adaptation is included with Stems. The Toolkit can skip waveform calculation, or calculate/recalculate it later per track without repeating separation. Audio-only packages use container version 3 and require the updated loader. The deck's waveform follows the active stems either way: a part that plays alone is drawn in one flat colour, VOCAL green, INST red, DRUMS blue, with every part cut the waveform is grey, and two parts of three keep the player's colours. The shape comes from the package's waveforms, or from the prepared sound when it has none (`WAVEFORM.md`). This still needs device validation.
 
 Enabled by default. Prepare tracks in the app's Stems preparation tab.
 

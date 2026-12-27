@@ -40,15 +40,13 @@ DECK = r'''
 static uint8_t state_of_player[64] __attribute__((aligned(8)));
 static struct waveform_column shown[1024];
 static uint32_t held = 1024;
-static unsigned requests, light, renewing;
+static unsigned requests, renewing;
 static void request(unsigned int deck, unsigned int kind) { assert(!deck && kind == 1u); requests++; }
 #define WAVEFORM_STATE_BASE ((unsigned long)state_of_player)
 #define WAVEFORM_COLUMNS_BASE ((unsigned long)shown)
 #define WAVEFORM_REQUEST_RENEW ((unsigned long)request)
-static int is_light(void) { return (int)light; }
-static const struct rx3_image_service images = {.light_active = is_light};
 static void quiet(const char *text) { (void)text; }
-static const struct rx3_services services = {.images = &images, .log_line = quiet};
+static const struct rx3_services services = {.log_line = quiet};
 static const struct rx3_services *rx3_framework = &services;
 typedef int (*ex_wave_renew_check_fn)(unsigned int);
 static ex_wave_renew_check_fn original_ex_wave_renew_check;
@@ -228,17 +226,24 @@ int main(void) {
     struct { unsigned selected, available, channel; } alone[] = {{1, 7, 0}, {2, 7, 1}, {4, 7, 2}, {1, 3, 0}, {2, 3, 1}, {9, 15, 0}};
     for (unsigned i = 0; i < 6; i++) {
         uint32_t tint = stemwave_tint_for((struct stemwave_selection){alone[i].selected, alone[i].available});
-        /* Every pixel the player uses stays in the hue, in both themes. */
-        for (unsigned p = 1; p < 8; p++) for (int paper = 0; paper < 2; paper++)
-            assert(mostly(stemwave_tone(stemwave_bands_palette[p], tint, paper), (int)alone[i].channel));
+        assert(mostly(stemwave_pixel_of(tint), (int)alone[i].channel));
     }
     assert(stemwave_tint_for((struct stemwave_selection){0, 3}) == STEMWAVE_COLOUR_SILENT);
     assert(!stemwave_tint_for((struct stemwave_selection){3, 3}) && !stemwave_tint_for((struct stemwave_selection){6, 7}));
     assert(!stemwave_tint_for((struct stemwave_selection){3, 7}) && !stemwave_tint_for((struct stemwave_selection){5, 7}));
-    /* Lows deep, highs pale; on paper the highs are the darkest. */
-    unsigned low = stemwave_tone(0x02bc, STEMS_COLOUR_VOCAL, 0) >> 5 & 63, mid = stemwave_tone(0xfd20, STEMS_COLOUR_VOCAL, 0) >> 5 & 63;
-    unsigned high = stemwave_tone(0xffff, STEMS_COLOUR_VOCAL, 0), ink = stemwave_tone(0xffff, STEMS_COLOUR_VOCAL, 1);
-    assert(low < mid && (high >> 11) > 15 && (ink >> 5 & 63) < low);
+    assert(stemwave_pixel_of(STEMS_COLOUR_VOCAL) == 0x2704 && stemwave_pixel_of(0xffffff) == 0xffff);
+    /* One flat colour: lows, mids, highs and an empty column alike, in every style. */
+    static const unsigned shapes[3] = {WAVEFORM_BLUE, WAVEFORM_RGB, WAVEFORM_3BAND};
+    for (unsigned s = 0; s < 3; s++) {
+        struct waveform_column columns[8];
+        for (unsigned i = 0; i < 8; i++) {
+            columns[i] = (struct waveform_column){{0}, 0, {0}};
+            for (unsigned l = 0; l < 3; l++) { columns[i].amplitude[l] = (uint8_t)(i * 5); columns[i].colour[l] = stemwave_bands_palette[(i + l) & 7]; }
+        }
+        stemwave_tint_columns(columns, 8, shapes[s], STEMS_COLOUR_DRUMS);
+        for (unsigned i = 0; i < 8; i++) for (unsigned l = 0; l < (shapes[s] == WAVEFORM_3BAND ? 3u : 1u); l++)
+            assert(columns[i].colour[l] == stemwave_pixel_of(STEMS_COLOUR_DRUMS) && columns[i].amplitude[l] == i * 5);
+    }
     return 0;
 }
 ''')
@@ -265,20 +270,19 @@ int main(void) {
 int main(void) {
     unsigned count = 7;
     deck(); settle();
-    /* The full mix is the player's: no redraw for a load, a theme or drums that arrive. */
-    assert(!requests); light = 1; settle(); mix = (struct stems_mix_state){7, 7, 1}; settle(); assert(!requests);
-    mix = (struct stems_mix_state){3, 3, 1}; light = 0;
+    /* The full mix is the player's: no redraw for a load or drums that arrive. */
+    assert(!requests); mix = (struct stems_mix_state){7, 7, 1}; settle(); assert(!requests);
+    mix = (struct stems_mix_state){3, 3, 1};
     assert(!stemwave_track_heights(0, &count) && !count && !stemwave_track_heights(2, &count));
     /* VOCAL alone: half the height here, in green, and the track's heights kept. */
     mix.selected = 2; settle(); assert(requests == 1);
     assert(shown[5].amplitude[0] + shown[5].amplitude[1] + shown[5].amplitude[2] == 30);
-    for (int i = 0; i < 3; i++) assert(!shown[5].amplitude[i] || mostly(shown[5].colour[i], 1));
+    for (int i = 0; i < 3; i++) assert(shown[5].colour[i] == stemwave_pixel_of(STEMS_COLOUR_VOCAL));
     const uint8_t *heights = stemwave_track_heights(0, &count);
     assert(heights && count == 1024 && heights[0] == 60 && stemwave_decks[0].left[100] == 127);
     settle(); assert(requests == 1);
-    /* Another theme is painted again; so is the other part, from the track. */
-    light = 1; settle(); assert(requests == 2);
-    mix.selected = 1; settle(); assert(requests == 3 && mostly(shown[9].colour[1], 0));
+    /* The other part is painted again, from the track. */
+    mix.selected = 1; settle(); assert(requests == 2 && mostly(shown[9].colour[1], 0));
     assert(stemwave_track_heights(0, &count)[0] == 60);
     /* Nothing playing: the whole track, in grey. */
     mix.selected = 0; settle();
@@ -315,7 +319,7 @@ int main(void) {
     memset(state->left, 128, 256); memset(state->left + 256, 0, 256);
     stemwave_small(0, (unsigned long)windows, 512);
     assert(mostly(AT(0, 0), 1) && mostly(AT(0, 9), 1) && !AT(0, 10) && !AT(0, 19));
-    assert(AT(0, 0) != AT(0, 9));                       /* the shape inside is squeezed too */
+    assert(AT(0, 0) == AT(0, 9) && AT(0, 0) == stemwave_pixel_of(STEMS_COLOUR_VOCAL));
     assert(!AT(300, 0) && !AT(300, 19));
     /* The position mark, its margins and what is beside the waveform stay. */
     assert(!AT(7, 0) && AT(8, 0) == SMALL_WAVE_CUE && AT(9, 36) == SMALL_WAVE_CUE && !AT(10, 3) && AT(512, 5) == 0x1234);

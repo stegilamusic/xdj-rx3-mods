@@ -19,11 +19,6 @@ static struct stemwave_selection stemwave_selection_for(unsigned int deck)
     return selection;
 }
 
-static int stemwave_light(void)
-{
-    return rx3_framework->images && rx3_framework->images->light_active();
-}
-
 const uint8_t *stemwave_track_heights(unsigned int deck, unsigned int *count)
 {
     if (deck >= 2u) return 0;
@@ -76,7 +71,7 @@ static void stemwave_paint(struct stemwave_deck *state, unsigned int deck, unsig
     }
     state->tint = stemwave_tint_for(selection);
     if (state->tint)
-        stemwave_tint_columns(columns, count, shape, state->tint, stemwave_light());
+        stemwave_tint_columns(columns, count, shape, state->tint);
     stemwave_small_left(state->left, state->heights, columns, count, shape);
     __atomic_store_n(&state->columns, count, __ATOMIC_SEQ_CST);
 }
@@ -90,9 +85,9 @@ static int hooked_ex_wave_renew_check(unsigned int deck)
     const uint8_t *player = (const uint8_t *)(WAVEFORM_STATE_BASE + deck * WAVEFORM_STATE_STRIDE);
     unsigned int shape = *(const uint32_t *)(player + WAVEFORM_MODE_OFFSET);
     struct stemwave_selection selection = stemwave_selection_for(deck);
-    /* The full mix is the player's own drawing, whatever the style or theme. */
+    /* The full mix is the player's own drawing, whatever the style. */
     unsigned int shown = selection.selected == selection.available ? STEMWAVE_TRACK :
-        selection.selected | selection.available << 4 | shape << 8 | (stemwave_light() ? 1u << 16 : 0u);
+        selection.selected | selection.available << 4 | shape << 8;
     enum stemwave_action action = stemwave_renew_action(state, result, shown);
     if (action == STEMWAVE_REQUEST)
         ((void (*)(unsigned int, unsigned int))WAVEFORM_REQUEST_RENEW)(deck, 1u);
