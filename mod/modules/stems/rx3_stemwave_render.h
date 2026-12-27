@@ -98,10 +98,13 @@ static void stemwave_tint_columns(struct waveform_column *columns, unsigned int 
                                   unsigned int shape, uint32_t tint)
 {
     unsigned int layers = shape == WAVEFORM_3BAND ? 3u : 1u, pixel = stemwave_pixel_of(tint);
-    /* An empty column too: it still draws the middle line in its colour. */
-    for (unsigned int i = 0; i < count; i++)
+    /* An empty BLUE or RGB column draws the middle line in its colour. An empty
+       3BAND one draws it in white, unless it has one step of its own. */
+    for (unsigned int i = 0; i < count; i++) {
+        if (layers == 3u && !stemwave_height(&columns[i], shape)) columns[i].amplitude[0] = 1u;
         for (unsigned int layer = 0; layer < layers; layer++)
             columns[i].colour[layer] = pixel;
+    }
 }
 
 /* How much is left of each column of the small waveform: its tallest point

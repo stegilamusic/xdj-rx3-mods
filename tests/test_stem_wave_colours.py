@@ -242,7 +242,8 @@ int main(void) {
         }
         stemwave_tint_columns(columns, 8, shapes[s], STEMS_COLOUR_DRUMS);
         for (unsigned i = 0; i < 8; i++) for (unsigned l = 0; l < (shapes[s] == WAVEFORM_3BAND ? 3u : 1u); l++)
-            assert(columns[i].colour[l] == stemwave_pixel_of(STEMS_COLOUR_DRUMS) && columns[i].amplitude[l] == i * 5);
+            assert(columns[i].colour[l] == stemwave_pixel_of(STEMS_COLOUR_DRUMS) &&
+                   columns[i].amplitude[l] == (i ? i * 5 : shapes[s] == WAVEFORM_3BAND && !l));
     }
     return 0;
 }
