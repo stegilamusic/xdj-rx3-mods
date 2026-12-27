@@ -153,6 +153,63 @@ static int install_beside_title(void)
     original_beside_title=(void *)rx3_hook(0x169b30u,guard,(void *)beside_title, (void **)&original_beside_title);
     return original_beside_title!=0;
 }
+/* The player asks for a preview in the waveform colour of the moment, and gets
+ * the pictures of that colour alone. When the drive's own setting comes into
+ * force after that, it cancels the request and asks again. A reply already on
+ * its way still comes, and the player took it, comparing the track and not the
+ * number of the request: in 3Band that line kept the RGB picture, and from there
+ * on every line was asked for twice. A reply nobody waits for is cancelled here
+ * as the player cancels one, before it reads it. */
+enum { PREVIEW_REPLY=0x13d4, PREVIEW_REQUEST=0x70c };
+static const void *preview_awaited=(void *)0x032b341cu;
+static int (*cancel_request)(unsigned,unsigned)=(void *)0x1347a0u;
+static int (*original_preview_reply)(const uint32_t *);
+static int preview_reply(const uint32_t *message)
+{
+    __atomic_add_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    if(message[2]==PREVIEW_REPLY && message[3]!=w32(preview_awaited))cancel_request(message[3],PREVIEW_REQUEST);
+    int result=original_preview_reply(message);
+    __atomic_sub_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);return result;
+}
+/* The read that follows a cancelled one can fail. The player then falls back on
+ * the RGB picture, or on none, and keeps it. A preview without the picture of the
+ * colour in force is not taken: its line stays wanted and is asked for again,
+ * twice at most, since an old analysis has no 3Band to give. */
+enum { PREVIEW_RETRIES=2 };
+static const uint32_t *(*browse_media)(unsigned)=(void *)0x1126b4u;
+static unsigned (*waveform_colour)(uint32_t,uint32_t)=(void *)0x185b14u;
+static void (*original_preview_register)(const uint32_t *);
+static uint32_t preview_again[2];
+static unsigned preview_retries;
+static int preview_lacks_colour(const uint32_t *preview)
+{
+    const uint32_t *media=browse_media(3);unsigned colour=media?waveform_colour(media[1],media[2]):0;
+    return (colour==4&&!preview[6])||(colour==3&&!preview[5]);
+}
+static void preview_register(const uint32_t *preview)
+{
+    __atomic_add_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+    if(preview[1]!=preview_again[0]||preview[2]!=preview_again[1])preview_retries=0;
+    preview_again[0]=preview[1];preview_again[1]=preview[2];
+    if(preview_lacks_colour(preview)&&preview_retries<PREVIEW_RETRIES)preview_retries++;
+    else {preview_retries=0;original_preview_register(preview);}
+    __atomic_sub_fetch(&column_callbacks,1u,__ATOMIC_SEQ_CST);
+}
+/* Without them the previews are the player's: no reason to refuse the columns. */
+static void install_preview_hooks(void)
+{
+    static const uint8_t cancel[8]={0xf0,0x41,0x2d,0xe9,0x00,0x70,0x51,0xe2};
+    static const uint8_t reply[8]={0x08,0x20,0x90,0xe5,0xd4,0x33,0x01,0xe3};
+    static const uint8_t media[8]={0x03,0x00,0x40,0xe2,0x0b,0x00,0x50,0xe3};
+    static const uint8_t colour[8]={0x2c,0x00,0x50,0xe3,0x01,0x00,0xa0,0x83};
+    static const uint8_t take[8]={0xf0,0x41,0x2d,0xe9,0x00,0x50,0xa0,0xe1};
+    if(memcmp(rx3_framework->stock_code(0x1347a0u),cancel,8) ||
+       memcmp(rx3_framework->stock_code(0x1126b4u),media,8) ||
+       memcmp(rx3_framework->stock_code(0x185b14u),colour,8) ||
+       !rx3_hook(0x134e74u,reply,(void *)preview_reply,(void **)&original_preview_reply) ||
+       !rx3_hook(0x10af78u,take,(void *)preview_register,(void **)&original_preview_register))
+        rx3_framework->log_line("browse columns: a preview can keep an old colour");
+}
 /* Native sort IDs differ from metadata categories. Default/title sorts use
  * 1, artist 2, BPM 4, duration 8 and key 12. Direction is supplied separately to the native comparator. */
 static unsigned sort_for_field(unsigned field)
@@ -733,6 +790,7 @@ static int column_start(void)
 {
     if(!install_load_hooks() || !install_beside_title() || !install_sort_hooks() || !install_scroll_hooks() ||
        !rx3_add_column(&column_rows) || !set_columns(1))return 0;
+    install_preview_hooks();
     __atomic_store_n(&shown,&choice,__ATOMIC_SEQ_CST);
     return rx3_claim_screen(&column_screen);
 }

@@ -30,6 +30,7 @@
 - **Stems**: in Blue and RGB, the waveform of a stem mix was drawn at less than half its height.
 - **BROWSE**: a drive whose rekordbox export names no second column listed titles alone, without the third column or the key. It now shows Artist there, and the other columns with it.
 - **BROWSE**: after sorting the list from a heading, covers and previews stayed on their old rows. They now move with the tracks.
+- **BROWSE**: right after a drive was plugged in, the preview of the first track could show in RGB while the others followed the 3Band setting of the drive. The player had asked for it before it read that setting, or its read had failed after a cancelled one. It now asks again.
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
 - **STEMS**: opening the tab could leave a second line beside its title, the player's own, until the next touch.

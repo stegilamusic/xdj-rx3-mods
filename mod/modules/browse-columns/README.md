@@ -37,6 +37,15 @@ Choose **BPM** (default), **Key**, **Artist**, **Duration**, or **Rating** in th
 
 Rating shows the deck's own five stars, filled and empty, as the native column does when the list is sorted by rating; an unrated track shows five empty stars. On firmware 1.19 the player formats the rating record itself, so the column copies that text like any other field. Rating uses the generic metadata path rather than the fast local read, so it costs more per track than BPM, Key, Artist or Duration.
 
+The previews follow the waveform colour of the drive's own settings. The player
+gets a preview with the pictures of the colour in force when it asks, and no
+other. When that colour changes it cancels the request and asks again, but it
+still took a reply already on its way: the first row could stay in RGB in a
+3Band list. The module cancels every reply whose number is not the awaited one.
+The read after a cancelled one can also fail, and the player then falls back on
+RGB. A preview without the picture of the colour in force is asked for again,
+twice at most: an old analysis has no 3Band.
+
 ## USB settings
 
 The inspected Rekordbox 7.2.16 export has `MYSETTING.DAT`, `MYSETTING2.DAT`, and

@@ -362,7 +362,7 @@ static int firmware_guard(const void *a,const void *b,size_t n){(void)a;(void)b;
 static unsigned installed,detached,released,loads;
 static uint8_t left_table[15*LEFT_STEP],right_table[RIGHT_STEP],list_state[8];
 static int native_load(unsigned event){loads++;return (int)event;}
-void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o){(void)o;(void)h;(void)g;assert((a==ROW_HOOK||a==0x20805cu||a==0x207dd0u||a==0x169b30u||a==0x11d9b0u||a==0x11d83cu||a==0x2596ccu||a==0x104edcu||a==0x171780u||a==0x153530u||a==0x2995c8u||a==0x2955d8u||a==0x29992cu||a==0x29b788u)&&r);h->record=(void *)1;installed++;return a==ROW_HOOK?(void *)1:(void *)native_load;}
+void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o){(void)o;(void)h;(void)g;assert((a==ROW_HOOK||a==0x20805cu||a==0x207dd0u||a==0x169b30u||a==0x11d9b0u||a==0x11d83cu||a==0x2596ccu||a==0x104edcu||a==0x171780u||a==0x153530u||a==0x2995c8u||a==0x2955d8u||a==0x29992cu||a==0x29b788u||a==0x134e74u||a==0x10af78u)&&r);h->record=(void *)1;installed++;return a==ROW_HOOK?(void *)1:(void *)native_load;}
 int hook_is_installed(const struct installed_hook *h){return h->record!=0;}
 const uint8_t *hook_original_code(unsigned long a){return (const uint8_t *)a;}
 int detach_hook(struct installed_hook *h){(void)h;detached++;return 1;}
@@ -394,9 +394,9 @@ int main(void){
     bind_module(add);choice.field=13;choice.caption=caption;choice.x=1079;
     unsigned root=0;root_pointer=&root;browser_state=list_state;
     left_layouts=left_table;right_layout=right_table;stock_tables(left_table,right_table);
-    /* Nine hooks of the module, four of the core's row service. */
+    /* Twelve hooks of the module, four of the core's row service. */
     assert(column_start() && rx3_browse_owned.marker(&b,&mark));
-    assert(installed==14 && rx3_browse_count() && shown==&choice);
+    assert(installed==16 && rx3_browse_count() && shown==&choice);
     assert(list_load1(42)==0 && list_load2(42)==0 && loads==0);
     shown=0;assert(list_load1(42)==42 && list_load2(42)==42 && loads==2);shown=&choice;
     assert(!rx3_browse_owned.column(&other,&column_rows) && !rx3_browse_owned.marker(&other,&mark));
@@ -404,7 +404,7 @@ int main(void){
     /* The runtime detaches the module's own hooks; the row service keeps its four for the marker. */
     rx3_browse_owned.unregister_owner(&a);assert(!column && marker==&mark && !detached);
     rx3_browse_owned.unregister_owner(&b);assert(!rx3_browse_count() && detached==4 && released==4);
-    assert(rx3_browse_owned.column(&a,&column_rows) && installed==18);
+    assert(rx3_browse_owned.column(&a,&column_rows) && installed==20);
     rx3_browse_owned.unregister_owner(&a);assert(detached==8 && released==8);
     /* The native list's own columns move with the module, and back. */
     for(unsigned i=0;i<3;i++)assert(half(left_table+(unsigned[]){7,10,14}[i]*LEFT_STEP+24)==SECOND_X-10);
@@ -598,6 +598,69 @@ int main(void){
     touch(400,75,1);touch(400,75,0);assert(sort_pending==128);
     sort_pending=0;sort_observed=0;touch(400,75,1);touch(400,75,0);assert(!sort_pending);
     assert(sort_for_field(10)==5 && sort_for_field(7)==2 && sort_for_field(15)==12 && sort_for_field(11)==8 && !sort_for_field(255));
+    return 0;
+}
+''', [], flags=('-Wno-unused-function',))
+
+    def test_previews_come_in_the_colour_of_the_drive(self):
+        self.run_units(r'''
+static int firmware_guard(const void *a,const void *b,size_t n){(void)a;(void)b;(void)n;return 0;}
+#define memcmp firmware_guard
+#include "core/api/rx3_module_api.h"
+#include "browse-columns/rx3_browse_columns_feature.h"
+#undef memcmp
+static unsigned awaited,cancelled,shown_on_line,refused,logged,taken,colour=4;
+static uint32_t media[3]={0,2,2};static int no_media;
+static const uint32_t *drive(unsigned mode){assert(mode==3);return no_media?0:media;}
+static unsigned setting(uint32_t slot,uint32_t kind){assert(slot==2&&kind==2);return colour;}
+static void take(const uint32_t *preview){(void)preview;taken++;}
+static int cancel(unsigned number,unsigned request){assert(request==0x70c);cancelled=number;return 0;}
+/* The player's own half: a cancelled number is forgotten and its reply not read. */
+static int deliver(const uint32_t *message){
+    if(message[3]==cancelled){cancelled=0;return 0;}
+    if(message[2]==0x13d4){shown_on_line++;awaited=0;}
+    return 0;
+}
+static void *hook(unsigned long a,const uint8_t g[8],void *r,void **o){
+    (void)g;if(refused)return 0;
+    if(a==0x10af78u){assert(r==(void *)preview_register);*o=(void *)take;return r;}
+    assert(a==0x134e74u && r==(void *)preview_reply);*o=(void *)deliver;return r;
+}
+static const uint8_t *code(unsigned long a){return (const uint8_t *)a;}
+static void line(const char *text){assert(text);logged++;}
+static struct rx3_services services={.hook=hook,.stock_code=code,.log_line=line};
+static unsigned reply(unsigned number){
+    const uint32_t message[4]={0,0,0x13d4,number};unsigned before=shown_on_line;
+    assert(!preview_reply(message) && !cancelled);return shown_on_line-before;
+}
+static unsigned pictures(uint32_t id,uint32_t blue,uint32_t rgb,uint32_t bands){
+    const uint32_t preview[7]={1,0,id,0,blue,rgb,bands};unsigned before=taken;
+    preview_register(preview);return taken-before;
+}
+int main(void){
+    browse_media=drive;waveform_colour=setting;
+    rx3_framework=&services;preview_awaited=&awaited;cancel_request=cancel;
+    install_preview_hooks();assert(original_preview_reply==deliver && original_preview_register==take && !logged);
+    awaited=10;assert(reply(10)==1);
+    /* The drive's setting came after request 11, and the player asked again:
+     * the old reply is not shown, and the player keeps waiting for the new one. */
+    awaited=12;assert(!reply(11) && awaited==12 && reply(12)==1);
+    /* It has not asked again yet, or the list is gone. */
+    assert(!awaited && !reply(13));
+    /* The other messages of that sender are the player's business. */
+    const uint32_t other[4]={0,0,0x70c,14};awaited=15;assert(!preview_reply(other) && !cancelled && awaited==15);
+    /* 3Band in force: a line with the RGB picture alone, or none, is asked again. */
+    assert(pictures(1,0,0,9) && !pictures(2,9,9,0) && pictures(2,0,0,9) && !pictures(3,0,0,0) && pictures(3,0,0,9));
+    /* An old analysis has no 3Band: the third time the player shows what there is,
+     * and the next track starts from the beginning. */
+    assert(!pictures(4,9,9,0) && !pictures(4,9,9,0) && pictures(4,9,9,0));
+    assert(!pictures(5,9,9,0) && !pictures(6,9,9,0) && !pictures(6,9,9,0) && pictures(6,9,9,0) && !pictures(4,9,9,0));
+    /* The other colours, and a list that is not of a drive. */
+    colour=3;assert(pictures(7,9,9,0) && !pictures(7,0,0,9));
+    colour=1;assert(pictures(8,9,0,0) && pictures(8,0,0,0));
+    colour=4;no_media=1;assert(pictures(9,9,9,0));
+    /* A hook the core refuses leaves the previews to the player. */
+    refused=1;install_preview_hooks();assert(logged==1 && !column_callbacks);
     return 0;
 }
 ''', [], flags=('-Wno-unused-function',))
