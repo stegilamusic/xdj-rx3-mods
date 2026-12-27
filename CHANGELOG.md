@@ -31,13 +31,14 @@
 - **BROWSE**: after sorting the list from a heading, covers and previews stayed on their old rows. They now move with the tracks.
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
+- **KEY, STEMS, SAMPLES and BEAT FX tabs**: the chosen tab now has the same margins and the same plain grey on all four, like the player's own STATUS tab. STEMS touched the frame on the right, SAMPLES and BEAT FX had a second frame inside, and the SAMPLES lettering was paler.
 
 ### 🔧 Under the hood
 
 - A panel row can be drawn as a strip: the module supplies the colours, the peaks and the position, and the core lays it out and draws it as one picture (`.strip` in `api/rx3_panel_api.h`).
 - New module services: an image ID for a picture a module composes itself (`rx3_image_of()`), a mark on the BROWSE rows (`rx3_add_mark()`), a screen client that stands in for a native rectangle, and a text policy that is told what is painted under the text.
 - Small lettering comes from two generated headers. `build_label_font.py` and `build_heading_font.py` make them from the glyph atlas and from strokes of their own, with no font file, and `--check` tells when they are stale.
-- `scripts/generate_light_tabs.py` makes every light tab from its dark one with the theme's own rule, and replaces the converter `generate_sample_tabs.py` carried.
+- `scripts/generate_light_tabs.py` makes every light tab from its dark one with the theme's own rule.
 - The light theme's rules, the strip and the BROWSE headings are rendered and checked on a computer (`test_theme_pixels.py`, `test_theme_text.py`, `test_pad_strip.py`, `test_browse_header.py`).
 - README and guides: typos are fixed, and the sentences are clearer and shorter, without semicolons. The stock Beat Jump length (8 beats, not 16) and what VOL does on the SAMPLES tab are corrected.
 - Toolkit wording: a few sentences are split in two, and none runs over 30 words. The Stems tutorial no longer asks you to choose stems and a quality.
@@ -48,7 +49,7 @@
 - A module manifest no longer lists its deck directory, shell namespace, files, sources or the core's compilation units. The build derives them from the module directory, so adding a module edits no list.
 - Key shift and Stems each ship only their own half of the two-row KEY / STEMS tab, and the performance core puts the strip together. The tabs should look the same.
 - The core no longer knows which module draws which tab. Each panel names its own tab artwork, and the core gives it an image ID (module API 25). The tabs should look the same.
-- `scripts/generate_sample_tabs.py` derives the light SAMPLES tabs from the dark ones, so it rebuilds the shipped files exactly.
+- `scripts/generate_tabs.py` draws every tab, dark and light, and rebuilds the shipped files exactly. It replaces three scripts. `test_tab_pictures.py` checks the margins.
 - Every feature of the performance core is switched on and off the same way, from UTILITY or `/tmp/rx3-<id>.off`. The orchestrator decides it before any preparation runs, so a missing core no longer stops the whole session, and the core starts only the modules left on (`RX3_RUNTIME_MODULE_SET`, module API 26). Each `module.sh` keeps only its own settings and messages, and TOUCH CUE ships none.
 - A module option is declared once, in its manifest, with its default. The orchestrator checks every option the same way, and a C module reads it through `services->settings`. Key Sync, Key Match and the third BROWSE column no longer ship a `module.sh`.
 - The core builds the one UTILITY table the deck reads. The light theme adds its DISPLAY MODE row through the core (`services->utility`, module API 27) instead of rewriting the table itself, so only one writer touches it.
