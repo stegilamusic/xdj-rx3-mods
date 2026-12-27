@@ -18,7 +18,7 @@ Choose what the third column shows in the app:
 
 <p align="center"><img src="../../images/guides/en/app-browse-column.png" width="640" alt="The Third BROWSE column module in the app, with the Third column list set to BPM."></p>
 
-**BPM** (default), **Key (Camelot)**, **Artist**, **Duration** or **Rating**. The column before it stays as set in your rekordbox My Settings, and the **Key** always has the last one.
+**BPM** (default), **Key**, **Artist**, **Duration** or **Rating**. The column before it stays as set in your rekordbox My Settings, and the **Key** always has the last one, written as a note: Am, F#m, Bb.
 
 On the deck:
 

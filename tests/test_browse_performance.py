@@ -140,7 +140,7 @@ fail_key=0;assert(fetch(2,0)==3 && key_requests==before+2);
         self.run_case(r'''
 uint8_t row[532]={0};metadata_bind(&context,database,1,2,4,15,0);
 unsigned key=metadata_values(database,42,row,1,15,value,0,other);
-assert(key==19 && value[0]=='1' && value[1]=='0' && value[2]=='A');
+assert(key==19 && value[0]=='B' && value[1]=='m' && !value[2]);
 assert(!requests && key_requests==1);
 metadata_values(database,42,row,1,15,value,0,other);assert(!requests && key_requests==1);
 metadata_bind(&context,database,1,2,4,0,0);
@@ -246,7 +246,7 @@ int main(void) {
  /* A key column fetches the key, including a track without one. */
  wanted_field=15;local_page_rows(&context,0);local_record(&context,record,2,1,1,0);
  assert(local_requests==1 && local_cached_values(2,42,15,value,0,other,&key,&marked) && key==9);
- assert(value[0]=='5' && value[1]=='A');
+ assert(value[0]=='C' && value[1]=='m' && !value[2]);
  assert(!requests && !key_requests && !frees); /* No DBCCmd format/free or mailbox queries. */
  assert(!local_cached_values(3,42,13,value,0,other,&key,&marked));
  local_record(&context,record,3,1,1,0);

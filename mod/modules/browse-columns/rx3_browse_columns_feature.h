@@ -3,6 +3,7 @@
  * the DJ picks and the key. The core keeps the row hook and its metadata; this
  * file rewrites the rows it is handed, sets out the native list's columns, sorts
  * by a touched heading, scrolls the selected row and draws the added fields. */
+#include "../core/api/rx3_harmony.h"
 #include "rx3_browse_header.h"
 /* What an added row carries after its native text: SEP value KEY key END SEP,
  * with MARK before END on a marked track. */
@@ -73,15 +74,6 @@ static unsigned column_copy(uint16_t *out,const uint16_t *in,unsigned max)
     unsigned n=0;if(in)while(n<max && in[n]){out[n]=in[n];n++;}
     if(n && out[n-1]>=0xd800 && out[n-1]<=0xdbff)n--;
     out[n]=0;return n;
-}
-static void column_key(unsigned key,uint16_t *out)
-{
-    unsigned n=0;if(key>=1 && key<=24) {
-        unsigned number=(key+1)/2;
-        if(number>=10)out[n++]='1';
-        out[n++]=(uint16_t)('0'+number%10);out[n++]=(key&1)?'A':'B';
-    }
-    out[n]=0;
 }
 /* Extension travels inside each native row, so queued updates, scrolling and
  * duplicate artist names cannot associate a value with the wrong track.
@@ -722,12 +714,12 @@ static unsigned column_row(unsigned i,uint8_t *entry,unsigned *category,unsigned
                            uint16_t value[128],uint16_t native_value[128],uint8_t *out)
 {
     static const uint16_t dash[]={0x2014,0},name[]={'K','E','Y',0};
-    uint16_t camelot[4];column_key(key,camelot);
+    uint16_t notes[4];rx3_key_text(notes,(int)key-1);
     if(!i)column_copy(value,choice.caption,120);
     else if(!value[0])column_copy(value,dash,1);
     uint8_t replacement[532];
     if(page_replace)entry=replace_row_field(entry,replacement,native_value,page_replace,i,category);
-    return append(out,entry,value,i?camelot[0]?camelot:dash:name,marked);
+    return append(out,entry,value,i?notes[0]?notes:dash:name,marked);
 }
 static void column_wanted(unsigned *field,unsigned *kept,int *key)
 {

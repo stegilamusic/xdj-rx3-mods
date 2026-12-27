@@ -222,9 +222,8 @@ static void equal(const uint16_t *text, const char *wanted) {
 int main(void) {
     uint16_t text[20], labels[3][12];
     for(unsigned key=0;key<24;key++) {
-        unsigned n=0; while(rx3_camelot_classic[key][n]) {
-            text[n]=(uint16_t)rx3_camelot_classic[key][n]; n++;
-        }
+        unsigned n=(unsigned)(rx3_key_text(text,(int)key)-text);
+        assert(n && n<4);
         assert(rx3_camelot_index_from_text(text,n)==(int)key);
         keyshift_format_labels(labels,(int)key,0,0);
         /* The panel names a key as the player does on its classic setting. */

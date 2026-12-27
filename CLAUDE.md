@@ -26,7 +26,7 @@ Il firmware di riferimento è l'**1.20**.
 - Barrette degli stems nel browser centrate in verticale.
 - Se suona una parte sola, l'onda ha il colore di quella parte, a tinta unita e uniforme (nessuna sfumatura per bassi, medi e alti): verde voce, rosso strumentale, blu batteria.
 - Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
-- I pulsanti KEY sono come quelli di STEMS, con la tonalità di arrivo scritta sotto e le note classiche (Am, F#m, Bb), mai 8A o 12A.
+- I pulsanti KEY sono come quelli di STEMS, con la tonalità di arrivo scritta sotto e le note classiche (Am, F#m, Bb), mai 8A o 12A. Le note anche nella colonna KEY dell'elenco brani.
 
 ## Da fare o da verificare
 

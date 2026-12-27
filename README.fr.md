@@ -91,7 +91,7 @@ La liste des morceaux se présente en colonnes, avec la tonalité toujours visib
 
 <p align="center"><img src="docs/images/deck-browse.png" width="640" alt="La liste des morceaux de BROWSE en colonnes : Preview, Track avec le nombre de morceaux, Artist, BPM et Key. Trois petites barres signalent les morceaux qui ont des stems."></p>
 
-- **3ème colonne BROWSE** *(optionnel)* : BPM, artiste, durée ou note. La tonalité Camelot a sa propre colonne, la dernière.
+- **3ème colonne BROWSE** *(optionnel)* : BPM, artiste, durée ou note. La tonalité a sa propre colonne, la dernière, écrite par sa note : Am, F#m, Bb.
 - **Touchez un en-tête de colonne pour trier**, touchez-le de nouveau pour inverser. L'en-tête actif passe en bleu.
 - Trois petites barres signalent les morceaux qui ont des stems sur la clé.
 - Avec **Key Match amélioré**, les couleurs comparent chaque morceau au deck MASTER (voir [Mixage harmonique](#mixage-harmonique)).

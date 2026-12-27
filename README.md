@@ -76,7 +76,7 @@ The track list is set out in columns, with the key always in sight, colours for 
 
 <p align="center"><img src="docs/images/deck-browse.png" width="640" alt="The BROWSE track list in columns: Preview, Track with the number of tracks, Artist, BPM and Key. Three small bars mark the tracks that have stems."></p>
 
-- **Third BROWSE column** *(optional)*: BPM, artist, duration or rating. The Camelot key has a column of its own at the end.
+- **Third BROWSE column** *(optional)*: BPM, artist, duration or rating. The key has a column of its own at the end, written as a note: Am, F#m, Bb.
 - **Tap a column heading to sort**, tap again to reverse. The active heading turns blue.
 - Three small bars mark the tracks that have stems on the drive.
 - With **Enhanced Key Match**, the colours compare each track with the MASTER deck (see [Mixing in key](#mixing-in-key)).

@@ -54,7 +54,7 @@ int main(void) {
     values_for(db,42,1,13,bpm,7,artist);
     assert(requests==1 && streams==1 && freed==2);
     assert(bpm[4]=='0' && !bpm[5] && artist[0]=='D' && artist[1]=='J');
-    values_for(db,42,1,15,bpm,0,artist);assert(requests==1 && bpm[0]=='1' && bpm[1]=='A');
+    values_for(db,42,1,15,bpm,0,artist);assert(requests==1 && bpm[0]=='A' && bpm[1]=='b' && bpm[2]=='m');
     values_for(db,42,1,13,bpm,13,artist);
     assert(requests==2 && freed==3 && !memcmp(bpm,artist,12));
     return 0;
@@ -153,7 +153,7 @@ int main(void) {
             /* The text, SEP, five stars, KEY, the key, END and SEP. */
             assert(half(message+entry+20)==12);
             for(unsigned i=0;i<5;i++)assert(half(message+entry+26+i*2)==0x2606);
-            assert(half(message+entry+36)==KEY && half(message+entry+38)=='4' && half(message+entry+40)=='A');
+            assert(half(message+entry+36)==KEY && half(message+entry+38)=='F' && half(message+entry+40)=='m');
         } else {
             assert(half(message+entry+20)==7 && half(message+entry+26)==0x2014);
             assert(half(message+entry+28)==KEY && half(message+entry+30)==0x2014);
@@ -283,7 +283,7 @@ int detach_hook(struct installed_hook *h){(void)h;return 1;}
 int release_hook(struct installed_hook *h){(void)h;return 1;}
 int main(void) {
     uint8_t source[600]={0},dest[600]={0};uint16_t value[128]={0};
-    const uint16_t none[]={0},key[]={'1','2','A',0};
+    const uint16_t none[]={0},key[]={'D','b','m',0};
     put_half(source,7);put_half(source+20,255);
     for(unsigned i=0;i<255;i++)put_half(source+22+i*2,'a');
     for(unsigned n=0;n<=127;n++) {
@@ -299,12 +299,23 @@ int main(void) {
         /* With a key and a mark: they stand between the value and the end. */
         bytes=append(dest,source,value,key,1);
         assert(bytes==532 && half(dest+20)==255);
-        assert(half(dest+22+252*2)==MARK && half(dest+22+251*2)=='A' && half(dest+22+249*2)=='1');
+        assert(half(dest+22+252*2)==MARK && half(dest+22+251*2)=='m' && half(dest+22+249*2)=='D');
         assert(half(dest+22+248*2)==KEY && half(dest+22+(247-extra)*2)==SEP);
     }
-    key_text(1,value);assert(value[0]=='1' && value[1]=='A');
-    key_text(24,value);assert(value[0]=='1'&&value[1]=='2'&&value[2]=='B');
-    key_text(0,value);assert(!value[0]);
+    /* A key as the player names it on its classic setting; one it does not know is empty. */
+    uint16_t other[128];
+    values_for(0,1,1,15,value,15,other);assert(value[0]=='A' && value[1]=='b' && value[2]=='m' && !value[3]);
+    assert(!memcmp(value,other,8));
+    values_for(0,1,24,15,value,0,other);assert(value[0]=='E' && !value[1] && !other[0]);
+    values_for(0,1,0,15,value,0,other);assert(!value[0]);
+    values_for(0,1,NO_KEY,15,value,0,other);assert(!value[0]);
+    /* The key column says the same, with the key it was handed. */
+    value[0]=0;choice.caption=none;put_half(source+20,1);
+    unsigned category=7;column_row(1,source,&category,21,0,value,other,dest);
+    assert(half(dest+22+3*2)==KEY && half(dest+22+4*2)=='F' && half(dest+22+5*2)=='#' && half(dest+22+6*2)=='m' && half(dest+22+7*2)==END);
+    column_row(1,source,&category,NO_KEY,0,value,other,dest);
+    assert(half(dest+22+3*2)==KEY && half(dest+22+4*2)==0x2014 && half(dest+22+5*2)==END);
+    put_half(source+20,255);
     /* A surrogate pair is truncated as a unit, never split across columns. */
     put_half(source+22+249*2,0xd83d);put_half(source+22+250*2,0xde00);
     value[0]='x';value[1]=0;append(dest,source,value,none,0);

@@ -76,7 +76,7 @@ La lista dei brani è a colonne, con la tonalità sempre in vista.
 
 <p align="center"><img src="docs/images/deck-browse.png" width="640" alt="La lista dei brani a colonne: Preview, Track con il numero di brani, Artist, BPM e Key. Tre barrette segnano i brani con gli stems."></p>
 
-- **Terza colonna a scelta**: BPM, artista, durata o valutazione. La tonalità Camelot ha una colonna sua in fondo.
+- **Terza colonna a scelta**: BPM, artista, durata o valutazione. La tonalità ha una colonna sua in fondo, con il nome della nota: Am, F#m, Bb.
 - **Tocca un'intestazione per ordinare**, toccala ancora per invertire. Quella attiva diventa blu. `#` riporta l'ordine della playlist.
 - Il numero dopo **Track** dice quanti brani ci sono nella lista.
 - Tre barrette, verde, rossa e blu, segnano i brani che hanno gli stems sulla chiavetta.

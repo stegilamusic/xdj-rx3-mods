@@ -118,7 +118,7 @@ static const uint16_t *keyshift_note(unsigned int deck, unsigned int widget, uns
     int key = keyshift_part_key(deck, widget, part);
     unsigned int slot = widget == 1u ? 1u : part;
     if (key < 0 || (widget == 0u && part == 1u)) return 0;
-    uint16_t *end = keyshift_put_key(notes[deck][slot], key);
+    uint16_t *end = rx3_key_text(notes[deck][slot], key);
     if (keyshift_effective_marked(deck)) *end++ = '~';
     *end = 0;
     return notes[deck][slot];

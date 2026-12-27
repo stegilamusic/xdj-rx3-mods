@@ -3,7 +3,7 @@
 
 [English](../en/harmonic-mixing.md) | [Tous les guides](../README.md)
 
-**Ce guide est pour vous si** vous mixez avec la roue Camelot, ou si vous voulez que le morceau suivant tombe juste avec celui qui joue, sans deviner. Savoir ce que veulent dire 8A ou 3B suffit. Pas besoin de solfège.
+**Ce guide est pour vous si** vous mixez avec la roue Camelot, ou si vous voulez que le morceau suivant tombe juste avec celui qui joue, sans deviner. Savoir ce que veut dire 8A sur la roue suffit. Le RX3 l'écrit par sa note, Am. Pas besoin de solfège.
 
 Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **Modules > Mixage harmonique** :
 
@@ -22,7 +22,7 @@ Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **M
 2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène. La tonalité au centre suit, par exemple `Am (-2)`, et l'échelle en dessous montre de combien vous avez transposé.
 3. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 
-Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau nomme les tonalités par leur note : **Am** est la mineur, **A** est la majeur. Leurs couleurs sont celles de la roue Camelot.
+Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau et la liste BROWSE nomment les tonalités par leur note : **Am** est la mineur, **A** est la majeur. Leurs couleurs sont celles de la roue Camelot.
 
 ## Key Sync : s'accorder en une touche
 
@@ -43,18 +43,18 @@ Le RX3 marque déjà en vert les morceaux compatibles dans BROWSE. Key Match am�
 
 <p align="center"><img src="../../images/guides/fr/app-key-match.png" width="640" alt="Les réglages Key Match amélioré : correspondances vertes natives, puis cases à cocher Energy Boost +2 (jaune), Energy Boost +7 (orange) et +4 expérimental (rouge)."></p>
 
-| Couleur | Déplacement sur la roue Camelot | Exemple depuis 8A |
+| Couleur | Déplacement sur la roue Camelot | Exemple depuis Am (8A) |
 | --- | --- | --- |
 | Vert | Les correspondances du RX3 | Selon les réglages de votre RX3 |
-| Jaune | Energy Boost +2 | 10A |
-| Orange | Energy Boost +7 | 3A |
-| Rouge | +4, expérimental | 12A |
+| Jaune | Energy Boost +2 | Bm (10A) |
+| Orange | Energy Boost +7 | Bbm (3A) |
+| Rouge | +4, expérimental | Dbm (12A) |
 
 Ce sont des pistes pour des transitions courtes, pas une garantie que deux mélodies se superposent bien. Le saut rouge +4 peut sonner faux : écoutez avant de vous lancer.
 
 ## Tonalité réelle : quand MASTER TEMPO est désactivé
 
-MASTER TEMPO désactivé, le fader TEMPO change la hauteur en même temps que la vitesse. Poussez un morceau en 1A de 6 % et vous entendez du 8A. Avec **Tonalité réelle**, la platine affiche la tonalité réellement entendue, et Key Sync comme les couleurs de BROWSE la suivent.
+MASTER TEMPO désactivé, le fader TEMPO change la hauteur en même temps que la vitesse. Poussez un morceau en Abm de 6 % et vous entendez du Am. Avec **Tonalité réelle**, la platine affiche la tonalité réellement entendue, et Key Sync comme les couleurs de BROWSE la suivent.
 
 <p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Le deck 1 deux fois : à gauche F#m à 0,00 % de tempo, à droite Gm~ à +3,00 % de tempo."></p>
 

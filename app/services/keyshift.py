@@ -7,6 +7,8 @@ RANGE = module_setting("key-sync", "range")
 MODE = module_setting("key-sync", "mode")
 DEFAULT_RANGE = int(RANGE.default)
 DEFAULT_MODE = MODE.default
+# As rx3_key_name() in core/api/rx3_harmony.h: 1A, 1B, 2A and on round the wheel.
+KEY_NAMES = "Abm B Ebm F# Bbm Db Fm Ab Cm Eb Gm Bb Dm F Am C Em G Bm D F#m A Dbm E".split()
 
 
 def sync_range(value=DEFAULT_RANGE) -> int:
@@ -60,8 +62,6 @@ def preview(limit=DEFAULT_RANGE, mode=DEFAULT_MODE, rules=DEFAULT_RULES):
     """Fictional BROWSE example; no device, library or filesystem access."""
     limit, mode, rules = sync_range(limit), sync_mode(mode), validate_rules(rules)
     reference, native_keys = 14, (12, 14, 15, 16)
-    def camelot(key):
-        return f'{key // 2 + 1}{"AB"[key % 2]}'
     # The browser explains every marker; the sync calculation still uses saved rules.
     rows = []
     for key in (12, 15, 2, 18, 4, 22, 8, 12, 14, 15, 18, 22):
@@ -69,7 +69,7 @@ def preview(limit=DEFAULT_RANGE, mode=DEFAULT_MODE, rules=DEFAULT_RULES):
         for step, tint in ((2, 'yellow'), (7, 'orange'), (4, 'red')):
             if not colour and key % 2 == reference % 2 and (key // 2 - reference // 2) % 12 == step:
                 colour = tint
-        rows.append(dict(number=len(rows)+1, key=camelot(key), colour=colour))
+        rows.append(dict(number=len(rows)+1, key=KEY_NAMES[key], colour=colour))
     delta = preview_delta(2, reference, native_keys, rules, limit, mode)
-    return dict(master='8A', rows=rows, selected=2, shift=delta,
-                source='2A', target=camelot((2 + delta * 14) % 24) if delta else None)
+    return dict(master=KEY_NAMES[reference], rows=rows, selected=2, shift=delta,
+                source=KEY_NAMES[2], target=KEY_NAMES[(2 + delta * 14) % 24] if delta else None)

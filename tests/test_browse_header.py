@@ -197,7 +197,7 @@ static void *row_test(void *unused) {
     static uint8_t entry[600], row[600];
     const char *artist = "Artist";
     put16(entry + 20, 6); for (int i = 0; i < 6; i++) put16(entry + 22 + i * 2, (unsigned)artist[i]);
-    const uint16_t value[] = {'1','2','8','.','0',0}, key[] = {'8','A',0};
+    const uint16_t value[] = {'1','2','8','.','0',0}, key[] = {'F','#','m',0};
     append(row, entry, value, key, 1);
     static uint8_t model[84]; uint32_t pointer = (uint32_t)(unsigned long)(row + 22);
     memcpy(model + 0x34, &pointer, 4); model[0x38] = (uint8_t)h16(row + 20); model[0x3c] = 1;
@@ -206,7 +206,7 @@ static void *row_test(void *unused) {
     assert(!strcmp(cells[0].text, "Artist") && cells[0].left == 745 && cells[0].right == 1071 && cells[0].align == 1);
     /* Numbers stand against the right edge of their column. */
     assert(!strcmp(cells[1].text, "128.0") && cells[1].left == 1083 && cells[1].right == 1180 && cells[1].align == 7);
-    assert(!strcmp(cells[2].text, "8A") && cells[2].left == KEY_X + COLUMN_INSET && cells[2].align == 1);
+    assert(!strcmp(cells[2].text, "F#m") && cells[2].left == KEY_X + COLUMN_INSET && cells[2].align == 1);
     /* The mark: a bar a colour, inside the row and clear of the key. */
     assert(drawn == 3);
     for (unsigned i = 0; i < 3; i++) {

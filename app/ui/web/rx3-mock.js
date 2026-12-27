@@ -439,7 +439,7 @@
           // The strip as the module draws it: thin buttons over the key each leads to,
           // and a scale of the shift. Stepper 1:2:1, twice as wide as KEY SYNC, which
           // the MASTER deck does not have.
-          var data=canvas.keyPreview||{source:"2A",master:"8A",shift:0,target:null};
+          var data=canvas.keyPreview||{shift:0};
           var applied=sync&&step>=2?data.shift:!sync&&step===2?1:0;
           var palette=[0xb7fc,0x8ffa,0xc7f8,0xa7f3,0xd7d4,0xb7ae,0xe734,0xd68e,0xf635,0xf50f,0xfd77,0xfbf1,0xf579,0xf3f6,0xe57d,0xd3fb,0xd57f,0xb3ff,0xc61f,0x9d3f,0xb73f,0x8edf,0xafff,0x7fff];
           var names="Abm B Ebm F# Bbm Db Fm Ab Cm Eb Gm Bb Dm F Am C Em G Bm D F#m A Dbm E".split(" ");

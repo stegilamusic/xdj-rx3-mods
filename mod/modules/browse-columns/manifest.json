@@ -52,7 +52,7 @@
     "en": {
       "browseColumn.field": "Third column",
       "browseColumn.bpm": "BPM",
-      "browseColumn.key": "Key (Camelot)",
+      "browseColumn.key": "Key",
       "browseColumn.artist": "Artist",
       "browseColumn.time": "Duration",
       "browseColumn.rating": "Rating",
@@ -61,7 +61,7 @@
     "fr": {
       "browseColumn.field": "Troisième colonne",
       "browseColumn.bpm": "BPM",
-      "browseColumn.key": "Tonalité (Camelot)",
+      "browseColumn.key": "Tonalité",
       "browseColumn.artist": "Artiste",
       "browseColumn.time": "Durée",
       "browseColumn.rating": "Note",

@@ -149,15 +149,6 @@ static unsigned copy_text(uint16_t *out,const uint16_t *in,unsigned max)
     if(n && out[n-1]>=0xd800 && out[n-1]<=0xdbff)n--;
     out[n]=0;return n;
 }
-static void key_text(unsigned key,uint16_t *out)
-{
-    unsigned n=0;if(key>=1 && key<=24) {
-        unsigned number=(key+1)/2;
-        if(number>=10)out[n++]='1';
-        out[n++]=(uint16_t)('0'+number%10);out[n++]=(key&1)?'A':'B';
-    }
-    out[n]=0;
-}
 /* Runs on the native database task after its existing row stream is consumed.
  * The renderer never performs I/O. Stream records and strings retain native
  * allocator ownership; only bounded UTF-16 copies cross into the UI message. */
@@ -165,8 +156,8 @@ static int values_for(void *db,unsigned id,unsigned key,unsigned field,uint16_t 
                        unsigned second,uint16_t other[128])
 {
     out[0]=other[0]=0;
-    if(field==15)key_text(key,out);
-    if(second==15)key_text(key,other);
+    if(field==15)rx3_key_text(out,(int)key-1);
+    if(second==15)rx3_key_text(other,(int)key-1);
     if((!field || field==15) && (!second || second==15))return 1;
     METRIC_ADD(field_queries,1);
     unsigned total=(unsigned)metadata(db,2,id),first=0;
@@ -323,7 +314,7 @@ static int local_value(const struct local_metadata *item,unsigned field,uint16_t
 {
     out[0]=0;if(!field)return 1;
     if(field==7){if(!item->has_artist)return 0;copy_text(out,item->artist,127);return 1;}
-    if(field==15){if(!item->has_key)return 0;key_text(item->key,out);return 1;}
+    if(field==15){if(!item->has_key)return 0;rx3_key_text(out,(int)item->key-1);return 1;}
     /* ConvertRKey2RStr consumes a DBCCmd-owned input string, including for
      * numbers. These snapshots own no such string: format the bounded number. */
     unsigned n=0;
@@ -460,8 +451,8 @@ static unsigned metadata_values(void *db,unsigned id,const uint8_t identity[532]
         }
         memcpy(value,metadata_cache[slot].value,256);memcpy(other,metadata_cache[slot].other,256);
         /* Key text follows the current key lookup, including failed lookups. */
-        if(field==15)key_text(key,value);
-        if(second==15)key_text(key,other);
+        if(field==15)rx3_key_text(value,(int)key-1);
+        if(second==15)rx3_key_text(other,(int)key-1);
     }
     return key;
 }

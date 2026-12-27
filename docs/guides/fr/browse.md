@@ -18,7 +18,7 @@ Choisissez le contenu de la troisième colonne dans l'application :
 
 <p align="center"><img src="../../images/guides/fr/app-browse-column.png" width="640" alt="Le module 3ème colonne BROWSE dans l'application, avec la liste Troisième colonne réglée sur BPM."></p>
 
-**BPM** (par défaut), **Tonalité (Camelot)**, **Artiste**, **Durée** ou **Note**. La colonne qui la précède reste celle de vos paramètres My Settings de rekordbox, et la **tonalité** (Key) a toujours la dernière.
+**BPM** (par défaut), **Tonalité**, **Artiste**, **Durée** ou **Note**. La colonne qui la précède reste celle de vos paramètres My Settings de rekordbox, et la **tonalité** (Key) a toujours la dernière, écrite par sa note : Am, F#m, Bb.
 
 Sur la platine :
 

@@ -2,11 +2,7 @@
 #ifndef RX3_KEYSHIFT_TEXT_H
 #define RX3_KEYSHIFT_TEXT_H
 
-static const char *const rx3_camelot_classic[24] = {
-    "Abm", "B", "Ebm", "F#", "Bbm", "Db", "Fm", "Ab",
-    "Cm", "Eb", "Gm", "Bb", "Dm", "F", "Am", "C",
-    "Em", "G", "Bm", "D", "F#m", "A", "Dbm", "E"
-};
+#include "../core/api/rx3_harmony.h"
 
 /* Colours sampled from Mixed In Key's published Camelot wheel, A then B.
    https://mixedinkey.com/camelot-wheel/ — quantized to the panel's RGB565. */
@@ -48,12 +44,12 @@ static unsigned int keyshift_ascii_lower(unsigned int c)
 static int rx3_camelot_index_from_text(const uint16_t *text, unsigned int length)
 {
     if (!text || !length || length > 4u) return -1;
-    for (unsigned int i = 0; i < 24u; i++) {
+    for (int i = 0; i < 24; i++) {
+        const char *name = rx3_key_name(i);
         unsigned int n = 0;
-        while (n < length && rx3_camelot_classic[i][n] &&
-               keyshift_ascii_lower(text[n]) ==
-               keyshift_ascii_lower((unsigned char)rx3_camelot_classic[i][n])) n++;
-        if (n == length && !rx3_camelot_classic[i][n]) return (int)i;
+        while (n < length && name[n] && keyshift_ascii_lower(text[n]) ==
+               keyshift_ascii_lower((unsigned char)name[n])) n++;
+        if (n == length && !name[n]) return i;
     }
     if (length != 2u && length != 3u) return -1;
     unsigned int number = 0;
@@ -75,13 +71,6 @@ static uint16_t *keyshift_put_signed(uint16_t *out, int value)
     return out;
 }
 
-/* The name the player gives a key on its classic setting: Am, F#m, Bb. */
-static uint16_t *keyshift_put_key(uint16_t *out, int index)
-{
-    for (const char *name = rx3_camelot_classic[index]; *name; name++) *out++ = (uint16_t)*name;
-    return out;
-}
-
 static uint16_t *keyshift_put_camelot(uint16_t *out, int index)
 {
     unsigned int number = (unsigned int)index / 2u + 1u;
@@ -90,12 +79,6 @@ static uint16_t *keyshift_put_camelot(uint16_t *out, int index)
     *out++ = (uint16_t)('A' + (index & 1));
     return out;
 }
-
-/* Two keys mix when they are the same, one step apart on the wheel with the
-   same letter, or the relative major and minor of one number. That is the
-   whole of the rule a DJ works from, and the wheel exists to make it this
-   short. */
-#include "../core/api/rx3_harmony.h"
 
 /* `marked`: the tempo sits between two keys (Heard key), shown as "Am~". */
 static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
@@ -107,7 +90,7 @@ static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
         if (control != 1u) {
             out=keyshift_put_signed(out,control == 0u ? -1 : 1);
         } else if (track_key >= 0 && track_key < 24) {
-            out=keyshift_put_key(out,current);
+            out=rx3_key_text(out,current);
             if (marked) *out++='~';
             if (semitones) {
                 *out++=' '; *out++='(';

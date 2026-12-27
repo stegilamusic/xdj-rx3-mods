@@ -56,7 +56,11 @@ int main(void) {
     @unittest.skipUnless(shutil.which('clang'), 'C compiler required for solver parity')
     def test_preview_matches_runtime_for_all_keys_modes_and_rule_sets(self):
         source = r'''
+#define _DEFAULT_SOURCE
+#define RX3_PLATFORM_H
+#include <stdint.h>
 #include <stdio.h>
+#include <unistd.h>
 #include "core/api/rx3_harmony.h"
 int main(void) {
     const unsigned ranges[]={1,3,12};
@@ -85,8 +89,13 @@ int main(void) {
             actual = subprocess.run([str(path/'solver')],check=True,capture_output=True).stdout
         self.assertEqual(actual, expected)
 
+    def test_the_app_names_keys_as_the_deck_does(self):
+        header = (ROOT/'mod/modules/core/api/rx3_harmony.h').read_text(encoding='utf-8')
+        table = header.split('names[24][4] = {')[1].split('};')[0]
+        self.assertEqual([name.strip(' "') for name in table.replace('\n', ' ').split(',')], keyshift.KEY_NAMES)
+
     def test_preview_changes_with_mode_range_and_selected_rules(self):
-        self.assertEqual(keyshift.preview()['target'], '9A')
+        self.assertEqual(keyshift.preview()['target'], 'Em')
         self.assertIsNone(keyshift.preview(mode='identical')['target'])
         self.assertEqual(keyshift.preview(6, 'identical')['shift'], 6)
         self.assertEqual([row['colour'] for row in keyshift.preview(rules=14)['rows']],

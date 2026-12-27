@@ -148,7 +148,7 @@ int main(void) {
             /* The key each end leads to is named under it, in that colour. */
             const uint16_t *note=keyshift_note(0,0,part);
             if (part==1 || unavailable) assert(!note);
-            else equal(note,rx3_camelot_classic[rx3_harmonic_shifted(key,shift+delta)]);
+            else equal(note,rx3_key_name(rx3_harmonic_shifted(key,shift+delta)));
         }
         int range=0;assert(keyshift_travel(0,0,&range)==shift && range==12);
         keyshift_travel(0,1,&range);assert(!range);

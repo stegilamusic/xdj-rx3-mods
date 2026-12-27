@@ -1,6 +1,25 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #ifndef RX3_HARMONY_H
 #define RX3_HARMONY_H
+#include "rx3_platform.h"
+/* A key is its place on the Camelot wheel, 1A 1B 2A up to 12B, from zero. This
+   is the name the player gives it on its classic setting: Am, F#m, Bb. */
+static inline const char *rx3_key_name(int key)
+{
+    static const char names[24][4] = {
+        "Abm", "B", "Ebm", "F#", "Bbm", "Db", "Fm", "Ab",
+        "Cm", "Eb", "Gm", "Bb", "Dm", "F", "Am", "C",
+        "Em", "G", "Bm", "D", "F#m", "A", "Dbm", "E"
+    };
+    return key >= 0 && key < 24 ? names[key] : "";
+}
+/* The same as text, ended; empty for no key. Returns where it ends. */
+static inline uint16_t *rx3_key_text(uint16_t *out, int key)
+{
+    for (const char *name = rx3_key_name(key); *name; name++) *out++ = (uint16_t)*name;
+    *out = 0;
+    return out;
+}
 /* Bit 1 belonged to the retired diagonal rule. Keep the other bits stable. */
 #define RX3_MATCH_BOOST_TWO 2u
 #define RX3_MATCH_BOOST_SEVEN 4u
@@ -17,6 +36,10 @@ static inline unsigned int rx3_match_rules(const char *value)
     }
     return RX3_MATCH_BOOST_TWO;
 }
+/* Two keys mix when they are the same, one step apart on the wheel with the
+   same letter, or the relative major and minor of one number. That is the
+   whole of the rule a DJ works from, and the wheel exists to make it this
+   short. */
 static inline int rx3_camelot_compatible(int a, int b)
 {
     if (a < 0 || b < 0 || a >= 24 || b >= 24) return 0;

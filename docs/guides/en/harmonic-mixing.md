@@ -3,7 +3,7 @@
 
 [Français](../fr/harmonic-mixing.md) | [All guides](../README.md)
 
-**For you if** you mix with the Camelot wheel, or want your next track to sit in key with the one playing without guessing. You should know what 8A or 3B means. No music theory beyond that.
+**For you if** you mix with the Camelot wheel, or want your next track to sit in key with the one playing without guessing. You should know what 8A means on the wheel. The deck writes it as a note, Am. No music theory beyond that.
 
 Four modules work together. Turn on the ones you want in **Modules > Harmonic mixing**:
 
@@ -22,7 +22,7 @@ Four modules work together. Turn on the ones you want in **Modules > Harmonic mi
 2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. Under each button you read the key it leads to. The key in the middle follows, for example `Am (-2)`, and the scale under it shows how far you moved.
 3. Tap the key in the middle to go back to the original key.
 
-Loading another track brings that deck back to its original key. The panel names keys as notes: **Am** is A minor, **A** is A major. Their colours are those of the Camelot wheel.
+Loading another track brings that deck back to its original key. The panel and the BROWSE list name keys as notes: **Am** is A minor, **A** is A major. Their colours are those of the Camelot wheel.
 
 ## Key Sync: one tap to get in key
 
@@ -43,18 +43,18 @@ The RX3 already marks compatible tracks in green in BROWSE. Enhanced Key Match a
 
 <p align="center"><img src="../../images/guides/en/app-key-match.png" width="640" alt="The Enhanced Key Match settings: native green matches, then check boxes for Energy Boost +2 (yellow), Energy Boost +7 (orange) and Experimental +4 (red)."></p>
 
-| Colour | Move on the Camelot wheel | Example from 8A |
+| Colour | Move on the Camelot wheel | Example from Am (8A) |
 | --- | --- | --- |
 | Green | The RX3's own matches | As set on your RX3 |
-| Yellow | Energy Boost +2 | 10A |
-| Orange | Energy Boost +7 | 3A |
-| Red | +4, experimental | 12A |
+| Yellow | Energy Boost +2 | Bm (10A) |
+| Orange | Energy Boost +7 | Bbm (3A) |
+| Red | +4, experimental | Dbm (12A) |
 
 These are suggestions for short transitions, not a promise that two melodies will layer well. The red +4 jump can clash: listen before you commit.
 
 ## Heard key: when MASTER TEMPO is off
 
-With MASTER TEMPO off, the TEMPO fader changes the pitch as well as the speed. Push a 1A track up 6% and you hear 8A. With **Heard key** on, the deck shows the key you actually hear, and Key Sync and the BROWSE colours follow it.
+With MASTER TEMPO off, the TEMPO fader changes the pitch as well as the speed. Push an Abm track up 6% and you hear Am. With **Heard key** on, the deck shows the key you actually hear, and Key Sync and the BROWSE colours follow it.
 
 <p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Deck 1 twice: on the left F#m at 0.00% tempo, on the right Gm~ at +3.00% tempo."></p>
 

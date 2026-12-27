@@ -19,8 +19,9 @@ previews move with their tracks, and sorting does not replace the configured
 columns. A drag away from the heading cancels the tap.
 Folder/category lists and an open native menu do not capture these gestures.
 
-The key is always the last column, in Camelot notation, and a dash when a track
-has none. Picking **Key** as the third column leaves that room to the second one.
+The key is always the last column, written as the player writes it on its classic
+setting (`Am`, `F#m`, `Bb`), whatever that setting is, and a dash when a track has
+none. The player sorts it by that name. Picking **Key** as the third column leaves that room to the second one.
 BPM and duration stand against the right edge of their column.
 
 A module can add a mark to the rows (`rx3_add_mark()`): Stems adds one to every
@@ -32,7 +33,7 @@ has left the cell (plus 24 pixels of trailing space), then returns to the start
 and pauses again. The other columns stay visible; they do not gain a
 separate scrolling surface.
 
-Choose **BPM** (default), **Key (Camelot)**, **Artist**, **Duration**, or **Rating** in the Toolkit module settings. The build writes `browse-columns.column` (7, 10, 11, 13 or 15) to the drive's `RX3_RUNTIME/settings.cfg`. The deck reads it as data and keeps BPM for any value that is not one of these five. No settings code is executed. On the deck, UTILITY > RX3 TOOLKIT > THIRD COLUMN changes it too; the new column shows once the drive is plugged in again (the line reads AFTER REPLUG until then).
+Choose **BPM** (default), **Key**, **Artist**, **Duration**, or **Rating** in the Toolkit module settings. The build writes `browse-columns.column` (7, 10, 11, 13 or 15) to the drive's `RX3_RUNTIME/settings.cfg`. The deck reads it as data and keeps BPM for any value that is not one of these five. No settings code is executed. On the deck, UTILITY > RX3 TOOLKIT > THIRD COLUMN changes it too; the new column shows once the drive is plugged in again (the line reads AFTER REPLUG until then).
 
 Rating shows the deck's own five stars, filled and empty, as the native column does when the list is sorted by rating; an unrated track shows five empty stars. On firmware 1.19 the player formats the rating record itself, so the column copies that text like any other field. Rating uses the generic metadata path rather than the fast local read, so it costs more per track than BPM, Key, Artist or Duration.
 
