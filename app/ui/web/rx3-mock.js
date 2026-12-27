@@ -435,37 +435,56 @@
         text("BEAT FX",1224,462,20,muted);
         box(10,495,1260,79,panel);
         if(key&&opened) {
-          // rx3_pad_layout.h: deck origin 19, span 595, stride 640;
-          // keyshift_row weights [2, 1] => 384 + 19 gap + 192 px.
-          // Stepper ends are capped at 96 px, with 6 px inner gaps.
+          box(10,495,1260,80,"#000000");
+          // The strip as the module draws it: thin buttons over the key each leads to,
+          // and a scale of the shift. Stepper 1:2:1, twice as wide as KEY SYNC, which
+          // the MASTER deck does not have.
           var data=canvas.keyPreview||{source:"2A",master:"8A",shift:0,target:null};
           var applied=sync&&step>=2?data.shift:!sync&&step===2?1:0;
           var palette=[0xb7fc,0x8ffa,0xc7f8,0xa7f3,0xd7d4,0xb7ae,0xe734,0xd68e,0xf635,0xf50f,0xfd77,0xfbf1,0xf579,0xf3f6,0xe57d,0xd3fb,0xd57f,0xb3ff,0xc61f,0x9d3f,0xb73f,0x8edf,0xafff,0x7fff];
-          function colour(index) {
-            var c=palette[(index+24)%24];
-            return "rgb("+Math.round((c>>11)*255/31)+","+Math.round(((c>>5)&63)*255/63)+","+Math.round((c&31)*255/31)+")";
+          var names="Abm B Ebm F# Bbm Db Fm Ab Cm Eb Gm Bb Dm F Am C Em G Bm D F#m A Dbm E".split(" ");
+          function colour(index,share) {
+            var c=palette[index],k=share||1;
+            return "rgb("+Math.round((c>>11)*255/31*k)+","+Math.round(((c>>5)&63)*255/63*k)+","+Math.round((c&31)*255/31*k)+")";
+          }
+          function shifted(index,by) {return (index+14*by+336)%24;}
+          function button(x,w,label,index) {
+            box(x,518,w,20,index<0?"#232323":colour(index,.16));
+            p.strokeStyle=index<0?"#c8c8c8":colour(index);p.lineWidth=1;p.strokeRect(x+.5,518.5,w-1,19);
+            text(label,x+w/2,534,15,p.strokeStyle);
+            box(x,548,w,20,"#232323");
           }
           for(var deck=0;deck<2;deck++) {
-            var x=19+deck*640,y=521,shift=deck?applied:0;
-            var source=deck?(sync?2:14):14,index=(source+14*shift+240)%24;
-            var width=sync?384:595,centre=width-204;
-            var parts=[[x,96,"-1"],[x+102,centre,String(Math.floor(index/2)+1)+"AB"[index%2]+(shift?" ("+(shift>0?"+":"")+shift+")":"")],[x+width-96,96,"+1"]];
-            parts.forEach(function (part,i) {
-              box(part[0],y,part[1],39,i===1?colour(index):inset);
-              p.strokeStyle=muted;p.lineWidth=1;p.strokeRect(part[0],y,part[1],39);
-              if(i!==1)box(part[0]+7,y+35,part[1]-14,3,colour(index+(i===0?-14:14)));
-              text(part[2],part[0]+part[1]/2,y+26,23,i===1?bg:fg);
+            var left=11+deck*640,shift=deck?applied:0,index=shifted(deck&&sync?2:14,shift);
+            var end=sync&&deck?97:150,middle=sync&&deck?194:300;
+            box(left,504,619,1,"#232323");box(left+275,496,69,16,"#000000");
+            text("KEY",left+310,510,13,"#7d7d7d");
+            [-1,1].forEach(function (by) {
+              var x=by<0?left:left+end+middle+18;
+              button(x,end,by<0?"-1":"+1",-1);text(names[shifted(index,by)],x+end/2,564,15,colour(shifted(index,by)));
             });
-            if(sync) {
-              var actionable=deck===1&&step===1&&data.shift;
-              var label=deck===0?"MASTER":actionable?"KEY SYNC "+(data.shift>0?"+":"")+data.shift:applied?(canvas.dataset.syncMode==="harmonic"?"KEY MATCH":"IDENTIQUE"):t("keySyncAccess.unavailable");
-              if(actionable){p.strokeStyle=colour((source+14*data.shift+240)%24);p.lineWidth=2;p.strokeRect(x+403,y,192,39);}
-              text(label,x+499,y+26,21,fg);
+            var x=left+end+9,centre=x+middle/2,pitch=Math.floor((middle-20)/24);
+            button(x,middle,names[index]+(shift?" ("+(shift>0?"+":"")+shift+")":""),index);
+            for(var tick=-12;tick<=12;tick++) {
+              var h=tick===0?7:tick%6===0?4:2;box(centre+tick*pitch,558-h,1,h*2,"#5f5f5f");
+            }
+            box(centre+Math.min(0,shift*pitch),556,Math.abs(shift*pitch),4,colour(index));
+            box(centre+shift*pitch-1,548,2,20,"#ffffff");
+            if(sync&&deck) {
+              var target=shifted(index,data.shift);
+              if(step===1&&data.shift) {
+                button(left+415,204,"KEY SYNC "+(data.shift>0?"+":"")+data.shift,target);
+                text(names[target],left+517,564,15,colour(target));
+              } else {
+                box(left+415,518,204,20,"#232323");
+                text(applied?(canvas.dataset.syncMode==="harmonic"?"KEY MATCH":"SAME KEY"):t("keySyncAccess.unavailable"),left+517,534,15,"#8a8a8a");
+              }
             }
           }
-          if(step===2&&phase<.2&&(!sync||data.shift))finger(sync?1158:1206,548,false);
-          if(step===3&&phase<.2&&!sync)finger(956,548,false);
+          if(step===2&&phase<.2&&(!sync||data.shift))finger(sync?1168:1195,528,false);
+          if(step===3&&phase<.2&&!sync)finger(961,528,false);
         } else if(stems&&opened) {
+          box(10,495,1260,80,"#000000");
           // The strip as the module draws it: a ruled title, thin outlined toggles
           // and the whole track under each, in the order of stems_display_order.
           var labels=["VOCAL","INST","DRUMS"],colours=["#1fce1f","#eb2c2c","#3a58eb"],faces=["#041e04","#230606","#080d23"];

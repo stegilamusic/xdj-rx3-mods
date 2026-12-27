@@ -52,9 +52,9 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 
 Le RX3 affiche la tonalité de chaque morceau. Il peut maintenant la changer, et trouver la transposition qui tombe juste.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en 11A avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en 4A comme MASTER."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en F#m avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en Fm comme MASTER. Sous chaque bouton, la tonalité où il mène."></p>
 
-- **Key Shift** : touchez **KEY**, puis **-1** / **+1** pour transposer un deck par demi-tons, jusqu'à 12 dans chaque sens. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
+- **Key Shift** : touchez **KEY**, puis **-1** / **+1** pour transposer un deck par demi-tons, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène, par sa note : Am, F#m, Bb. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 - **Key Sync** : sur le deck qui n'est pas MASTER, un bouton **KEY SYNC** propose la plus petite transposition qui l'accorde avec le deck MASTER.
 - **Key Match amélioré** : en plus des correspondances vertes du RX3, BROWSE signale aussi d'autres enchaînements possibles (expérimental). Par exemple, les déplacements Energy Boost sur la roue Camelot : +2 en jaune, +7 en orange, +4 en rouge.
 - **Tonalité réelle** *(optionnel)* : MASTER TEMPO désactivé, la platine affiche la tonalité que vous entendez vraiment quand vous bougez le fader TEMPO. Un "~" signifie que vous êtes entre deux tonalités.

@@ -26,6 +26,7 @@ Il firmware di riferimento è l'**1.20**.
 - Barrette degli stems nel browser centrate in verticale.
 - Se suona una parte sola, l'onda ha il colore di quella parte, a tinta unita e uniforme (nessuna sfumatura per bassi, medi e alti): verde voce, rosso strumentale, blu batteria.
 - Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
+- I pulsanti KEY sono come quelli di STEMS, con la tonalità di arrivo scritta sotto e le note classiche (Am, F#m, Bb), mai 8A o 12A.
 
 ## Da fare o da verificare
 
@@ -33,7 +34,6 @@ Il firmware di riferimento è l'**1.20**.
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - L'app per computer (`make app`) di questa versione non è stata aperta a mano.
-- Nel pannello KEY la scritta quando non c'è uno spostamento utile è in francese, "PAS DE SYNC", come nell'originale. Le etichette sono in `mod/modules/keyshift`.
 - Nel browser, sulla riga selezionata di un brano già caricato, il testo verde su blu si legge poco.
 
 ## Compilare e provare

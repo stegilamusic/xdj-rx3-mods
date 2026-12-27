@@ -16,6 +16,7 @@
 - **Third BROWSE column**: the track list is set out in columns, after the browser of the XDJ-AZ mods: Track with the number of tracks, Artist, the column you choose, and the key, which now always has the last column. The headings show how the list is sorted, and `#` brings back a playlist's own order. Three small bars, green, red and blue, mark the tracks that have stems on the drive.
 - **Light theme**: redone after the Day theme of the XDJ-AZ mods. Every screen turns light, the waveform too, in Blue, RGB and 3Band. In LIGHT and in DARK, the waveform stands on one plain colour instead of a gradient. The greys are neutral, small text is easier to read, and coloured rows and warnings keep their contrast.
 - **FX FREQUENCY**: the bands split like on Pioneer's XDJ-AZ. HIGH now starts at about 3.1 kHz instead of 4.6 kHz. With HELIX and ROLL, a band you turn dark is cut at once, tail included. The other effects keep their tail.
+- **KEY**: the KEY tab looks like the STEMS one, with thin buttons on a plain ground, centred on each deck. Under -1 and +1 you read the key they lead to before you tap, under KEY SYNC too, and a scale shows how far the track has moved. Keys are written as notes, Am, F#m or Bb, instead of 8A. KEY SYNC says SAME KEY and NO SYNC instead of two words in French.
 - **Heard key**: the KEY panel shows the "~" too when the tempo sits between two keys, as the deck's key line already did.
 
 ### 🐛 Fixed
@@ -31,11 +32,12 @@
 - **BROWSE**: after sorting the list from a heading, covers and previews stayed on their old rows. They now move with the tracks.
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
+- **STEMS**: opening the tab could leave a second line beside its title, the player's own, until the next touch.
 - **KEY, STEMS, SAMPLES and BEAT FX tabs**: the chosen tab now has the same margins and the same plain grey on all four, like the player's own STATUS tab. STEMS touched the frame on the right, SAMPLES and BEAT FX had a second frame inside, and the SAMPLES lettering was paler.
 
 ### 🔧 Under the hood
 
-- A panel row can be drawn as a strip: the module supplies the colours, the peaks and the position, and the core lays it out and draws it as one picture (`.strip` in `api/rx3_panel_api.h`).
+- A panel row can be drawn as a strip: the module supplies the colours, the peaks and the position, and the core lays it out and draws it as one picture (`.strip` in `api/rx3_panel_api.h`). A strip can hold a stepper, with a line of text or a scale under its buttons (`.note`, `.travel`).
 - New module services: an image ID for a picture a module composes itself (`rx3_image_of()`), a mark on the BROWSE rows (`rx3_add_mark()`), a screen client that stands in for a native rectangle, and a text policy that is told what is painted under the text.
 - Small lettering comes from two generated headers. `build_label_font.py` and `build_heading_font.py` make them from the glyph atlas and from strokes of their own, with no font file, and `--check` tells when they are stale.
 - `scripts/generate_light_tabs.py` makes every light tab from its dark one with the theme's own rule.

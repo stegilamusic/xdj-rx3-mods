@@ -76,7 +76,7 @@ static int pad_row_cells(const struct rx3_pad_row *row, unsigned int deck,
         weights[i] = row->widgets[i].weight;
     if (row->strip)
         /* Eleven pixels in from the left edge of either half, like the player's. */
-        return rx3_strip_cells((int)count, (int)deck * RX3_PAD_DECK_STRIDE + 11, cells);
+        return rx3_strip_cells(weights, (int)count, (int)deck * RX3_PAD_DECK_STRIDE + 11, cells);
     if (row->scope == RX3_PAD_SCOPE_SCREEN) {
         origin = RX3_PAD_SCREEN_ORIGIN;
         span = RX3_PAD_SCREEN_SPAN;
@@ -99,7 +99,8 @@ static int pad_widget_parts(const struct rx3_pad_row *row, unsigned int deck, un
                             struct rx3_pad_cell cell, struct rx3_pad_cell *parts)
 {
     if (pad_widget_kind(row,deck,widget) == RX3_PAD_STEPPER) {
-        rx3_pad_stepper_parts(cell, parts);
+        if (row->strip) rx3_strip_stepper(cell, parts);
+        else rx3_pad_stepper_parts(cell, parts);
         return 3;
     }
     parts[0] = cell;
@@ -319,50 +320,98 @@ static const uint8_t *pad_strip_lane(const struct rx3_pad_strip *strip, unsigned
     return strip_lanes[deck].known[widget] ? strip_peaks[deck][widget] : 0;
 }
 
+/* The colours of a part from its row's part_colour(). A stepper's ends are the
+   same whatever they lead to, and only their note is coloured; an end the value
+   cannot move past is grey. Without a colour a button is neutral. */
+static void pad_strip_colour(const struct rx3_pad_row *row, unsigned int deck, unsigned int widget,
+                             unsigned int part, int light, struct rx3_strip_cell *cell)
+{
+    const struct rx3_strip_palette *palette = &rx3_strip_palettes[light];
+    uint16_t semantic = row->part_colour ? row->part_colour(deck, widget, part) : 0u;
+    uint32_t colour = pad_colour_rgb888(semantic);
+
+    cell->on = 1;
+    cell->colour = semantic ? rx3_strip_edge(colour, light) : palette->plain;
+    cell->edge = palette->plain;
+    cell->face = palette->slot;
+    if (pad_widget_kind(row, deck, widget) != RX3_PAD_STEPPER || part == 1u) {
+        if (semantic) {
+            cell->edge = cell->colour;
+            cell->face = rx3_strip_face(colour, light);
+        }
+        return;
+    }
+    int range = 0, value = row->strip->travel ? row->strip->travel(deck, widget, &range) : 0;
+    cell->on = !(range > 0 && (part ? value >= range : value <= -range));
+}
+
+/* Everything the picture needs to know of one part, its box aside. */
+static void pad_strip_cell(const struct rx3_pad_row *row, unsigned int deck, unsigned int widget,
+                           unsigned int part, int light, struct rx3_strip_cell *cell)
+{
+    const struct rx3_pad_strip *strip = row->strip;
+    const struct rx3_pad_tint *tint = strip->tint ? strip->tint(deck, widget) : 0;
+    unsigned int kind = pad_widget_kind(row, deck, widget);
+    int mine = pad_press_row == row && pad_press_deck == (int)deck &&
+        pad_press_widget == (int)widget && pad_press_part == (int)part;
+
+    cell->label = row->caption ? row->caption(deck, widget, part) : 0;
+    cell->plain = kind == RX3_PAD_STATUS || (strip->tint && !tint);
+    cell->pressed = mine && pad_press_inside;
+    cell->level = 100u;
+    if (cell->plain) return;
+    if (tint) {
+        cell->on = row->is_on && row->is_on(deck, widget, part);
+        cell->colour = tint->wave;
+        cell->edge = tint->edge[light];
+        cell->face = tint->face[light];
+    } else {
+        pad_strip_colour(row, deck, widget, part, light, cell);
+    }
+    if (kind == RX3_PAD_TOGGLE_SLIDER) {
+        unsigned int maximum = row->slider_max ? row->slider_max(deck, widget) : 100u;
+        unsigned int value = row->slider_get(deck, widget);
+        cell->level = maximum ? value * 100u / maximum : 0u;
+        cell->gauge = (mine && pad_drag_active) ||
+            (row->slider_visible && row->slider_visible(deck, widget));
+    }
+    if (strip->note) cell->note = strip->note(deck, widget, part);
+    if (kind == RX3_PAD_STEPPER && part == 1u && strip->travel)
+        cell->value = strip->travel(deck, widget, &cell->range);
+}
+
 static int pad_strip_paint(void *render, const void *model, uint8_t window,
                            unsigned int deck, const struct rx3_pad_row *row)
 {
     static unsigned int turn[2];
-    struct rx3_pad_cell cells[RX3_PAD_CELL_MAX];
+    struct rx3_pad_cell cells[RX3_PAD_CELL_MAX], parts[3];
     struct rx3_strip_view view = {.title = row->strip->title, .playhead = -1};
     uint16_t box[4];
 
     memcpy(box, (const uint8_t *)model + 0x18u, sizeof(box));
     if (deck >= 2u || box[2] - box[0] < RX3_STRIP_WIDTH - 1 || box[3] - box[1] < RX3_STRIP_HEIGHT - 1)
         return 0;
-    view.light = rx3_image_is_light();
-    view.count = pad_row_cells(row, deck, cells);
+    view.light = rx3_image_is_light() ? 1 : 0;
     view.origin = deck ? 11 : 1;
-    if (view.count <= 0) return 0;
+    int count = pad_row_cells(row, deck, cells);
+    if (count <= 0) return 0;
+    /* Cells are solved in screen x; the picture starts under its first column. */
+    int left = cells[0].x1 - view.origin;
     unsigned int revision = row->strip->revision ? row->strip->revision(deck) : 0u;
     int columns = cells[0].x2 - cells[0].x1 + 1;
     if (revision && row->strip->playhead)
         view.playhead = row->strip->playhead(deck, (unsigned int)columns);
-    for (int i = 0; i < view.count; i++) {
-        unsigned int widget = (unsigned int)i, kind = pad_widget_kind(row, deck, widget);
-        const struct rx3_pad_tint *tint = row->strip->tint ? row->strip->tint(deck, widget) : 0;
-        struct rx3_strip_cell *cell = &view.cells[i];
-        int mine = pad_press_row == row && pad_press_deck == (int)deck && pad_press_widget == i;
-        cell->label = row->caption ? row->caption(deck, widget, 0u) : 0;
-        cell->plain = kind == RX3_PAD_STATUS || !tint;
-        cell->on = !cell->plain && row->is_on && row->is_on(deck, widget, 0u);
-        cell->pressed = mine && pad_press_inside;
-        cell->level = 100u;
-        if (kind == RX3_PAD_TOGGLE_SLIDER) {
-            unsigned int maximum = row->slider_max ? row->slider_max(deck, widget) : 100u;
-            unsigned int value = row->slider_get(deck, widget);
-            cell->level = maximum ? value * 100u / maximum : 0u;
-            cell->gauge = (mine && pad_drag_active) ||
-                (row->slider_visible && row->slider_visible(deck, widget));
+    for (int i = 0; i < count; i++) {
+        int pieces = pad_widget_parts(row, deck, (unsigned int)i, cells[i], parts);
+        for (int part = 0; part < pieces; part++) {
+            struct rx3_strip_cell *cell = &view.cells[view.count++];
+            pad_strip_cell(row, deck, (unsigned int)i, (unsigned int)part, view.light, cell);
+            cell->box.x1 = parts[part].x1 - left;
+            cell->box.x2 = parts[part].x2 - left;
+            if (pieces == 1 && !cell->plain)
+                cell->peaks = pad_strip_lane(row->strip, deck, (unsigned int)i,
+                                             cells[i].x2 - cells[i].x1 + 1, revision);
         }
-        if (tint) {
-            cell->colour = tint->wave;
-            cell->edge = tint->edge[view.light ? 1 : 0];
-            cell->face = tint->face[view.light ? 1 : 0];
-        }
-        if (!cell->plain)
-            cell->peaks = pad_strip_lane(row->strip, deck, widget,
-                                         cells[i].x2 - cells[i].x1 + 1, revision);
     }
     turn[deck] ^= 1u;
     uint16_t *pixels = strip_pixels[deck][turn[deck]];

@@ -97,9 +97,9 @@ L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in 
 
 ### Mix in tonalità
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in 11A con KEY SYNC -1 proposto accanto alla tonalità, il deck 2 in 4A come MASTER."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in F#m con KEY SYNC -1 proposto accanto alla tonalità, il deck 2 in Fm come MASTER. Sotto ogni pulsante, la tonalità di arrivo."></p>
 
-- **Key Shift**: tocca **KEY**, poi **-1** o **+1** per spostare il deck di un semitono, fino a 12 per parte. Toccando la tonalità al centro torni all'originale.
+- **Key Shift**: tocca **KEY**, poi **-1** o **+1** per spostare il deck di un semitono, fino a 12 per parte. Sotto ogni pulsante leggi la tonalità di arrivo, con il nome della nota: Am, F#m, Bb. Toccando la tonalità al centro torni all'originale.
 - **Key Sync**: sul deck che non è MASTER, il pulsante **KEY SYNC** propone lo spostamento più piccolo che lo mette in tonalità con il MASTER.
 - **Enhanced Key Match** *(sperimentale)*: BROWSE segna altri spostamenti possibili, per esempio gli Energy Boost sulla ruota Camelot.
 - **Heard key** *(facoltativa)*: con MASTER TEMPO spento, il deck mostra la tonalità che senti davvero mentre muovi il fader del TEMPO.

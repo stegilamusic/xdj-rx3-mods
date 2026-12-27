@@ -227,23 +227,25 @@ int main(void) {
         }
         assert(rx3_camelot_index_from_text(text,n)==(int)key);
         keyshift_format_labels(labels,(int)key,0,0);
-        assert(rx3_camelot_index_from_text(labels[1],key>=18?3:2)==(int)key);
+        /* The panel names a key as the player does on its classic setting. */
+        assert(!memcmp(labels[1],text,n*sizeof(*text)) && !labels[1][n]);
     }
     const uint16_t padded[]={'\t',' ','1','2','b',' ',0};
     assert(keyshift_key_from_glyph_text(padded,255)==23);
     const uint16_t invalid[]={'1','3','A',0};
     assert(rx3_camelot_index_from_text(invalid,3)==-1);
     assert(rx3_camelot_index_from_text(0,2)==-1);
-    keyshift_format_labels(labels,14,1,0); equal(labels[0],"-1"); equal(labels[1],"3A (+1)"); equal(labels[2],"+1");
-    keyshift_format_labels(labels,18,-2,0); equal(labels[1],"8A (-2)");
-    keyshift_format_labels(labels,14,0,0); equal(labels[1],"8A");
-    keyshift_format_labels(labels,23,12,0); equal(labels[1],"12B (+12)");
+    keyshift_format_labels(labels,14,1,0); equal(labels[0],"-1"); equal(labels[1],"Bbm (+1)"); equal(labels[2],"+1");
+    keyshift_format_labels(labels,18,-2,0); equal(labels[1],"Am (-2)");
+    keyshift_format_labels(labels,14,0,0); equal(labels[1],"Am");
+    keyshift_format_labels(labels,23,12,0); equal(labels[1],"E (+12)");
     keyshift_format_labels(labels,-1,0,0); equal(labels[0],"-1"); equal(labels[1],"KEY --"); equal(labels[2],"+1");
-    keyshift_format_labels(labels,14,-12,0); equal(labels[0],"-1"); equal(labels[1],"8A (-12)");
+    keyshift_format_labels(labels,14,-12,0); equal(labels[0],"-1"); equal(labels[1],"Am (-12)");
     keyshift_format_labels(labels,-1,12,0); equal(labels[1],"KEY +12"); equal(labels[2],"+1");
-    keyshift_format_labels(labels,14,0,1); equal(labels[1],"8A~");
-    keyshift_format_labels(labels,18,-2,1); equal(labels[1],"8A~ (-2)");
-    keyshift_format_labels(labels,23,12,1); equal(labels[1],"12B~ (+12)");
+    keyshift_format_labels(labels,14,0,1); equal(labels[1],"Am~");
+    keyshift_format_labels(labels,18,-2,1); equal(labels[1],"Am~ (-2)");
+    keyshift_format_labels(labels,23,12,1); equal(labels[1],"E~ (+12)");
+    keyshift_format_labels(labels,20,-12,1); equal(labels[1],"F#m~ (-12)");
     assert(keyshift_text_deck(0x1101,10,78,122,104)==0);
     assert(keyshift_text_deck(0x1101,10,339,138,375)==1);
     assert(keyshift_text_deck(0x1102,10,78,122,104)==-1);
@@ -516,12 +518,12 @@ int main(void) {
     assert(keyshift_live_count(0)==2 && keyshift_live_count(1)==1);
     assert(keyshift_caption(1,1,0)[0]==0); /* no MASTER caption on the reference deck */
     assert(keyshift_widget_kind(0,1)==RX3_PAD_STATUS);
-    assert(keyshift_caption(0,1,0)[0]=='I'); /* IDENTIQUE */
+    assert(keyshift_caption(0,1,0)[0]=='S'); /* SAME KEY */
     /* The centre is reset only, even while a sync offer exists. */
     shifts[1]=2;keyshift_fire(0,0,1);assert(shifts[0]==0);
     assert(!keyshift_match_delta(0));
     assert(keyshift_live_count(0)==2 && keyshift_widget_kind(0,1)==RX3_PAD_STATUS);
-    assert(keyshift_caption(0,1,0)[0]=='P'); /* PAS DE SYNC */
+    assert(keyshift_caption(0,1,0)[0]=='N'); /* NO SYNC */
     keyshift_sync_range=2;assert(keyshift_match_delta(0)==2);
     /* Releasing after the target has moved beyond the threshold does nothing. */
     shifts[1]=3;keyshift_fire(0,1,0);assert(shifts[0]==0);
@@ -861,6 +863,33 @@ int main(void) {
     assert(pad_row_touch(&status,0,0,0));assert(samples_volume==80);
     assert(pad_row_touch(&status,0,200,1));status_kind=RX3_PAD_STATUS;
     assert(pad_row_touch(&status,0,0,0));assert(samples_volume==80);
+    return 0;
+}
+""")
+
+    def test_a_live_row_drops_the_stock_rules_of_its_subtree(self):
+        core = MODULES / "core/rx3_core_hook.c"
+        self.run_c(r"""
+#define RX3_DIAGNOSTIC_ONLY 0
+static unsigned int overlay_panel, native, offered;
+static void screen_draw_rectangle(void *r, void *m) { (void)r; (void)m; native++; }
+static int rx3_screen_draw_rectangle(void *r, void *m, void (*draw)(void *, void *)) {
+    (void)r; (void)m; (void)draw; offered++; return 0;
+}
+""" + function(core, "is_performance_pad_subtree") + function(core, "hooked_draw_rectangle") + r"""
+static void rectangle(uint16_t layer) {
+    uint8_t model[0x54] = {0};
+    memcpy(model + 0x10, &layer, sizeof(layer));
+    hooked_draw_rectangle(0, model);
+}
+int main(void) {
+    /* Without a panel the pad mode keeps its name and both rules. */
+    rectangle(0x1701); rectangle(0x1801); assert(native == 2 && offered == 2);
+    /* With one, the backdrop pass has painted the row already: a rule drawn
+       after it would lie across the title. The rest of the screen is drawn. */
+    overlay_panel = 1;
+    rectangle(0x1701); rectangle(0x1801); assert(native == 2 && offered == 2);
+    rectangle(0x0301); assert(native == 3 && offered == 3);
     return 0;
 }
 """)

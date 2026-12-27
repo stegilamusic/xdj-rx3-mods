@@ -157,10 +157,13 @@ int main(void) {
     text.box[1]=310;text.box[3]=340;text.text=key1;text.length=2;
     rx3_keyshift_module.text_observed(&text);
     assert(row->kind(0,1)==RX3_PAD_OUTLINE_BUTTON);
-    row->fire(0,1,0); /* 10A -> 8A, minus two semitones. */
-    assert(row->caption(0,0,1)[0]=='8' && row->caption(0,0,1)[4]=='-' && row->caption(0,0,1)[5]=='2');
+    /* The key KEY SYNC leads to is written under it. */
+    assert(row->strip && row->strip->note(0,1,0)[0]=='A' && row->strip->note(0,1,0)[1]=='m');
+    row->fire(0,1,0); /* Bm -> Am, minus two semitones. */
+    assert(row->caption(0,0,1)[0]=='A' && row->caption(0,0,1)[1]=='m' && row->caption(0,0,1)[4]=='-' && row->caption(0,0,1)[5]=='2');
     assert(row->kind(0,1)==RX3_PAD_STATUS && row->caption(0,1,0)[0]=='K' && row->caption(0,1,0)[4]=='M');
-    row->fire(0,0,2);assert(row->caption(0,0,1)[4]=='-' && row->caption(0,0,1)[5]=='1');
+    row->fire(0,0,2); /* Bbm (-1) */
+    assert(row->caption(0,0,1)[1]=='b' && row->caption(0,0,1)[5]=='-' && row->caption(0,0,1)[6]=='1');
     rx3_keyshift_module.track_will_load(0,0,0);
     assert(row->caption(0,0,1)[0]=='K' && row->caption(0,0,1)[4]=='-'); /* replaced key remains unknown until observed */
     assert(row->needs_refresh());
@@ -168,7 +171,7 @@ int main(void) {
     text.box[1]=90;text.box[3]=120;text.text=key1;text.length=2;
     rx3_keyshift_module.text_observed(&text);
     if(rx3_keyshift_module.track_did_load)rx3_keyshift_module.track_did_load(0,0,0);
-    assert(row->caption(0,0,1)[0]=='8' && row->caption(0,0,1)[1]=='A');
+    assert(row->caption(0,0,1)[0]=='A' && row->caption(0,0,1)[1]=='m' && !row->caption(0,0,1)[2]);
     core_stop();
     reject=1;assert(!(*rx3_keyshift_module.services=&services,rx3_keyshift_module.start()));
     core_stop();

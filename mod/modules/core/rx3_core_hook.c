@@ -1314,6 +1314,13 @@ static void screen_draw_rectangle(void *render, void *rectangle)
 }
 static void hooked_draw_rectangle(void *render, void *rectangle)
 {
+    uint16_t window_layer;
+    memcpy(&window_layer, (const uint8_t *)rectangle + 0x10u, sizeof(window_layer));
+    /* The rule beside the pad mode's name goes with the rest of the stock pad
+       furniture. It is drawn after the pane backdrop, so over the live row. */
+    if (!RX3_DIAGNOSTIC_ONLY && overlay_panel &&
+        is_performance_pad_subtree(window_layer))
+        return;
     if (!rx3_screen_draw_rectangle(render, rectangle, screen_draw_rectangle))
         screen_draw_rectangle(render, rectangle);
 }

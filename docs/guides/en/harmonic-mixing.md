@@ -16,17 +16,17 @@ Four modules work together. Turn on the ones you want in **Modules > Harmonic mi
 
 ## Key Shift: move a track by semitones
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in 11A with KEY SYNC -1 offered next to its key, deck 2 in 4A as MASTER."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in F#m with KEY SYNC -1 offered next to its key, deck 2 in Fm as MASTER. Under each button, the key it leads to."></p>
 
 1. Tap **KEY** on the touchscreen (where ZOOM used to be).
-2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. The key in the middle follows, for example `8A (-2)`.
+2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. Under each button you read the key it leads to. The key in the middle follows, for example `Am (-2)`, and the scale under it shows how far you moved.
 3. Tap the key in the middle to go back to the original key.
 
-Loading another track brings that deck back to its original key. The key in the middle takes its colour from the Camelot wheel.
+Loading another track brings that deck back to its original key. The panel names keys as notes: **Am** is A minor, **A** is A major. Their colours are those of the Camelot wheel.
 
 ## Key Sync: one tap to get in key
 
-On the deck that is **not** MASTER, a **KEY SYNC** button appears next to the key with the shift it proposes, for example **KEY SYNC -2**. Tap it to apply that shift. When the decks already match, or no shift within your limit works, the deck tells you instead of proposing one.
+On the deck that is **not** MASTER, a **KEY SYNC** button appears next to the key with the shift it proposes, for example **KEY SYNC -2**, and the key it leads to under it. Tap it to apply that shift. When the decks already match, or no shift within your limit works, the deck tells you instead of proposing one.
 
 <p align="center"><img src="../../images/guides/en/app-key-sync.png" width="640" alt="The Key Sync settings in the app: KEY SYNC mode set to Nearest compatible key and Maximum key shift set to plus or minus 1 semitone."></p>
 
@@ -56,9 +56,9 @@ These are suggestions for short transitions, not a promise that two melodies wil
 
 With MASTER TEMPO off, the TEMPO fader changes the pitch as well as the speed. Push a 1A track up 6% and you hear 8A. With **Heard key** on, the deck shows the key you actually hear, and Key Sync and the BROWSE colours follow it.
 
-<p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Deck 1 twice: on the left 1A at 0.00% tempo, on the right 8A~ at +2.95% tempo."></p>
+<p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Deck 1 twice: on the left F#m at 0.00% tempo, on the right Gm~ at +3.00% tempo."></p>
 
-A **~** after the key, as in `8A~`, means the tempo puts you between two keys: the deck shows the nearest one. With MASTER TEMPO on, nothing changes.
+A **~** after the key, as in `Gm~`, means the tempo puts you between two keys: the deck shows the nearest one. With MASTER TEMPO on, nothing changes.
 
 ## On the deck: the RX3 TOOLKIT menu
 

@@ -116,12 +116,21 @@ static unsigned int keyshift_sync_range=1;
 static unsigned int keyshift_sync_harmonic;
 static unsigned int keyshift_match_rules;
 static int rx3_keyshift_semitones(unsigned d) { return shifts[d]; }
+static int marked;
+static int keyshift_effective_marked(unsigned d) { (void)d; return marked; }
+static void equal(const uint16_t *text, const char *wanted) {
+    while (*wanted) assert(*text++==(unsigned char)*wanted++);
+    assert(!*text);
+}
 """ + transitions.function(panel, "keyshift_base_key") + 'static int keyshift_tempo_semitones(unsigned deck){(void)deck;return 0;}\n' + transitions.function(panel, "keyshift_heard_base")
             + transitions.function(panel, "keyshift_current_key")
             + transitions.function(panel, "keyshift_reference")
             + transitions.function(panel, "keyshift_sync_compatible")
             + transitions.function(panel, "keyshift_match_delta")
-            + transitions.function(panel, "keyshift_part_colour") + r"""
+            + transitions.function(panel, "keyshift_part_key")
+            + transitions.function(panel, "keyshift_part_colour")
+            + transitions.function(panel, "keyshift_note")
+            + transitions.function(panel, "keyshift_travel") + r"""
 int main(void) {
     assert(rx3_camelot_colour(0)==0xb7fc);   /* 1A: mint */
     assert(rx3_camelot_colour(14)==0xe57d);  /* 8A: pink */
@@ -136,11 +145,28 @@ int main(void) {
             int unavailable=(part==0 && shift==-12) || (part==2 && shift==12);
             assert(keyshift_part_colour(0,0,part)==(unavailable ? 0 :
                 rx3_camelot_colour(rx3_harmonic_shifted(key,shift+delta))));
+            /* The key each end leads to is named under it, in that colour. */
+            const uint16_t *note=keyshift_note(0,0,part);
+            if (part==1 || unavailable) assert(!note);
+            else equal(note,rx3_camelot_classic[rx3_harmonic_shifted(key,shift+delta)]);
         }
+        int range=0;assert(keyshift_travel(0,0,&range)==shift && range==12);
+        keyshift_travel(0,1,&range);assert(!range);
     }
+    /* Am: a semitone down is Abm, up is Bbm; a tempo between two keys marks them. */
+    keyshift_track_key[0]=14;shifts[0]=0;
+    const uint16_t *down=keyshift_note(0,0,0),*up=keyshift_note(0,0,2);
+    equal(down,"Abm");equal(up,"Bbm");
+    marked=1;equal(keyshift_note(0,0,2),"Bbm~");marked=0;
+    /* KEY SYNC names its target too, and nothing when it has none. */
+    keyshift_track_key[1]=4;keyshift_sync_range=1;
+    assert(keyshift_match_delta(0)==1);equal(keyshift_note(0,1,0),"Bbm");
+    assert(keyshift_part_colour(0,1,0)==rx3_camelot_colour(4));
+    keyshift_track_key[1]=14;assert(!keyshift_note(0,1,0) && !keyshift_part_colour(0,1,0));
     keyshift_track_key[0]=-1;
-    for(unsigned part=0;part<3;part++) assert(!keyshift_part_colour(0,0,part));
+    for(unsigned part=0;part<3;part++) assert(!keyshift_part_colour(0,0,part) && !keyshift_note(0,0,part));
     assert(!keyshift_part_colour(2,0,0));assert(!keyshift_part_colour(0,0,3));
+    assert(!keyshift_note(2,0,0) && !keyshift_note(0,0,3));
     assert(!rx3_camelot_colour(-1));assert(!rx3_camelot_colour(24));
     return 0;
 }

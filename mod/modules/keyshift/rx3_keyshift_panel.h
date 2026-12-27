@@ -77,8 +77,8 @@ static const uint16_t *keyshift_caption(unsigned int deck, unsigned int widget,
         static const uint16_t empty[]={0};
         if(keyshift_reference(deck).deck==(int)deck)return empty;
         static const uint16_t compatible[]={'K','E','Y',' ','M','A','T','C','H',0};
-        static const uint16_t identical[]={'I','D','E','N','T','I','Q','U','E',0};
-        static const uint16_t unavailable[]={'P','A','S',' ','D','E',' ','S','Y','N','C',0};
+        static const uint16_t identical[]={'S','A','M','E',' ','K','E','Y',0};
+        static const uint16_t unavailable[]={'N','O',' ','S','Y','N','C',0};
         if (keyshift_sync_compatible(deck)) return compatible;
         if (!keyshift_match_delta(deck)) return keyshift_current_key(deck)>=0 &&
             keyshift_current_key(deck)==keyshift_reference(deck).key ? identical : unavailable;
@@ -95,20 +95,38 @@ static const uint16_t *keyshift_caption(unsigned int deck, unsigned int widget,
     return keyshift_labels[deck][part];
 }
 
-/* Current-key face and small target-colour hints for the manual step actions. */
+/* The key a part leads to: the next one down or up, the one KEY SYNC offers, or
+   for the value the current one. -1 when it leads nowhere or no key is known. */
+static int keyshift_part_key(unsigned int deck, unsigned int widget, unsigned int part)
+{
+    if (deck >= 2u || part >= 3u) return -1;
+    int shift = rx3_keyshift_semitones(deck);
+    int delta = widget == 1u ? keyshift_match_delta(deck) : part == 0u ? -1 : part == 2u ? 1 : 0;
+    if ((widget == 1u && !delta) || shift + delta < -12 || shift + delta > 12) return -1;
+    return rx3_harmonic_shifted(keyshift_heard_base(deck), shift + delta);
+}
 static uint16_t keyshift_part_colour(unsigned int deck, unsigned int widget,
                                      unsigned int part)
 {
-    if (deck >= 2u || part >= 3u) return 0u;
-    if (widget == 1u) {
-        int delta=keyshift_match_delta(deck);
-        return delta ? rx3_camelot_colour(
-            rx3_harmonic_shifted(keyshift_heard_base(deck),rx3_keyshift_semitones(deck)+delta)) : 0u;
-    }
-    int shift = rx3_keyshift_semitones(deck);
-    if ((part == 0u && shift <= -12) || (part == 2u && shift >= 12)) return 0u;
-    int delta = part == 0u ? -1 : part == 2u ? 1 : 0;
-    return rx3_camelot_colour(rx3_harmonic_shifted(keyshift_heard_base(deck),shift+delta));
+    return rx3_camelot_colour(keyshift_part_key(deck, widget, part));
+}
+
+/* Under every action, the key it leads to. */
+static const uint16_t *keyshift_note(unsigned int deck, unsigned int widget, unsigned int part)
+{
+    static uint16_t notes[2][3][6];
+    int key = keyshift_part_key(deck, widget, part);
+    unsigned int slot = widget == 1u ? 1u : part;
+    if (key < 0 || (widget == 0u && part == 1u)) return 0;
+    uint16_t *end = keyshift_put_key(notes[deck][slot], key);
+    if (keyshift_effective_marked(deck)) *end++ = '~';
+    *end = 0;
+    return notes[deck][slot];
+}
+static int keyshift_travel(unsigned int deck, unsigned int widget, int *range)
+{
+    *range = widget == 0u ? 12 : 0;
+    return rx3_keyshift_semitones(deck);
 }
 
 static unsigned int keyshift_refresh_pending;
@@ -179,13 +197,18 @@ static void keyshift_fire(unsigned int deck, unsigned int widget,
 static const struct rx3_pad_widget keyshift_widgets[2] = {
     {RX3_PAD_STEPPER,2}, {RX3_PAD_BUTTON,1}
 };
+static const uint16_t keyshift_title[] = {'K','E','Y',0};
+static const struct rx3_pad_strip keyshift_strip = {
+    .title=keyshift_title, .note=keyshift_note, .travel=keyshift_travel
+};
 static const struct rx3_pad_row keyshift_row = {
     .panel_id=1u, .scope=RX3_PAD_SCOPE_DECK,
     .tabs={.selected="key-tab-selected", .none="key-tab-none",
            .alone_selected="single-key-selected", .alone_none="single-key-none"},
     .count=2u, .widgets=keyshift_widgets, .live_count=keyshift_live_count,
     .caption=keyshift_caption, .is_on=keyshift_is_on, .fire=keyshift_fire,
-    .needs_refresh=keyshift_needs_refresh, .part_colour=keyshift_part_colour, .kind=keyshift_widget_kind
+    .needs_refresh=keyshift_needs_refresh, .part_colour=keyshift_part_colour, .kind=keyshift_widget_kind,
+    .strip=&keyshift_strip
 };
 
 #endif /* RX3_KEYSHIFT_PANEL_H */

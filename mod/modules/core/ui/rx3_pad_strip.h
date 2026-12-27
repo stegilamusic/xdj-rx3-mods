@@ -2,8 +2,9 @@
  *
  * The strip: the pad row's second look, for a row that sets `strip`.
  *
- * A ruled title, one thin outlined toggle per control and, under each toggle,
- * the whole track as that control hears it with the deck's position across it.
+ * A ruled title, one thin outlined button per control and, under each button,
+ * a lane: the whole track as that control hears it with the deck's position
+ * across it, a line of text, or a scale with the value a stepper is at.
  * It stands exactly where the player prints HOT CUE and its two rows of cells,
  * so leaving a pad mode for a strip moves nothing on the screen. The look
  * follows the stems page of the XDJ-AZ mods; the code is this project's own.
@@ -37,29 +38,36 @@
 #define RX3_STRIP_TOUCH_TOP    (RX3_STRIP_SCREEN_Y + RX3_STRIP_KEY_Y - 6)
 #define RX3_STRIP_TOUCH_BOTTOM (RX3_STRIP_SCREEN_Y + RX3_STRIP_LANE_Y + RX3_STRIP_CELL_H + 4)
 
+/* Every cell of a strip, a stepper being three. */
+#define RX3_STRIP_PART_MAX (RX3_PAD_CELL_MAX * 3)
+
 /* RGB888. `light` is the picture on the light theme, whose ground is the
-   theme's own: see DM_GROUND in the theme-white module. */
+   theme's own: see DM_GROUND in the theme-white module. `plain` is a button
+   with no colour of its own. */
 struct rx3_strip_palette {
-    uint32_t ground, rule, title, slot, off, lane_off, head;
+    uint32_t ground, rule, title, slot, off, lane_off, head, plain, tick;
 };
 static const struct rx3_strip_palette rx3_strip_palettes[2] = {
-    {0x000000u, 0x232323u, 0x7d7d7du, 0x232323u, 0x8a8a8au, 0x404040u, 0xffffffu},
-    {0xdcdcdcu, 0xefefefu, 0x707070u, 0xefefefu, 0x606060u, 0xb4b4b4u, 0x000000u},
+    {0x000000u, 0x232323u, 0x7d7d7du, 0x232323u, 0x8a8a8au, 0x404040u, 0xffffffu, 0xc8c8c8u, 0x5f5f5fu},
+    {0xdcdcdcu, 0xefefefu, 0x707070u, 0xefefefu, 0x606060u, 0xb4b4b4u, 0x000000u, 0x404040u, 0xa5a5a5u},
 };
 
 struct rx3_strip_cell {
+    struct rx3_pad_cell box;           /* in the picture's own columns */
     const uint16_t *label;
     uint32_t colour, edge, face;       /* wave, outline and label, lit ground */
     unsigned char on, pressed, plain;  /* plain: a status, with no outline */
     unsigned char gauge;               /* show the level in the toggle */
     unsigned int level;                /* 0 to 100 */
     const uint8_t *peaks;              /* one per lane column, or null */
+    const uint16_t *note;              /* or a line of text, in `colour` */
+    int value, range;                  /* or a scale from -range to range, 0 for none */
 };
 struct rx3_strip_view {
     const uint16_t *title;
     int light, origin, playhead;       /* playhead: lane column, or -1 */
     int count;
-    struct rx3_strip_cell cells[RX3_PAD_CELL_MAX];
+    struct rx3_strip_cell cells[RX3_STRIP_PART_MAX];
 };
 
 static void rx3_strip_fill(uint16_t *out, int x, int y, int width, int height, uint32_t rgb)
@@ -75,11 +83,39 @@ static void rx3_strip_text(uint16_t *out, const struct rx3_label_face *face, con
     rx3_label_draw(&canvas, face, text, pen, y, tracking, rgb);
 }
 
-/* The controls of one deck, in the picture's own columns. */
-static int rx3_strip_cells(int count, int origin, struct rx3_pad_cell *cells)
+/* The controls of one deck, from the column its strip starts on. */
+static int rx3_strip_cells(const unsigned char *weights, int count, int origin,
+                           struct rx3_pad_cell *cells)
 {
-    static const unsigned char even[RX3_PAD_CELL_MAX];
-    return rx3_pad_spread(even, count, origin, RX3_STRIP_SPAN, RX3_STRIP_GAP, cells);
+    return rx3_pad_spread(weights, count, origin, RX3_STRIP_SPAN, RX3_STRIP_GAP, cells);
+}
+
+/* A stepper's three buttons: its value is twice as wide as its ends. */
+static void rx3_strip_stepper(struct rx3_pad_cell cell, struct rx3_pad_cell *parts)
+{
+    static const unsigned char shares[3] = {1, 2, 1};
+    rx3_pad_spread(shares, 3, cell.x1, cell.x2 - cell.x1 + 1, RX3_STRIP_GAP, parts);
+}
+
+/* `share` parts in 256 of one colour over another. */
+static uint32_t rx3_strip_mix(uint32_t over, uint32_t under, unsigned int share)
+{
+    uint32_t mixed = 0;
+    for (unsigned int shift = 0; shift < 24u; shift += 8u)
+        mixed |= ((((over >> shift) & 255u) * share +
+                   ((under >> shift) & 255u) * (256u - share)) >> 8) << shift;
+    return mixed;
+}
+
+/* A pale colour as a strip shows it: as it is on black, deepened on the light
+   ground, over a face that is a trace of it or most of it. */
+static uint32_t rx3_strip_edge(uint32_t colour, int light)
+{
+    return light ? rx3_strip_mix(colour, 0u, 77u) : colour;
+}
+static uint32_t rx3_strip_face(uint32_t colour, int light)
+{
+    return light ? rx3_strip_mix(colour, rx3_strip_palettes[1].slot, 192u) : rx3_strip_mix(colour, 0u, 41u);
 }
 
 /* A quiet role would be a flat line in ten pixels. Each lane is drawn against
@@ -97,9 +133,20 @@ static void rx3_strip_normalise(uint8_t *peaks, unsigned int columns)
     }
 }
 
-static void rx3_strip_key(uint16_t *out, const struct rx3_strip_palette *palette,
-                          const struct rx3_strip_cell *cell, struct rx3_pad_cell box)
+/* One line in the middle of a cell. */
+static void rx3_strip_line(uint16_t *out, const uint16_t *text, struct rx3_pad_cell box, int y, uint32_t rgb)
 {
+    unsigned int span = (unsigned int)(box.x2 - box.x1 + 1) << 4;
+    unsigned int wide = rx3_label_width(&rx3_label_face, text, 0u);
+    rx3_strip_text(out, &rx3_label_face, text,
+                   ((unsigned int)box.x1 << 4) + (span > wide ? (span - wide) >> 1 : 0u),
+                   y + ((RX3_STRIP_CELL_H - rx3_label_face.capitals + 1) >> 1), 0u, rgb);
+}
+
+static void rx3_strip_key(uint16_t *out, const struct rx3_strip_palette *palette,
+                          const struct rx3_strip_cell *cell)
+{
+    const struct rx3_pad_cell box = cell->box;
     int width = box.x2 - box.x1 + 1, lit = cell->on ? width : 0;
     uint32_t ink = cell->on ? cell->edge : palette->off;
     uint16_t text[24];
@@ -131,23 +178,44 @@ static void rx3_strip_key(uint16_t *out, const struct rx3_strip_palette *palette
             rx3_strip_fill(out, box.x1 + border, RX3_STRIP_KEY_Y + border, lit - 2 * border,
                            RX3_STRIP_CELL_H - 2 * border, cell->face);
     }
-    unsigned int span = (unsigned int)width << 4;
-    unsigned int wide = rx3_label_width(&rx3_label_face, text, 0u);
-    rx3_strip_text(out, &rx3_label_face, text,
-                   ((unsigned int)box.x1 << 4) + (span > wide ? (span - wide) >> 1 : 0u),
-                   RX3_STRIP_KEY_Y + ((RX3_STRIP_CELL_H - rx3_label_face.capitals + 1) >> 1),
-                   0u, ink);
+    rx3_strip_line(out, text, box, RX3_STRIP_KEY_Y, ink);
+}
+
+/* A tick a step, taller half-way and at the ends, a bar from the middle to the
+   value and the same mark as a deck's position on it. */
+static void rx3_strip_scale(uint16_t *out, const struct rx3_strip_palette *palette,
+                            const struct rx3_strip_cell *cell)
+{
+    int width = cell->box.x2 - cell->box.x1 + 1, middle = RX3_STRIP_LANE_Y + RX3_STRIP_CELL_H / 2;
+    int step = (int)((unsigned int)(width - RX3_STRIP_CELL_H) / (2u * (unsigned int)cell->range));
+    int centre = cell->box.x1 + (width >> 1), value = cell->value;
+
+    if (value > cell->range) value = cell->range;
+    if (value < -cell->range) value = -cell->range;
+    if (step < 1) return;
+    for (int i = 0; i <= cell->range; i++) {
+        int half = !i ? 7 : i == cell->range || i * 2 == cell->range ? 4 : 2;
+        rx3_strip_fill(out, centre + i * step, middle - half, 1, half * 2, palette->tick);
+        rx3_strip_fill(out, centre - i * step, middle - half, 1, half * 2, palette->tick);
+    }
+    int at = centre + value * step;
+    rx3_strip_fill(out, value < 0 ? at : centre, middle - 2, value < 0 ? centre - at : at - centre, 4,
+                   cell->on ? cell->edge : palette->plain);
+    rx3_strip_fill(out, at - 1, RX3_STRIP_LANE_Y, 2, RX3_STRIP_CELL_H, palette->head);
 }
 
 static void rx3_strip_lane(uint16_t *out, const struct rx3_strip_palette *palette,
-                           const struct rx3_strip_cell *cell, struct rx3_pad_cell box, int playhead)
+                           const struct rx3_strip_cell *cell, int playhead)
 {
+    const struct rx3_pad_cell box = cell->box;
     int width = box.x2 - box.x1 + 1, middle = RX3_STRIP_LANE_Y + RX3_STRIP_CELL_H / 2;
     unsigned int half = RX3_STRIP_CELL_H / 2 - 1;
     /* A muted role keeps its shape in grey: what comes back is on screen. */
     unsigned int level = cell->on && cell->level < 100u ? cell->level : 100u;
 
     rx3_strip_fill(out, box.x1, RX3_STRIP_LANE_Y, width, RX3_STRIP_CELL_H, palette->slot);
+    if (cell->range > 0) rx3_strip_scale(out, palette, cell);
+    if (cell->note) rx3_strip_line(out, cell->note, box, RX3_STRIP_LANE_Y, cell->colour);
     if (!cell->peaks) return;
     for (int column = 0; column < width; column++) {
         int height = (int)(cell->peaks[column] * half * level / 25500u);
@@ -162,8 +230,6 @@ static void rx3_strip_lane(uint16_t *out, const struct rx3_strip_palette *palett
 static void rx3_strip_render(const struct rx3_strip_view *view, uint16_t *out)
 {
     const struct rx3_strip_palette *palette = &rx3_strip_palettes[view->light ? 1 : 0];
-    struct rx3_pad_cell cells[RX3_PAD_CELL_MAX];
-    int count = rx3_strip_cells(view->count, view->origin, cells);
     unsigned int title = rx3_label_width(&rx3_title_face, view->title, 16u);
     unsigned int centre = ((unsigned int)view->origin << 4) + (RX3_STRIP_SPAN << 3);
 
@@ -175,10 +241,9 @@ static void rx3_strip_render(const struct rx3_strip_view *view, uint16_t *out)
                        (int)(title >> 4) + 2 * RX3_STRIP_TITLE_GAP, 1, palette->ground);
         rx3_strip_text(out, &rx3_title_face, view->title, left, RX3_STRIP_TITLE_Y, 16u, palette->title);
     }
-    for (int i = 0; i < count; i++) {
-        rx3_strip_key(out, palette, &view->cells[i], cells[i]);
-        if (!view->cells[i].plain)
-            rx3_strip_lane(out, palette, &view->cells[i], cells[i], view->playhead);
+    for (int i = 0; i < view->count && i < RX3_STRIP_PART_MAX; i++) {
+        rx3_strip_key(out, palette, &view->cells[i]);
+        if (!view->cells[i].plain) rx3_strip_lane(out, palette, &view->cells[i], view->playhead);
     }
 }
 #endif

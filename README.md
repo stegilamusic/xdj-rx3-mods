@@ -98,9 +98,9 @@ The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at
 
 The RX3 shows each track's key. Now it can change it, and find the shift that fits.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in 11A with KEY SYNC -1 offered next to its key, deck 2 in 4A as MASTER."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in F#m with KEY SYNC -1 offered next to its key, deck 2 in Fm as MASTER. Under each button, the key it leads to."></p>
 
-- **Key Shift**: tap **KEY**, then **-1** / **+1** to move a deck by semitones, up to 12 either way. Tap the key in the middle to go back to the original key.
+- **Key Shift**: tap **KEY**, then **-1** / **+1** to move a deck by semitones, up to 12 either way. Under each button you read the key it leads to, as a note: Am, F#m, Bb. Tap the key in the middle to go back to the original key.
 - **Key Sync**: on the deck that is not MASTER, a **KEY SYNC** button offers the smallest shift that puts it in key with the MASTER deck. 
 - **Enhanced Key Match**: on top of the RX3's green matches (Traffic Light), BROWSE can mark other shifts that might work (experimental). For example, Energy Boost moves on the Camelot wheel: +2 yellow, +7 orange, +4 red.
 - **Heard key** *(optional)*: with MASTER TEMPO off, the deck shows the key you actually hear as you move the TEMPO fader. A "~" means you sit between two keys.

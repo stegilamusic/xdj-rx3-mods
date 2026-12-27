@@ -89,7 +89,7 @@ static void keyshift_effective_gui(int deck)
             if(heard>=0) {
                 uint16_t *out=text;
                 if(text[0]>='0' && text[0]<='9')out=keyshift_put_camelot(out,heard);
-                else for(const char *name=rx3_camelot_classic[heard];*name;name++)*out++=(uint16_t)*name;
+                else out=keyshift_put_key(out,heard);
                 if(keyshift_effective_marked((unsigned)deck))*out++='~';
                 length=(uint16_t)(out-text);
                 memcpy(line+34,text,length*2u);memset(line+34+length*2u,0,2);

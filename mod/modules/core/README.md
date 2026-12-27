@@ -23,7 +23,7 @@ The build derives the packaged inputs and the compilation units from the directo
 
 ## Pictures the mod composes
 
-A panel row that sets `strip` is drawn as a strip instead of a row of buttons: `ui/rx3_pad_strip.h` composes it as one picture in the place of the HOT CUE cells. `services/rx3_images.c` lends such a picture an image ID through `images->frame()`; the pixels stay with whoever composes them, and a picture that changes alternates between two buffers, because the native draw may still be reading the last one. `api/rx3_label.h` draws the lettering. `build_label_font.py` scales it down from the shipped atlas into `ui/rx3_label_font.h`; `--check` compares only.
+A panel row that sets `strip` is drawn as a strip instead of a row of buttons: `ui/rx3_pad_strip.h` composes it as one picture in the place of the HOT CUE cells. Under a button it draws the track, a line of text or, for a stepper, a scale; both lines are one touch target. `services/rx3_images.c` lends such a picture an image ID through `images->frame()`; the pixels stay with whoever composes them, and a picture that changes alternates between two buffers, because the native draw may still be reading the last one. `api/rx3_label.h` draws the lettering. `build_label_font.py` scales it down from the shipped atlas into `ui/rx3_label_font.h`; `--check` compares only.
 
 A screen client can also stand in for a native rectangle (`draw_rectangle` in `api/rx3_screen_api.h`), and a text policy is told what is painted under the text (`ground` in `api/rx3_text_api.h`).
 

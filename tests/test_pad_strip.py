@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""The STEMS strip: its picture, its lanes and the frames it is drawn from."""
+"""The strips of STEMS and KEY: their picture, their lanes and the frames they are drawn from."""
 import pathlib
 import subprocess
 import sys
@@ -22,6 +22,7 @@ static uint16_t store[RX3_STRIP_WIDTH * (RX3_STRIP_HEIGHT + 2)], *out = store + 
 static uint8_t peaks[RX3_STRIP_SPAN];
 static struct rx3_strip_view view;
 static struct rx3_pad_cell cells[RX3_PAD_CELL_MAX];
+static const unsigned char even[RX3_PAD_CELL_MAX];
 static void role(int i, const uint16_t *label, uint32_t colour) {
     view.cells[i] = (struct rx3_strip_cell){.label = label, .colour = colour, .edge = colour,
         .face = 0x101010u, .on = 1, .level = 100, .peaks = peaks};
@@ -34,17 +35,76 @@ static void setup(int origin) {
 }
 static void draw(void) {
     for (unsigned i = 0; i < sizeof(store) / 2; i++) store[i] = 0xf81f;
+    assert(rx3_strip_cells(even, view.count, view.origin, cells) == view.count);
+    for (int i = 0; i < view.count; i++) view.cells[i].box = cells[i];
     rx3_strip_render(&view, out);
     for (int i = 0; i < RX3_STRIP_WIDTH; i++)
         assert(store[i] == 0xf81f && out[RX3_STRIP_WIDTH * RX3_STRIP_HEIGHT + i] == 0xf81f);
     /* Opaque: the picture stands in for the pane behind it. */
     for (int i = 0; i < RX3_STRIP_WIDTH * RX3_STRIP_HEIGHT; i++) assert(out[i] != 0xf81f);
-    assert(rx3_strip_cells(view.count, view.origin, cells) == view.count);
 }
 static uint16_t at(int x, int y) { return out[y * RX3_STRIP_WIDTH + x]; }
 static int inside(int x1, int x2, int y1, int y2, uint32_t rgb) {
     int found = 0;
     for (int y = y1; y <= y2; y++) for (int x = x1; x <= x2; x++) found += at(x, y) == rx3_canvas_pack(rgb);
+    return found;
+}
+'''
+
+ROW = r'''
+#include "core/api/rx3_module_api.h"
+#include "core/api/rx3_panel_api.h"
+#include "core/ui/rx3_pad_layout.h"
+#include "core/services/rx3_images.h"
+static const uint16_t text_empty[1];
+static volatile unsigned int performance_refresh_pending;
+static const void *pad_button_face(void) { return 0; }
+static void log_line(const char *s) { (void)s; }
+static void log_number(const char *s, unsigned n) { (void)s; (void)n; }
+static void rx3_log_number(const char *s, unsigned long n) { (void)s; (void)n; }
+static unsigned int now_ms(void) { return 0; }
+static int light;
+int rx3_image_is_light(void) { return light; }
+static const uint16_t *shown;
+static unsigned int frame(const uint16_t *pixels, unsigned int w, unsigned int h) {
+    assert(w == 630 && h == 80); shown = pixels; return 7u;
+}
+const struct rx3_image_service rx3_images = {.frame = frame};
+#include "core/ui/rx3_pad_atlas.c"
+static void draw_native_box_local(void *r, const void *f, const void *m, uint8_t w, int x1, int y1,
+    int x2, int y2, const uint16_t *s, uint32_t a, uint32_t b) {
+    (void)r; (void)f; (void)m; (void)w; (void)x1; (void)y1; (void)x2; (void)y2; (void)s; (void)a; (void)b;
+    assert(!"a strip is one picture");
+}
+static int placed;
+static void draw_native_image_local(void *r, const void *m, uint8_t w, int x1, int y1, int x2, int y2, uint32_t id) {
+    (void)r; (void)m; (void)w; (void)y1; (void)y2; assert(id == 7u && x2 - x1 == 630); placed = x1;
+}
+#include "core/ui/rx3_pad_widgets.c"
+/* A stepper of twelve and a button, as KEY with KEY SYNC. */
+static int value, fired_widget = -1, fired_part = -1, status, live = 2;
+static const uint16_t word[] = {'A','m',0};
+static const uint16_t *caption(unsigned d, unsigned w, unsigned p) { (void)d; (void)w; (void)p; return word; }
+static void fire(unsigned d, unsigned w, unsigned p) { (void)d; fired_widget = (int)w; fired_part = (int)p; }
+static unsigned kind(unsigned d, unsigned w) { (void)d; return !w ? RX3_PAD_STEPPER : status ? RX3_PAD_STATUS : RX3_PAD_OUTLINE_BUTTON; }
+static unsigned count_live(unsigned d) { (void)d; return (unsigned)live; }
+static uint16_t colour(unsigned d, unsigned w, unsigned p) { (void)d; return w ? 0x07e0 : p == 0 ? 0xf800 : p == 1 ? 0xffe0 : 0x001f; }
+static const uint16_t *note(unsigned d, unsigned w, unsigned p) { (void)d; return !w && p == 1 ? 0 : word; }
+static int travel(unsigned d, unsigned w, int *range) { (void)d; (void)w; *range = 12; return value; }
+static const uint16_t name[] = {'K','E','Y',0};
+static const struct rx3_pad_strip strip = {.title = name, .note = note, .travel = travel};
+static const struct rx3_pad_widget widgets[2] = {{RX3_PAD_STEPPER, 2}, {RX3_PAD_BUTTON, 1}};
+static const struct rx3_pad_row row = {.panel_id = 1, .scope = RX3_PAD_SCOPE_DECK, .count = 2, .widgets = widgets,
+    .live_count = count_live, .caption = caption, .fire = fire, .kind = kind, .part_colour = colour, .strip = &strip};
+static void paint(unsigned deck) {
+    uint8_t model[0x54] = {0};
+    uint16_t box[4] = {(uint16_t)(deck ? 0 : 10), 495, (uint16_t)(deck ? 630 : 640), 575};
+    memcpy(model + 0x18, box, sizeof(box));
+    shown = 0; pad_row_paint(0, model, 0, deck, &row); assert(shown && placed == box[0]);
+}
+static int inside(int x1, int x2, int y1, int y2, uint32_t rgb) {
+    int found = 0;
+    for (int y = y1; y <= y2; y++) for (int x = x1; x <= x2; x++) found += shown[y * 630 + x] == rx3_canvas_pack(rgb);
     return found;
 }
 '''
@@ -168,6 +228,90 @@ int main(void) {
     setup(11); view.count = RX3_PAD_CELL_MAX;
     for (int i = 0; i < RX3_PAD_CELL_MAX; i++) role(i, drums, BLUE);
     draw(); assert(cells[RX3_PAD_CELL_MAX - 1].x2 < RX3_STRIP_WIDTH);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_lane_holds_a_line_of_text_or_a_scale(self):
+        self.run_units(STRIP + r'''
+int main(void) {
+    static const uint16_t key[] = {'F','#','m','~',0};
+    for (int light = 0; light < 2; light++) for (int value = -12; value <= 12; value += 3) {
+        const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
+        setup(1); view.light = light;
+        for (int i = 0; i < 3; i++) view.cells[i].peaks = 0;
+        view.cells[0].note = key; view.cells[2].note = key;
+        view.cells[1].range = 12; view.cells[1].value = value; draw();
+        /* Text in the part's own colour, in the middle of the lane. */
+        struct rx3_pad_cell c = cells[0]; int middle = (c.x1 + c.x2) / 2;
+        assert(inside(c.x1, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN) > 15);
+        assert(!inside(c.x1, middle - 24, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN));
+        assert(!inside(middle + 24, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN));
+        /* A mark at the value, a bar to it from the middle, on that side only. */
+        c = cells[1]; middle = c.x1 + (c.x2 - c.x1 + 1) / 2;
+        int step = (c.x2 - c.x1 + 1 - 20) / 24, mark = middle + value * step;
+        for (int y = 0; y < RX3_STRIP_CELL_H; y++)
+            assert(at(mark - 1, RX3_STRIP_LANE_Y + y) == rx3_canvas_pack(p->head) &&
+                   at(mark, RX3_STRIP_LANE_Y + y) == rx3_canvas_pack(p->head));
+        int before = inside(c.x1, middle - 2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, RED);
+        int after = inside(middle + 1, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, RED);
+        assert(!!before == (value < 0) && !!after == (value > 0));
+        assert(mark - 1 > c.x1 && mark < c.x2);
+        /* The ticks are as far on one side as on the other. */
+        if (!value) for (int x = 2; x < 140 && middle + x <= c.x2; x++)
+            assert(at(middle - x, RX3_STRIP_LANE_Y + 9) == at(middle + x, RX3_STRIP_LANE_Y + 9));
+    }
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_stepper_is_drawn_where_it_is_touched(self):
+        self.run_units(ROW + r'''
+int main(void) {
+    for (unsigned deck = 0; deck < 2; deck++) for (live = 1; live <= 2; live++) for (light = 0; light < 2; light++) {
+        const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
+        const int left = deck ? 640 : 10;
+        value = 0; paint(deck);
+        /* What answers a finger: every column between two parts belongs to nobody. */
+        int from[4], to[4], found = 0, last = -1;
+        for (int x = 0; x < 640; x++) {
+            int here = -1;
+            fired_widget = fired_part = -1;
+            if (pad_row_touch(&row, deck, x, 1u)) { assert(pad_row_touch(&row, deck, x, 0u)); here = fired_widget ? 3 : fired_part; }
+            if (here != last) { if (last >= 0) to[last] = x - 1; if (here >= 0) { from[here] = x; found++; } last = here; }
+        }
+        assert(found == (live == 1 ? 3 : 4) && last == -1);
+        assert(from[0] == 11 && to[found - 1] == 629);                 /* like the player's own cells */
+        for (int i = 1; i < found; i++) assert(from[i] - to[i - 1] == RX3_STRIP_GAP + 1);
+        assert(to[1] - from[1] > (to[0] - from[0]) * 19 / 10 && to[2] - from[2] - (to[0] - from[0]) <= 1);
+        /* And what is drawn: an outline on exactly those columns, both rows. */
+        for (int i = 0; i < found; i++) {
+            int a = from[i] + (int)deck * 640 - left, b = to[i] + (int)deck * 640 - left;
+            uint32_t ends[] = {0xff0000u, 0xffff00u, 0x0000ffu, 0x00ff00u};
+            uint32_t mine = rx3_strip_edge(ends[i], light), edge = i == 0 || i == 2 ? p->plain : mine;
+            assert(inside(a, b, RX3_STRIP_KEY_Y, RX3_STRIP_KEY_Y, edge) == b - a + 1);
+            assert(shown[RX3_STRIP_KEY_Y * 630 + a - 1] == rx3_canvas_pack(p->ground));
+            assert(inside(a, b, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y, p->slot) >= b - a - 1);
+            /* The key an end leads to, in that key's colour. */
+            if (i != 1) assert(inside(a, b, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, mine) > 5);
+        }
+        /* Both rows of a control, and the space between them. */
+        assert(pad_row_covers(&row, 495 + RX3_STRIP_KEY_Y) && pad_row_covers(&row, 495 + RX3_STRIP_LANE_Y + 19));
+        assert(!pad_row_covers(&row, 495) && !pad_row_covers(&row, 584));
+        /* A press thickens the outline; an end with nowhere to go is grey. */
+        int a = 11 + (int)deck * 640 - left;
+        assert(pad_row_touch(&row, deck, 40, 1u)); paint(deck);
+        assert(shown[(RX3_STRIP_KEY_Y + 1) * 630 + a + 40] == rx3_canvas_pack(p->plain));
+        assert(pad_row_touch(&row, deck, 40, 0u));
+        value = -12; paint(deck);
+        assert(shown[RX3_STRIP_KEY_Y * 630 + a + 40] == rx3_canvas_pack(p->off));
+        assert(inside(to[2] - 20 + (int)deck * 640 - left, to[2] + (int)deck * 640 - left, RX3_STRIP_KEY_Y, RX3_STRIP_KEY_Y, p->plain) == 21);
+    }
+    /* A status has a plate and no lane, and swallows the finger. */
+    light = 0; live = 2; status = 1; fired_widget = -1; paint(0);
+    assert(shown[(RX3_STRIP_LANE_Y + 10) * 630 + 560] == 0 && shown[RX3_STRIP_KEY_Y * 630 + 560] == rx3_canvas_pack(0x232323u));
+    assert(pad_row_touch(&row, 0, 560, 1u) && pad_row_touch(&row, 0, 560, 0u) && fired_widget == -1);
+    assert(!pad_row_moved(&row));
     return 0;
 }
 ''', [], FLAGS)

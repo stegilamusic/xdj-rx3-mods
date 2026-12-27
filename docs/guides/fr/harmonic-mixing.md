@@ -16,17 +16,17 @@ Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **M
 
 ## Key Shift : transposer par demi-tons
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en 11A avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en 4A comme MASTER."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en F#m avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en Fm comme MASTER. Sous chaque bouton, la tonalité où il mène."></p>
 
 1. Touchez **KEY** sur l'écran (à la place de ZOOM).
-2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. La tonalité au centre suit, par exemple `8A (-2)`.
+2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène. La tonalité au centre suit, par exemple `Am (-2)`, et l'échelle en dessous montre de combien vous avez transposé.
 3. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 
-Charger un autre morceau ramène ce deck à sa tonalité d'origine. La tonalité au centre prend sa couleur sur la roue Camelot.
+Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau nomme les tonalités par leur note : **Am** est la mineur, **A** est la majeur. Leurs couleurs sont celles de la roue Camelot.
 
 ## Key Sync : s'accorder en une touche
 
-Sur le deck qui n'est **pas** MASTER, un bouton **KEY SYNC** apparaît à côté de la tonalité, avec la transposition proposée, par exemple **KEY SYNC -2**. Touchez-le pour l'appliquer. Si les decks sont déjà accordés, ou si aucune transposition dans votre limite ne convient, le deck vous l'indique au lieu de proposer une transposition.
+Sur le deck qui n'est **pas** MASTER, un bouton **KEY SYNC** apparaît à côté de la tonalité, avec la transposition proposée, par exemple **KEY SYNC -2**, et la tonalité où il mène en dessous. Touchez-le pour l'appliquer. Si les decks sont déjà accordés, ou si aucune transposition dans votre limite ne convient, le deck vous l'indique au lieu de proposer une transposition.
 
 <p align="center"><img src="../../images/guides/fr/app-key-sync.png" width="640" alt="Les réglages Key Sync dans l'application : Mode KEY SYNC sur Tonalité compatible la plus proche et Transposition maximale sur plus ou moins 1 demi-ton."></p>
 
@@ -56,9 +56,9 @@ Ce sont des pistes pour des transitions courtes, pas une garantie que deux mélo
 
 MASTER TEMPO désactivé, le fader TEMPO change la hauteur en même temps que la vitesse. Poussez un morceau en 1A de 6 % et vous entendez du 8A. Avec **Tonalité réelle**, la platine affiche la tonalité réellement entendue, et Key Sync comme les couleurs de BROWSE la suivent.
 
-<p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Le deck 1 deux fois : à gauche 1A à 0,00 % de tempo, à droite 8A~ à +2,95 % de tempo."></p>
+<p align="center"><img src="../../images/guides/deck-heard-key.png" width="720" alt="Le deck 1 deux fois : à gauche F#m à 0,00 % de tempo, à droite Gm~ à +3,00 % de tempo."></p>
 
-Un **~** après la tonalité, comme dans `8A~`, signifie que le tempo vous place entre deux tonalités : la platine affiche la plus proche. Avec MASTER TEMPO activé, rien ne change.
+Un **~** après la tonalité, comme dans `Gm~`, signifie que le tempo vous place entre deux tonalités : la platine affiche la plus proche. Avec MASTER TEMPO activé, rien ne change.
 
 ## Sur la platine : le menu RX3 TOOLKIT
 

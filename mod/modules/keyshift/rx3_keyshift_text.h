@@ -75,6 +75,13 @@ static uint16_t *keyshift_put_signed(uint16_t *out, int value)
     return out;
 }
 
+/* The name the player gives a key on its classic setting: Am, F#m, Bb. */
+static uint16_t *keyshift_put_key(uint16_t *out, int index)
+{
+    for (const char *name = rx3_camelot_classic[index]; *name; name++) *out++ = (uint16_t)*name;
+    return out;
+}
+
 static uint16_t *keyshift_put_camelot(uint16_t *out, int index)
 {
     unsigned int number = (unsigned int)index / 2u + 1u;
@@ -90,7 +97,7 @@ static uint16_t *keyshift_put_camelot(uint16_t *out, int index)
    short. */
 #include "../core/api/rx3_harmony.h"
 
-/* `marked`: the tempo sits between two keys (Heard key), shown as "8A~". */
+/* `marked`: the tempo sits between two keys (Heard key), shown as "Am~". */
 static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
                                    int semitones, int marked)
 {
@@ -100,7 +107,7 @@ static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
         if (control != 1u) {
             out=keyshift_put_signed(out,control == 0u ? -1 : 1);
         } else if (track_key >= 0 && track_key < 24) {
-            out=keyshift_put_camelot(out,current);
+            out=keyshift_put_key(out,current);
             if (marked) *out++='~';
             if (semitones) {
                 *out++=' '; *out++='(';
