@@ -21,6 +21,7 @@
 #include "rx3_pad_strip.h"
 #include "rx3_beatfx_look.h"
 #include "rx3_pad_titles.h"
+#include "rx3_screen_titles.h"
 #include "rx3_pad_widgets.h"
 
 /* What is under the finger, and whether it is still under it. */
@@ -50,12 +51,11 @@ static uint32_t pad_colour_rgb888(unsigned int rgb)
     return (r << 16) | (g << 8) | b;
 }
 
-/* A row that names no colour is neutral: the face of the strips' buttons, and
-   the grey the player lights a cell with. */
+/* A row that names no colour is neutral, like the tiles of a strip. */
 static uint32_t pad_neutral_face(int lit)
 {
-    if (lit) return rx3_image_is_light() ? 0xa5a5a5u : 0x636363u;
-    return rx3_strip_palettes[rx3_image_is_light() ? 1 : 0].slot;
+    const struct rx3_strip_palette *palette = &rx3_strip_palettes[rx3_image_is_light() ? 1 : 0];
+    return lit ? palette->lit : palette->slot;
 }
 static uint32_t pad_widget_colour(const struct rx3_pad_row *row,
                                  unsigned int deck, unsigned int widget)
@@ -83,9 +83,14 @@ static int pad_row_cells(const struct rx3_pad_row *row, unsigned int deck,
 
     for (i = 0; i < count; i++)
         weights[i] = row->widgets[i].weight;
-    if (row->strip)
+    if (row->strip) {
         /* Eleven pixels in from the left edge of either half, like the player's. */
-        return rx3_strip_cells(weights, (int)count, (int)deck * RX3_PAD_DECK_STRIDE + 11, cells);
+        origin = (int)deck * RX3_PAD_DECK_STRIDE + 11;
+        if (row->strip->tint) return rx3_strip_cells(weights, (int)count, origin, cells);
+        for (i = 0; i < count; i++)
+            weights[i] = pad_widget_kind(row, deck, i) == RX3_PAD_STEPPER ? 3 : 1;
+        return rx3_strip_tiles(weights, (int)count, origin, cells);
+    }
     if (row->scope == RX3_PAD_SCOPE_SCREEN) {
         origin = RX3_PAD_SCREEN_ORIGIN;
         span = RX3_PAD_SCREEN_SPAN;
@@ -330,31 +335,6 @@ static const uint8_t *pad_strip_lane(const struct rx3_pad_strip *strip, unsigned
     return strip_lanes[deck].known[widget] ? strip_peaks[deck][widget] : 0;
 }
 
-/* The colours of a part from its row's part_colour(). A stepper's ends are the
-   same whatever they lead to, and only their note is coloured; an end the value
-   cannot move past is grey. Without a colour a button is neutral. */
-static void pad_strip_colour(const struct rx3_pad_row *row, unsigned int deck, unsigned int widget,
-                             unsigned int part, int light, struct rx3_strip_cell *cell)
-{
-    const struct rx3_strip_palette *palette = &rx3_strip_palettes[light];
-    uint16_t semantic = row->part_colour ? row->part_colour(deck, widget, part) : 0u;
-    uint32_t colour = pad_colour_rgb888(semantic);
-
-    cell->on = 1;
-    cell->colour = semantic ? rx3_strip_edge(colour, light) : palette->plain;
-    cell->edge = palette->plain;
-    cell->face = palette->slot;
-    if (pad_widget_kind(row, deck, widget) != RX3_PAD_STEPPER || part == 1u) {
-        if (semantic) {
-            cell->edge = cell->colour;
-            cell->face = rx3_strip_face(colour, light);
-        }
-        return;
-    }
-    int range = 0, value = row->strip->travel ? row->strip->travel(deck, widget, &range) : 0;
-    cell->on = !(range > 0 && (part ? value >= range : value <= -range));
-}
-
 /* Everything the picture needs to know of one part, its box aside. */
 static void pad_strip_cell(const struct rx3_pad_row *row, unsigned int deck, unsigned int widget,
                            unsigned int part, int light, struct rx3_strip_cell *cell)
@@ -369,15 +349,18 @@ static void pad_strip_cell(const struct rx3_pad_row *row, unsigned int deck, uns
     cell->plain = kind == RX3_PAD_STATUS || (strip->tint && !tint);
     cell->pressed = mine && pad_press_inside;
     cell->level = 100u;
-    if (cell->plain) return;
-    if (tint) {
-        cell->on = row->is_on && row->is_on(deck, widget, part);
-        cell->colour = tint->wave;
-        cell->edge = tint->edge[light];
-        cell->face = tint->face[light];
-    } else {
-        pad_strip_colour(row, deck, widget, part, light, cell);
+    if (cell->plain && strip->tint) return;
+    cell->on = row->is_on && row->is_on(deck, widget, part);
+    if (!strip->tint) {
+        int range = 0, value = strip->travel ? strip->travel(deck, widget, &range) : 0;
+        cell->idle = kind == RX3_PAD_STEPPER && range > 0 &&
+            (part == 2u ? value >= range : !part && value <= -range);
+        if (strip->note && !cell->plain) cell->note = strip->note(deck, widget, part);
+        return;
     }
+    cell->colour = tint->wave;
+    cell->edge = tint->edge[light];
+    cell->face = tint->face[light];
     if (kind == RX3_PAD_TOGGLE_SLIDER) {
         unsigned int maximum = row->slider_max ? row->slider_max(deck, widget) : 100u;
         unsigned int value = row->slider_get(deck, widget);
@@ -385,9 +368,6 @@ static void pad_strip_cell(const struct rx3_pad_row *row, unsigned int deck, uns
         cell->gauge = (mine && pad_drag_active) ||
             (row->slider_visible && row->slider_visible(deck, widget));
     }
-    if (strip->note) cell->note = strip->note(deck, widget, part);
-    if (kind == RX3_PAD_STEPPER && part == 1u && strip->travel)
-        cell->value = strip->travel(deck, widget, &cell->range);
 }
 
 static int pad_strip_paint(void *render, const void *model, uint8_t window,
@@ -395,7 +375,7 @@ static int pad_strip_paint(void *render, const void *model, uint8_t window,
 {
     static unsigned int turn[2];
     struct rx3_pad_cell cells[RX3_PAD_CELL_MAX], parts[3];
-    struct rx3_strip_view view = {.title = row->strip->title, .playhead = -1};
+    struct rx3_strip_view view = {.title = row->strip->title, .tiles = !row->strip->tint, .playhead = -1};
     uint16_t box[4];
 
     memcpy(box, (const uint8_t *)model + 0x18u, sizeof(box));
@@ -452,11 +432,14 @@ int pad_row_covers(const struct rx3_pad_row *row, int y)
 }
 
 /* The player's own pages of the row: BEAT FX as the strips look, and the two
-   white titles in the grey of the others. */
+   white titles in the grey of the others. And three titles of whole screens. */
 void pad_native_look(uint8_t *table)
 {
     rx3_image_retouch(table, RX3_TITLE_JUMP_2, RX3_TITLE_JUMP_2, rx3_title_retouch);
     rx3_image_retouch(table, RX3_TITLE_LOOP_2, RX3_TITLE_LOOP_2, rx3_title_retouch);
+    rx3_image_retouch(table, RX3_SCREEN_TITLE_UTILITY, RX3_SCREEN_TITLE_UTILITY, rx3_screen_title_retouch);
+    rx3_image_retouch(table, RX3_SCREEN_TITLE_SHORTCUT, RX3_SCREEN_TITLE_SHORTCUT, rx3_screen_title_retouch);
+    rx3_image_retouch(table, RX3_SCREEN_TITLE_SOURCE, RX3_SCREEN_TITLE_SOURCE, rx3_screen_title_retouch);
     rx3_image_retouch(table, RX3_BEATFX_BANK_TITLE, RX3_BEATFX_BANK_TITLE, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_XPAD_FIRST, RX3_BEATFX_XPAD_GROUND, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_CELL_FIRST, RX3_BEATFX_XPAD_TITLE, rx3_beatfx_retouch);
@@ -514,10 +497,7 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
         for (part = 0; part < parts_count; part++) {
             unsigned int ink = pad_part_ink(row, deck, (unsigned int)i,
                                             (unsigned int)part);
-            uint16_t semantic = row->part_colour ?
-                row->part_colour(deck,(unsigned int)i,(unsigned int)part) : 0u;
-            uint32_t accent = semantic ? pad_colour_rgb888(semantic) :
-                pad_widget_colour(row,deck,(unsigned int)i);
+            uint32_t accent = pad_widget_colour(row,deck,(unsigned int)i);
             int outlined=kind == RX3_PAD_OUTLINE_BUTTON;
             int step_action=kind == RX3_PAD_STEPPER && part != 1;
             int neutral=outlined || step_action;
@@ -526,13 +506,13 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
             unsigned int caption_ink = neutral || kind == RX3_PAD_TOGGLE_SLIDER ||
                 kind == RX3_PAD_STEPPER || row->scope == RX3_PAD_SCOPE_SCREEN ||
                 ink != RX3_PAD_INK_INACTIVE ? RX3_PAD_INK_PRESSED : RX3_PAD_INK_INACTIVE;
-            uint32_t face=!neutral && (semantic || ink!=RX3_PAD_INK_INACTIVE)
+            uint32_t face=!neutral && ink!=RX3_PAD_INK_INACTIVE
                 ? accent : pad_atlas_ground_colour(caption_ink);
-            if (!neutral && (semantic || ink!=RX3_PAD_INK_INACTIVE)) caption_ink=pad_face_ink(face);
+            if (!neutral && ink!=RX3_PAD_INK_INACTIVE) caption_ink=pad_face_ink(face);
             uint32_t edge=accent;
-            /* Pale Camelot colours need a darker contour on a light canvas. */
+            /* Pale colours need a darker contour on a light canvas. */
             if (rx3_image_is_light() && neutral) edge=(accent & 0xfefefeu) >> 1;
-            if (!row->colour && !semantic) {
+            if (!row->colour) {
                 face=pad_neutral_face(ink!=RX3_PAD_INK_INACTIVE);
                 edge=rx3_strip_palettes[rx3_image_is_light() ? 1 : 0].head;
                 caption_ink=RX3_PAD_INK_PRESSED;
@@ -540,13 +520,12 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
             unsigned int border=outlined ? (pressed ? 3u : 2u) : 1u;
             pad_fill(render,model,window,deck,parts[part].x1,RX3_PAD_CTRL_TOP,
                      parts[part].x2,RX3_PAD_CTRL_BOTTOM,
-                     outlined || pressed || (semantic && ink == RX3_PAD_INK_SELECTED)
-                         ? edge : pad_frame_colour());
+                     outlined || pressed ? edge : pad_frame_colour());
             pad_fill(render,model,window,deck,parts[part].x1+(int)border,RX3_PAD_CTRL_TOP+(int)border,
                      parts[part].x2-(int)border,RX3_PAD_CTRL_BOTTOM-(int)border,face);
-            if(!outlined && (semantic || (row->colour && !step_action && ink!=RX3_PAD_INK_INACTIVE)))
+            if(!neutral && row->colour && ink!=RX3_PAD_INK_INACTIVE)
                 pad_fill(render,model,window,deck,parts[part].x1+PAD_INSET,RX3_PAD_CTRL_BOTTOM-3,
-                         parts[part].x2-PAD_INSET,RX3_PAD_CTRL_BOTTOM-1,step_action ? edge : accent);
+                         parts[part].x2-PAD_INSET,RX3_PAD_CTRL_BOTTOM-1,accent);
             pad_draw_caption(render, model, window, deck, parts[part],
                              row->caption ? row->caption(deck, (unsigned int)i,
                                                          (unsigned int)part) : 0,

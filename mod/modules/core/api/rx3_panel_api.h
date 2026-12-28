@@ -39,12 +39,14 @@ struct rx3_pad_tabs {
     const char *native_selected;
 };
 
-/* The strip: a row's second look. A ruled title, a thin outlined button per
- * control and, under each, a lane: the whole track as that control hears it, a
- * line of text or a scale. The core owns every size and draws the position; the
- * row supplies what only it knows. A strip is per deck, both rows of a control
- * answer the finger, and a widget whose kind is RX3_PAD_STATUS is written on a
- * plain plate with no lane.
+/* The strip: a row's second look, under a ruled title. With tint() it has a
+ * thin outlined button per control and, under each, a lane: the whole track as
+ * that control hears it. Without it, it has tiles: the tall neutral cells of
+ * BEAT FX, all as wide as each other, with a caption and a note under it. A
+ * tile with is_on() is lit. The core owns every size and draws the position;
+ * the row supplies what only it knows. A strip is per deck, the whole height of
+ * a control answers the finger, and a widget whose kind is RX3_PAD_STATUS is
+ * its caption alone.
  */
 struct rx3_pad_tint {
     uint32_t wave;                      /* RGB888, the same in both themes */
@@ -52,8 +54,6 @@ struct rx3_pad_tint {
 };
 struct rx3_pad_strip {
     const uint16_t *title;
-    /* Null for a row that colours its parts with part_colour(): the core makes
-       both themes from it, and leaves the ends of a stepper neutral. */
     const struct rx3_pad_tint *(*tint)(unsigned int deck, unsigned int widget);
     /* A new value whenever peaks() would answer differently, 0 for no lanes. */
     unsigned int (*revision)(unsigned int deck);
@@ -62,12 +62,10 @@ struct rx3_pad_strip {
     int (*peaks)(unsigned int deck, unsigned int widget, uint8_t *out, unsigned int columns);
     /* The slice being played, 0 to columns-1, or -1. Any thread, no waiting. */
     int (*playhead)(unsigned int deck, unsigned int columns);
-    /* Optional: what a part leads to, written in its lane in its own colour.
-       Null leaves the lane empty. */
+    /* Tiles, optional: the second line of a part, or null for none. */
     const uint16_t *(*note)(unsigned int deck, unsigned int widget, unsigned int part);
-    /* Optional, for a stepper: its value, and in `range` how far it goes either
-       way. A scale under the value shows it, and an end that has nowhere left
-       to go turns grey. */
+    /* Tiles, optional, for a stepper: its value, and in `range` how far it goes
+       either way. An end that has nowhere left to go turns grey. */
     int (*travel)(unsigned int deck, unsigned int widget, int *range);
 };
 
@@ -112,9 +110,6 @@ struct rx3_pad_row {
     uint16_t (*colour)(unsigned int deck, unsigned int widget);
     /* Hybrid controls show a track during a drag and while this returns true. */
     int (*slider_visible)(unsigned int deck, unsigned int widget);
-    /* Optional per-part semantic RGB565 accent, independent of selection.
-       Zero means no semantic colour (unknown value or unavailable choice). */
-    uint16_t (*part_colour)(unsigned int deck, unsigned int widget, unsigned int part);
     /* Optional, on the input or render thread: 1 when this row becomes the
        visible panel, 0 whenever the core leaves or bypasses it. Calls with
        0 can repeat. Panel 3 replaces the native STATUS tab. */

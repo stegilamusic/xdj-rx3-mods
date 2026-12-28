@@ -54,6 +54,28 @@ FLAGS = ('-Wno-unused-function', '-Wno-unused-variable')
 class ThemeTextTests(unittest.TestCase):
     run_units = harness.FrameworkTests.run_units
 
+    def test_only_the_notices_are_asked_for_a_colour(self):
+        self.run_units(r'''
+#include "core/services/rx3_text.c"
+static unsigned asked;
+static unsigned int ink(unsigned int native) { asked++; return native ^ 0xffffffu; }
+static unsigned int same(const struct rx3_text_draw *draw) { return draw->native_colour; }
+static const struct rx3_text_policy plain = {.colour = same}, notices = {.colour = same, .notice = ink};
+static const char owner = 0;
+int main(void) {
+    static const unsigned long writers[] = {0x00194d38, 0x001954a4, 0x00286814, 0x002b085c, 0x00285698};
+    assert(rx3_text_notice(writers[0], 0xffffff) == 0xffffff);
+    assert(rx3_text_owned.claim(&owner, &notices));
+    for (unsigned i = 0; i < 5; i++) assert(rx3_text_notice(writers[i], 0xffffff) == 0);
+    /* Whoever else writes with the same call keeps its colour. */
+    assert(rx3_text_notice(writers[0] + 4, 0xff0000) == 0xff0000 && rx3_text_notice(0, 0) == 0 && asked == 5);
+    rx3_text_owned.release(&owner);
+    assert(rx3_text_notice(writers[0], 0xffffff) == 0xffffff);
+    assert(rx3_text_owned.claim(&owner, &plain) && rx3_text_notice(writers[1], 7) == 7 && asked == 5);
+    return 0;
+}
+''', [], FLAGS)
+
     def test_every_style_reads_on_the_light_ground(self):
         self.run_units(THEME + r'''
 int main(void) {

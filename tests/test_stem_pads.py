@@ -15,7 +15,7 @@ from app.ui.bridge import Bridge
 
 class StemPadsTests(unittest.TestCase):
     def test_setting_is_data_and_reaches_the_drive(self):
-        self.assertEqual(stem_pads.settings(), {'stems.pads': 'bottom'})
+        self.assertEqual(stem_pads.settings(), {'stems.pads': 'echo'})
         for value in (None, True, 0, 'top', 'echo ', '$(id)'):
             with self.assertRaises(LocalizedError): stem_pads.settings(value)
         result = SimpleNamespace(output='autoexec.bin', size=1, sha256='x', patches=('stems',))
@@ -24,8 +24,8 @@ class StemPadsTests(unittest.TestCase):
             with patch('app.ui.bridge.build_module.build_runtime', return_value=result), \
                     patch.object(bridge, '_settle'):
                 bridge._build('1.19', ['stems'], pathlib.Path('key'), pathlib.Path(drive), None,
-                              build.Cancellation(), stem_pads='echo')
-            self.assertIn('stems.pads = echo\n',
+                              build.Cancellation(), stem_pads='bottom')
+            self.assertIn('stems.pads = bottom\n',
                           (pathlib.Path(drive) / 'RX3_RUNTIME' / 'settings.cfg').read_text())
 
     def test_manifest_and_app_offer_the_same_layouts(self):

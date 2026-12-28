@@ -90,7 +90,7 @@ int main(void) {
         constants = ['PCM_LOAD','SET_BEATFX_STORAGE','ON_KEY_HOT_CUE',
                      'ON_KEY_BEAT_LOOP','ON_KEY_SLIP_LOOP','ON_KEY_BEAT_JUMP',
                      'BEATFX_XPAD_CTOR','PAL_DRAW_TEXT','PAL_DRAW_IMAGE',
-                     'PAL_DRAW_RECTANGLE','SOLVE_TOUCH','AUDIO_START']
+                     'PAL_DRAW_RECTANGLE','GR_DRAW_WSTRING','SOLVE_TOUCH','AUDIO_START']
         decl += [f'#define {name} {i+1}' for i,name in enumerate(constants)]
         self.run_c('''
 #include <stdlib.h>

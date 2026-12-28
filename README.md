@@ -61,7 +61,7 @@ The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **
 
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
 - **SHIFT + SLIP LOOP** opens STEMS and gives it that deck's pads: **1** VOCAL (green), **2** INST (red), **3** DRUMS (blue). Any pad mode button gives them back, and SLIP LOOP alone keeps its eight loops.
-- For an echo out, set **STEM PADS** to **CUT 1-3 + ECHO 5-7** in the app or in **MENU (UTILITY)**. Pads **5** to **7** then cut a part with a one-beat echo that fades out in time.
+- **Echo out**: the pad under each part, **5** to **7**, cuts it with a one-beat echo that fades out in time. The pad above brings it back. **STEM PADS**, in the app or in **MENU (UTILITY)**, can leave pads 1 to 3 alone.
 - The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it turns to one solid colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
 - If a track's stems cannot be loaded, the panel shows **STEMS ERR** and the track plays normally ([why](#faq)).
@@ -98,9 +98,10 @@ The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at
 
 The RX3 shows each track's key. Now it can change it, and find the shift that fits.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: deck 1 in F#m with KEY SYNC -1 offered next to its key, deck 2 in Fm as MASTER. Under each button, the key it leads to."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="The KEY panel on both decks: -1, the current key, lit, with its shift under it, and +1. On the deck that is not MASTER, KEY SYNC. Under each button, the key it leads to."></p>
 
 - **Key Shift**: tap **KEY**, then **-1** / **+1** to move a deck by semitones, up to 12 either way. Under each button you read the key it leads to, as a note: Am, F#m, Bb. Tap the key in the middle to go back to the original key.
+- **On the pads**: **SHIFT + BEAT JUMP** opens KEY and gives it that deck's pads: **1** is -1, **2** the original key, **3** is +1 and **4** KEY SYNC. Any pad mode button gives them back, and BEAT JUMP alone keeps its jumps.
 - **Key Sync**: on the deck that is not MASTER, a **KEY SYNC** button offers the smallest shift that puts it in key with the MASTER deck. 
 - **Enhanced Key Match**: on top of the RX3's green matches (Traffic Light), BROWSE can mark other shifts that might work (experimental). For example, Energy Boost moves on the Camelot wheel: +2 yellow, +7 orange, +4 red.
 - **Heard key** *(optional)*: with MASTER TEMPO off, the deck shows the key you actually hear as you move the TEMPO fader. A "~" means you sit between two keys.

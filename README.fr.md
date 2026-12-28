@@ -41,7 +41,7 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 
 - Touchez **STEMS** sur l'écran. Touchez une partie pour la couper, touchez-la de nouveau pour la rétablir. Maintenez une partie et faites-la glisser pour doser son niveau.
 - **SHIFT + SLIP LOOP** ouvre STEMS et lui donne les pads de cette platine : **1** VOCAL (vert), **2** INST (rouge), **3** DRUMS (bleu). N'importe quel bouton de mode de pad les rend, et SLIP LOOP seul garde ses huit boucles.
-- Pour sortir une partie en écho, réglez **Pads des stems** sur **Couper sur 1 à 3, écho sur 5 à 7** dans l'app. Dans **MENU (UTILITY)**, le réglage est **STEM PADS** sur **CUT 1-3 + ECHO 5-7**. Les pads **5** à **7** coupent alors une partie avec un écho d'un temps qui s'éteint en rythme.
+- **Echo out** : le pad sous chaque partie, de **5** à **7**, la coupe avec un écho d'un temps qui s'éteint en rythme. Le pad du dessus la rétablit. Pour garder seulement les pads 1 à 3, utilisez **Pads des stems** dans l'app, ou **STEM PADS** dans **MENU (UTILITY)**.
 - Les waveforms Blue, RGB et 3Band suivent les parties actives.
 - Un morceau sans stems affiche **NO STEMS** et garde ses pads habituels. Morceaux préparés et morceaux ordinaires peuvent cohabiter sur la clé.
 - Si les stems d'un morceau ne peuvent pas être chargés, le panneau affiche **STEMS ERR** et le morceau joue normalement ([pourquoi](#faq)).
@@ -52,9 +52,10 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 
 Le RX3 affiche la tonalité de chaque morceau. Il peut maintenant la changer, et trouver la transposition qui tombe juste.
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : le deck 1 en F#m avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en Fm comme MASTER. Sous chaque bouton, la tonalité où il mène."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Le panneau KEY sur les deux decks : -1, la tonalité actuelle, allumée, avec sa transposition en dessous, et +1. Sur le deck qui n'est pas MASTER, KEY SYNC. Sous chaque bouton, la tonalité où il mène."></p>
 
 - **Key Shift** : touchez **KEY**, puis **-1** / **+1** pour transposer un deck par demi-tons, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène, par sa note : Am, F#m, Bb. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
+- **Avec les pads** : **SHIFT + BEAT JUMP** ouvre KEY et lui donne les pads de cette platine : **1** pour -1, **2** pour la tonalité d'origine, **3** pour +1 et **4** pour KEY SYNC. N'importe quel bouton de mode de pad les rend, et BEAT JUMP seul garde ses sauts.
 - **Key Sync** : sur le deck qui n'est pas MASTER, un bouton **KEY SYNC** propose la plus petite transposition qui l'accorde avec le deck MASTER.
 - **Key Match amélioré** : en plus des correspondances vertes du RX3, BROWSE signale aussi d'autres enchaînements possibles (expérimental). Par exemple, les déplacements Energy Boost sur la roue Camelot : +2 en jaune, +7 en orange, +4 en rouge.
 - **Tonalité réelle** *(optionnel)* : MASTER TEMPO désactivé, la platine affiche la tonalité que vous entendez vraiment quand vous bougez le fader TEMPO. Un "~" signifie que vous êtes entre deux tonalités.

@@ -5,8 +5,8 @@
     "fr": "Stems"
   },
   "description": {
-    "en": "Mute or enable each stem on screen or with the pads, after SHIFT + SLIP LOOP. The waveform follows active stems when available.\nPrepare your tracks on the app’s Stems screen.",
-    "fr": "Coupez ou activez chaque stem à l’écran ou avec les pads, après SHIFT + SLIP LOOP. La forme d’onde suit les stems actifs lorsqu’elle est disponible.\nPréparez vos morceaux dans l’écran Stems de l’application."
+    "en": "Mute or enable each stem on screen or with the pads, after SHIFT + SLIP LOOP: pads 1 to 3 cut a stem, and the pad below it cuts it with an echo out. The waveform follows active stems when available.\nPrepare your tracks on the app’s Stems screen.",
+    "fr": "Coupez ou activez chaque stem à l’écran ou avec les pads, après SHIFT + SLIP LOOP : les pads 1 à 3 coupent un stem, et le pad du dessous le coupe avec un écho. La forme d’onde suit les stems actifs lorsqu’elle est disponible.\nPréparez vos morceaux dans l’écran Stems de l’application."
   },
   "firmwares": [
     "1.19",
@@ -26,12 +26,12 @@
       "live": false,
       "choices": [
         [
-          "bottom",
-          "CUT 1-3"
-        ],
-        [
           "echo",
           "CUT 1-3 + ECHO 5-7"
+        ],
+        [
+          "bottom",
+          "CUT 1-3"
         ]
       ]
     }

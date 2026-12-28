@@ -90,14 +90,14 @@ static const uint16_t *caption(unsigned d, unsigned w, unsigned p) { (void)d; (v
 static void fire(unsigned d, unsigned w, unsigned p) { (void)d; fired_widget = (int)w; fired_part = (int)p; }
 static unsigned kind(unsigned d, unsigned w) { (void)d; return !w ? RX3_PAD_STEPPER : status ? RX3_PAD_STATUS : RX3_PAD_OUTLINE_BUTTON; }
 static unsigned count_live(unsigned d) { (void)d; return (unsigned)live; }
-static uint16_t colour(unsigned d, unsigned w, unsigned p) { (void)d; return w ? 0x07e0 : p == 0 ? 0xf800 : p == 1 ? 0xffe0 : 0x001f; }
-static const uint16_t *note(unsigned d, unsigned w, unsigned p) { (void)d; return !w && p == 1 ? 0 : word; }
-static int travel(unsigned d, unsigned w, int *range) { (void)d; (void)w; *range = 12; return value; }
+static int is_on(unsigned d, unsigned w, unsigned p) { (void)d; return !w && p == 1; }
+static const uint16_t *note(unsigned d, unsigned w, unsigned p) { (void)d; return w ? 0 : (p == 0 && value == -12) || (p == 2 && value == 12) ? 0 : word; }
+static int travel(unsigned d, unsigned w, int *range) { (void)d; *range = w ? 0 : 12; return value; }
 static const uint16_t name[] = {'K','E','Y',0};
 static const struct rx3_pad_strip strip = {.title = name, .note = note, .travel = travel};
 static const struct rx3_pad_widget widgets[2] = {{RX3_PAD_STEPPER, 2}, {RX3_PAD_BUTTON, 1}};
 static const struct rx3_pad_row row = {.panel_id = 1, .scope = RX3_PAD_SCOPE_DECK, .count = 2, .widgets = widgets,
-    .live_count = count_live, .caption = caption, .fire = fire, .kind = kind, .part_colour = colour, .strip = &strip};
+    .live_count = count_live, .caption = caption, .is_on = is_on, .fire = fire, .kind = kind, .strip = &strip};
 static void paint(unsigned deck) {
     uint8_t model[0x54] = {0};
     uint16_t box[4] = {(uint16_t)(deck ? 0 : 10), 495, (uint16_t)(deck ? 630 : 640), 575};
@@ -241,47 +241,63 @@ int main(void) {
 }
 ''', [], FLAGS)
 
-    def test_a_lane_holds_a_line_of_text_or_a_scale(self):
+    def test_a_tile_has_two_lines_and_is_lit_whole(self):
         self.run_units(STRIP + r'''
 int main(void) {
-    static const uint16_t key[] = {'F','#','m','~',0};
-    for (int light = 0; light < 2; light++) for (int value = -12; value <= 12; value += 3) {
+    static const uint16_t key[] = {'F','#','m','~',0}, step[] = {'+','1',0};
+    static const unsigned char three[] = {3}, four[] = {3, 1};
+    for (int half = 0; half < 2; half++) for (int light = 0; light < 2; light++) {
         const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
-        setup(1); view.light = light;
-        for (int i = 0; i < 3; i++) view.cells[i].peaks = 0;
-        view.cells[0].note = key; view.cells[2].note = key;
-        view.cells[1].range = 12; view.cells[1].value = value; draw();
-        /* Text in the part's own colour, in the middle of the lane. */
-        struct rx3_pad_cell c = cells[0]; int middle = (c.x1 + c.x2) / 2;
-        assert(inside(c.x1, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN) > 15);
-        assert(!inside(c.x1, middle - 24, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN));
-        assert(!inside(middle + 24, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, GREEN));
-        /* A mark at the value, a bar to it from the middle, on that side only. */
-        c = cells[1]; middle = c.x1 + (c.x2 - c.x1 + 1) / 2;
-        int step = (c.x2 - c.x1 + 1 - 20) / 24, mark = middle + value * step;
-        for (int y = 0; y < RX3_STRIP_CELL_H; y++)
-            assert(at(mark - 1, RX3_STRIP_LANE_Y + y) == rx3_canvas_pack(p->head) &&
-                   at(mark, RX3_STRIP_LANE_Y + y) == rx3_canvas_pack(p->head));
-        int before = inside(c.x1, middle - 2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, RED);
-        int after = inside(middle + 1, c.x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, RED);
-        assert(!!before == (value < 0) && !!after == (value > 0));
-        assert(mark - 1 > c.x1 && mark < c.x2);
-        /* The ticks are as far on one side as on the other. */
-        if (!value) for (int x = 2; x < 140 && middle + x <= c.x2; x++)
-            assert(at(middle - x, RX3_STRIP_LANE_Y + 9) == at(middle + x, RX3_STRIP_LANE_Y + 9));
+        setup(half ? 11 : 1); view.light = light; view.tiles = 1;
+        for (int i = 0; i < 3; i++) view.cells[i] = (struct rx3_strip_cell){.label = i == 1 ? key : step, .note = key};
+        view.cells[1].on = 1; view.cells[2].idle = 1; view.cells[2].note = 0; draw();
+        for (int i = 0; i < 3; i++) {
+            struct rx3_pad_cell c = cells[i]; int middle = (c.x1 + c.x2) / 2, bottom = RX3_STRIP_TILE_Y + RX3_STRIP_TILE_H - 1;
+            uint32_t ground = i == 1 ? p->lit : p->slot, frame = i == 1 ? p->head : p->slot;
+            /* Its own columns and rows, no more; only what is on has a frame. */
+            for (int x = c.x1; x <= c.x2; x++)
+                assert(at(x, RX3_STRIP_TILE_Y) == rx3_canvas_pack(frame) && at(x, bottom) == rx3_canvas_pack(frame) &&
+                       at(x, RX3_STRIP_TILE_Y - 1) == rx3_canvas_pack(p->ground) && at(x, bottom + 1) == rx3_canvas_pack(p->ground));
+            assert(at(c.x1 + 2, RX3_STRIP_TILE_Y + 2) == rx3_canvas_pack(ground));
+            /* The name over the note, both in the middle. One line alone stands in the middle of the tile. */
+            uint32_t ink = i == 2 ? p->faint : p->head;
+            int name = RX3_STRIP_TILE_Y + RX3_STRIP_TILE_NAME, note = RX3_STRIP_TILE_Y + RX3_STRIP_TILE_NOTE;
+            if (i == 2) name = RX3_STRIP_TILE_Y + ((RX3_STRIP_TILE_H - 16) >> 1);
+            assert(inside(middle - 40, middle + 40, name, name + 15, ink) > 20);
+            assert(!inside(c.x1 + 1, middle - 41, name, name + 15, ink) && !inside(middle + 41, c.x2 - 1, name, name + 15, ink));
+            if (i < 2) assert(inside(middle - 40, middle + 40, note, note + 10, i ? p->head : p->plain) > 10);
+            else assert(!inside(c.x1, c.x2, name + 17, bottom, p->plain) && !inside(c.x1, c.x2, name + 17, bottom, p->faint));
+            /* Neutral greys, nothing else. */
+            for (int x = c.x1; x <= c.x2; x++) for (int y = RX3_STRIP_TILE_Y; y <= bottom; y++) {
+                uint16_t v = at(x, y); int r = v >> 11, g = v >> 5 & 63, b = v & 31;
+                assert(r == b && g / 2 - r <= 1 && r - g / 2 <= 1);
+            }
+        }
+        /* Held, a tile lights without a frame; one with nothing to do does not. */
+        view.cells[0].pressed = view.cells[2].pressed = 1; draw();
+        assert(at(cells[0].x1 + 2, RX3_STRIP_TILE_Y + 2) == rx3_canvas_pack(p->lit) && at(cells[0].x1, RX3_STRIP_TILE_Y) == rx3_canvas_pack(p->lit));
+        assert(at(cells[2].x1 + 2, RX3_STRIP_TILE_Y + 2) == rx3_canvas_pack(p->slot));
+        /* A stepper alone, or beside a button: every tile as wide as the next. */
+        struct rx3_pad_cell whole[2], parts[3];
+        assert(rx3_strip_tiles(three, 1, view.origin, whole) == 1); rx3_strip_stepper(whole[0], parts);
+        assert(parts[0].x1 == view.origin && parts[2].x2 == view.origin + RX3_STRIP_SPAN - 1);
+        assert(rx3_strip_tiles(four, 2, view.origin, whole) == 2); rx3_strip_stepper(whole[0], parts);
+        int last = whole[1].x2 - whole[1].x1;
+        for (int i = 0; i < 3; i++) assert(parts[i].x2 - parts[i].x1 - last <= 1 && last - (parts[i].x2 - parts[i].x1) <= 1);
+        assert(whole[1].x1 - parts[2].x2 == RX3_STRIP_GAP + 1 && whole[1].x2 == view.origin + RX3_STRIP_SPAN - 1);
     }
     return 0;
 }
 ''', [], FLAGS)
 
-    def test_a_stepper_is_drawn_where_it_is_touched(self):
+    def test_a_tile_is_drawn_where_it_is_touched(self):
         self.run_units(ROW + r'''
 int main(void) {
     for (unsigned deck = 0; deck < 2; deck++) for (live = 1; live <= 2; live++) for (light = 0; light < 2; light++) {
         const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
-        const int left = deck ? 640 : 10;
+        const int left = deck ? 640 : 10, top = RX3_STRIP_TILE_Y, middle = top + 3;
         value = 0; paint(deck);
-        /* What answers a finger: every column between two parts belongs to nobody. */
+        /* What answers a finger: every column between two tiles belongs to nobody. */
         int from[4], to[4], found = 0, last = -1;
         for (int x = 0; x < 640; x++) {
             int here = -1;
@@ -292,33 +308,32 @@ int main(void) {
         assert(found == (live == 1 ? 3 : 4) && last == -1);
         assert(from[0] == 11 && to[found - 1] == 629);                 /* like the player's own cells */
         for (int i = 1; i < found; i++) assert(from[i] - to[i - 1] == RX3_STRIP_GAP + 1);
-        assert(to[1] - from[1] > (to[0] - from[0]) * 19 / 10 && to[2] - from[2] - (to[0] - from[0]) <= 1);
-        /* And what is drawn: an outline on exactly those columns, both rows. */
+        for (int i = 1; i < found; i++) assert((to[i] - from[i]) - (to[0] - from[0]) <= 1 && (to[0] - from[0]) - (to[i] - from[i]) <= 1);
+        /* And what is drawn: a tile on exactly those columns. */
         for (int i = 0; i < found; i++) {
             int a = from[i] + (int)deck * 640 - left, b = to[i] + (int)deck * 640 - left;
-            uint32_t ends[] = {0xff0000u, 0xffff00u, 0x0000ffu, 0x00ff00u};
-            uint32_t mine = rx3_strip_edge(ends[i], light), edge = i == 0 || i == 2 ? p->plain : mine;
-            assert(inside(a, b, RX3_STRIP_KEY_Y, RX3_STRIP_KEY_Y, edge) == b - a + 1);
-            assert(shown[RX3_STRIP_KEY_Y * 630 + a - 1] == rx3_canvas_pack(p->ground));
-            assert(inside(a, b, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y, p->slot) >= b - a - 1);
-            /* The key an end leads to, in that key's colour. */
-            if (i != 1) assert(inside(a, b, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, mine) > 5);
+            assert(inside(a, b, top, top, i == 1 ? p->head : p->slot) == b - a + 1);
+            assert(shown[top * 630 + a - 1] == rx3_canvas_pack(p->ground));
+            assert(shown[middle * 630 + a + 3] == rx3_canvas_pack(i == 1 ? p->lit : p->slot));
         }
-        /* Both rows of a control, and the space between them. */
-        assert(pad_row_covers(&row, 495 + RX3_STRIP_KEY_Y) && pad_row_covers(&row, 495 + RX3_STRIP_LANE_Y + 19));
+        /* The whole height of a tile answers. */
+        assert(pad_row_covers(&row, 495 + top) && pad_row_covers(&row, 495 + top + RX3_STRIP_TILE_H - 1));
         assert(!pad_row_covers(&row, 495) && !pad_row_covers(&row, 584));
-        /* A press thickens the outline; an end with nowhere to go is grey. */
-        int a = 11 + (int)deck * 640 - left;
+        /* A press lights the tile; an end with nowhere to go stays dark, its name faint. */
+        int a = 11 + (int)deck * 640 - left, end = to[2] + (int)deck * 640 - left;
         assert(pad_row_touch(&row, deck, 40, 1u)); paint(deck);
-        assert(shown[(RX3_STRIP_KEY_Y + 1) * 630 + a + 40] == rx3_canvas_pack(p->plain));
+        assert(shown[middle * 630 + a + 3] == rx3_canvas_pack(p->lit));
         assert(pad_row_touch(&row, deck, 40, 0u));
-        value = -12; paint(deck);
-        assert(shown[RX3_STRIP_KEY_Y * 630 + a + 40] == rx3_canvas_pack(p->off));
-        assert(inside(to[2] - 20 + (int)deck * 640 - left, to[2] + (int)deck * 640 - left, RX3_STRIP_KEY_Y, RX3_STRIP_KEY_Y, p->plain) == 21);
+        value = -12; assert(pad_row_touch(&row, deck, 40, 1u)); paint(deck);
+        assert(shown[middle * 630 + a + 3] == rx3_canvas_pack(p->slot));
+        assert(inside(a, a + 60, top, top + 45, p->faint) + inside(a + 61, a + 140, top, top + 45, p->faint) > 15);
+        assert(!inside(a, a + 140, top, top + 45, p->head) && inside(end - 120, end, top, top + 45, p->head) > 15);
+        assert(pad_row_touch(&row, deck, 40, 0u));
     }
-    /* A status has a plate and no lane, and swallows the finger. */
-    light = 0; live = 2; status = 1; fired_widget = -1; paint(0);
-    assert(shown[(RX3_STRIP_LANE_Y + 10) * 630 + 560] == 0 && shown[RX3_STRIP_KEY_Y * 630 + 560] == rx3_canvas_pack(0x232323u));
+    /* A status is quieter, and swallows the finger. */
+    light = 0; live = 2; status = 1; value = 0; fired_widget = -1; paint(0);
+    assert(inside(480, 619, RX3_STRIP_TILE_Y, RX3_STRIP_TILE_Y + 45, rx3_strip_palettes[0].off) > 15);
+    assert(!inside(480, 619, RX3_STRIP_TILE_Y, RX3_STRIP_TILE_Y + 45, 0xffffffu));
     assert(pad_row_touch(&row, 0, 560, 1u) && pad_row_touch(&row, 0, 560, 0u) && fired_widget == -1);
     assert(!pad_row_moved(&row));
     return 0;

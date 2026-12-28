@@ -2,13 +2,16 @@
 #include "rx3_images.h"
 #include "rx3_hooks.h"
 #include "rx3_log.h"
-/* Three suggestion colours need five native states each. */
-#define IMAGE_LIMIT 24u
+/* Three suggestion colours need five native states each, the numbers of the
+   BEAT FX indicator ten. */
+#define IMAGE_LIMIT 34u
 #define IMAGE_FIRST 0x1700u
 #define IMAGE_PIXELS 1024u
 struct variant {
     const void *owner;
     unsigned int source, ready, bitmap_width, bitmap_height;
+    /* Another picture whose ground this one takes, one past its number. */
+    unsigned int beside;
     const void *source_base;
     uint32_t source_offset;
     uint16_t source_width, source_height;
@@ -35,7 +38,7 @@ static unsigned int register_recolour(const void *owner,unsigned int source,uint
         struct variant *v=&variants[i];
         if(v->owner) continue;
         v->source=source;v->from=from;v->to=to;v->ready=0;
-        v->bitmap_width=v->bitmap_height=0;
+        v->bitmap_width=v->bitmap_height=v->beside=0;
         __atomic_store_n(&v->owner,owner,__ATOMIC_SEQ_CST);
         return IMAGE_FIRST+i;
     }
@@ -50,7 +53,20 @@ unsigned int rx3_image_register_bitmap(const void *owner,unsigned int source,
         struct variant *v=&variants[i];
         if(v->owner) continue;
         v->source=source;v->bitmap_width=width;v->bitmap_height=height;
-        v->ready=0;memcpy(v->pixels,pixels,width*height*2u);
+        v->beside=0;v->ready=0;memcpy(v->pixels,pixels,width*height*2u);
+        __atomic_store_n(&v->owner,owner,__ATOMIC_SEQ_CST);
+        return IMAGE_FIRST+i;
+    }
+    return 0;
+}
+unsigned int rx3_image_register_ground(const void *owner,unsigned int source,unsigned int beside)
+{
+    if(!owner || source>=IMAGE_FIRST || beside>=IMAGE_FIRST || source==beside) return 0;
+    for(unsigned int i=0;i<IMAGE_LIMIT;i++) {
+        struct variant *v=&variants[i];
+        if(v->owner) continue;
+        v->source=source;v->beside=beside+1u;v->ready=0;
+        v->bitmap_width=v->bitmap_height=0;
         __atomic_store_n(&v->owner,owner,__ATOMIC_SEQ_CST);
         return IMAGE_FIRST+i;
     }
@@ -100,6 +116,13 @@ static void *resolve_frame(unsigned int slot,void *(*lookup)(unsigned int),const
     memcpy(record+0x20,&offset,4);memset(record+0x24,0,4);
     return record;
 }
+/* The first pixel of a picture is its ground. */
+static uint16_t picture_ground(const uint8_t *record,const void *base)
+{
+    uint32_t offset;
+    memcpy(&offset,record+0x20,4);
+    return *(const uint16_t *)((unsigned long)base+offset);
+}
 /* Firmware adapter calls on the serialized native rendering thread. Offsets
    always use the current image-table base, including after a theme change. */
 void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void *base)
@@ -119,6 +142,14 @@ void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void
        (source[0x18]!=1 && source[0x18]!=2)) return 0;
     memcpy(v->record,source,44);
     memcpy(&offset,source+0x20,4);
+    if(v->beside) {
+        /* The light copy of either picture may come after the other's. */
+        const uint8_t *beside=lookup(v->beside-1u);
+        if(!beside) return 0;
+        uint16_t from=picture_ground(source,base),to=picture_ground(beside,base);
+        if(from!=v->from || to!=v->to) v->ready=0;
+        v->from=from;v->to=to;
+    }
     if(v->bitmap_width) {
         width=(uint16_t)v->bitmap_width;height=(uint16_t)v->bitmap_height;
         memcpy((uint8_t *)v->record+4,&width,2);
@@ -129,7 +160,9 @@ void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void
        v->source_width!=width || v->source_height!=height) {
         const uint16_t *pixels=(const void *)((unsigned long)base+offset);
         /* Offsets wrap at 32 bits on ARM; native tests use a nearby fixture. */
-        for(unsigned int i=0;i<count;i++) v->pixels[i]=recolour(pixels[i],v->from,v->to);
+        for(unsigned int i=0;i<count;i++)
+            v->pixels[i]=!v->beside ? recolour(pixels[i],v->from,v->to) :
+                pixels[i]==v->from ? v->to : pixels[i];
         v->source_base=base;v->source_offset=offset;
         v->source_width=width;v->source_height=height;v->ready=1;
     }

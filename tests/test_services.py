@@ -91,7 +91,7 @@ int main(void) {
 }
 ''', ['core/services/rx3_input.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
 
-    def test_a_pad_mode_key_can_be_answered_by_one_module(self):
+    def test_a_pad_mode_key_can_be_answered_by_modules(self):
         self.run_units(HOOKS + r'''
 #include "core/services/rx3_input.h"
 static unsigned calls, native_calls, closes, answer, keys;
@@ -102,13 +102,15 @@ static int player_key(void *t, unsigned k, unsigned o, unsigned c, unsigned x, u
 }
 static void *original_for(unsigned long a) { return a == 0x00306b78u ? (void *)native : (void *)player_key; }
 static unsigned answers(const struct rx3_mode_event *e) { calls++; seen = *e; return answer; }
+static unsigned other_calls, other_answer;
+static unsigned others(const struct rx3_mode_event *e) { (void)e; other_calls++; return other_answer; }
 static void close_panel(void) { closes++; }
 static int watch(const struct rx3_key_event *e) { (void)e; keys++; return 0; }
-static const char a = 0, b = 0;
+static const char a = 0, b = 0, c = 0;
 int main(void) {
     rx3_input_bind_mode_keys(close_panel);
     assert(rx3_input_owned.claim_mode_keys(&b));
-    assert(rx3_input_owned.register_mode(&a, answers) && !rx3_input_owned.register_mode(&b, answers));
+    assert(rx3_input_owned.register_mode(&a, answers) && !rx3_input_owned.register_mode(&a, others));
     int (*mode)(void *, const void *) = hooked(0x00306b78u);
     int (*key)(void *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned) = hooked(0x0037ad64u);
     uint8_t player[0x80] = {0}, event[12] = {0};
@@ -124,6 +126,13 @@ int main(void) {
     /* Each answer on its own. */
     answer = RX3_MODE_TAKEN; assert(mode(player, event) == 1 && native_calls == 3 && closes == 4);
     answer = RX3_MODE_KEEP_PANEL; assert(mode(player, event) == 7 && native_calls == 4 && closes == 4);
+    /* A second module sees the same presses, and what either answers holds. */
+    assert(rx3_input_owned.register_mode(&c, others));
+    calls = 0; other_answer = RX3_MODE_TAKEN;
+    assert(mode(player, event) == 1 && calls == 1 && other_calls == 1 && native_calls == 4 && closes == 4);
+    answer = 0; other_answer = 0; assert(mode(player, event) == 7 && native_calls == 5 && closes == 5);
+    rx3_input_owned.unregister_owner(&c); assert(!detached); closes = 4;
+    assert(mode(player, event) == 7 && other_calls == 2 && closes == 5); closes = 4;
     /* A release, and any other key, are the player's. */
     answer = RX3_MODE_TAKEN | RX3_MODE_KEEP_PANEL; calls = 0;
     event[11] = 2; assert(mode(player, event) == 7);
@@ -158,6 +167,14 @@ static void fake_colour(void *led, int state, int dim, const void *rgb) {
 static void fake_force(void *led, int state, unsigned period, unsigned origin, long x, int dim) {
     (void)x; writes[count++] = (struct write){led, state + 10, dim, period, origin, 0};
 }
+static void fake_forced_colour(void *led, int state, int dim, const void *rgb) {
+    fake_colour(led, state + 10, dim, rgb);
+}
+static void jump(unsigned deck, unsigned control, struct rx3_light *light) {
+    assert(!deck);
+    if (control == 0) { light->state = RX3_LIGHT_ON; light->rgb = 0xffffff; }
+    if (control == 7) { light->state = RX3_LIGHT_DIM; light->rgb = 0; }
+}
 static void mixer(unsigned deck, unsigned control, struct rx3_light *light) {
     assert(deck == RX3_NO_DECK);
     if (control == RX3_LIGHT_COLOR_FX_SPACE) light->state = RX3_LIGHT_ON;
@@ -179,9 +196,10 @@ static uint8_t entries[6][44];
 static void set_led(unsigned i, unsigned id, unsigned channel) {
     memcpy(entries[i], &id, 4); memcpy(entries[i] + 4, &channel, 4);
 }
-static const char owner = 0;
+static const char owner = 0, other = 0;
 int main(void) {
     led_state_writer = fake_state; led_colour_writer = fake_colour; led_force_writer = fake_force;
+    led_force_colour_writer = fake_forced_colour;
     assert(rx3_input_owned.register_lights(&owner, RX3_LIGHTS_SLIP_LOOP, slip));
     assert(!rx3_input_owned.register_lights(&owner, RX3_LIGHTS_SLIP_LOOP, slip));
     assert(rx3_input_owned.register_lights(&owner, RX3_LIGHTS_PADS, pads));
@@ -224,9 +242,22 @@ int main(void) {
     assert(writes[0].led == entries[0] && writes[0].state == 11 && writes[0].flag == 0);
     assert(writes[1].led == entries[1] && writes[1].state == 10);
     assert(writes[2].led == entries[2] && writes[2].state == 12 && writes[2].period == 500);
-    /* The last owner gone, every native refresh is handed back. */
+    /* BEAT JUMP turns off the pads with nowhere to jump: state and colour of a
+       steady light are forced in one go. The pads nobody answers for stay its own. */
+    assert(rx3_input_owned.register_lights(&other, RX3_LIGHTS_BEAT_JUMP, jump));
+    assert(!rx3_input_owned.register_lights(&other, RX3_LIGHTS_COUNT, jump));
+    count = 0; set_led(0, 18, 1); set_led(1, 25, 1); set_led(2, 20, 1);
+    set_led(3, 18, 2); set_led(4, 14, 1); set_led(5, 26, 1);
+    player[0x26] = 1;
+    void (*jump_refresh)(void *, void *) = hooked(0x002fe544u);
+    jump_refresh(player, list);
+    assert(count == 2 && writes[0].led == entries[0] && writes[0].state == 11 && !writes[0].flag && writes[0].rgb == 0xffffff);
+    assert(writes[1].led == entries[1] && writes[1].state == 11 && writes[1].flag == 1 && !writes[1].rgb);
+    /* An owner gone, its native refreshes are handed back; the others' stay. */
     rx3_input_owned.unregister_owner(&owner);
     assert(detached == 3 && released == 3);
+    rx3_input_owned.unregister_owner(&other);
+    assert(detached == 4 && released == 4);
     return 0;
 }
 """, [], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])

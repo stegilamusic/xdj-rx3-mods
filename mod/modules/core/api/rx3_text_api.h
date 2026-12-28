@@ -29,6 +29,9 @@ struct rx3_text_policy {
     unsigned int (*colour)(const struct rx3_text_draw *);
     /* Optional. Render thread: what later text will stand on. */
     void (*ground)(const struct rx3_text_ground *);
+    /* Optional. The colour of a notice: the boxes over the lists, "Not Loaded.",
+       "END". The player writes them itself, each on a ground of its own. */
+    unsigned int (*notice)(unsigned int native_colour);
 };
 struct rx3_text_service {
     /* Render thread at the mode-switch boundary. Queues native text redraw. */

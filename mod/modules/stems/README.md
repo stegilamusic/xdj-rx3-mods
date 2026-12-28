@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Stem controls
 
-The STEMS tab offers VOCAL and INST for a track prepared with the vocal, and VOCAL, INST and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. SHIFT + SLIP LOOP opens the same tab and gives it that deck's pads: pad 1 is VOCAL (green), pad 2 INST (red) and pad 3 DRUMS (blue). SLIP LOOP alone is the player's, with its eight loops and RELEASE FX.
+The STEMS tab offers VOCAL and INST for a track prepared with the vocal, and VOCAL, INST and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. SHIFT + SLIP LOOP opens the same tab and gives it that deck's pads: pad 1 is VOCAL (green), pad 2 INST (red) and pad 3 DRUMS (blue). The pad under each, 5 to 7, cuts the same part with an echo out. SLIP LOOP alone is the player's, with its eight loops and RELEASE FX.
 
 The pads are the tab's only while it is on screen, so they never do what the display does not show. Any pad-mode key, a tap on STEMS or another tab gives them back; the tab stays when the other deck still plays from it. Opened by touch, it leaves the pads alone. Underneath, the player is on the first page of its SLIP LOOP, which brings the pad lights and the page STATUS shows afterwards.
 
@@ -9,7 +9,7 @@ The tab is a strip in the place of the HOT CUE cells, after the stems page of th
 
 With the BROWSE columns module, a track whose package is on the drive carries a mark at the end of its row: a green, a red and a blue bar. The mark says the file is there, not that it is valid.
 
-The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3 + ECHO 5-7: pads 5 to 7 also cut the same parts, with an echo out. Pads 4 and 8, and those of a part the track does not have, are dark and do nothing.
+The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3, without the echo pads. Pads 4 and 8, and those of a part the track does not have, are dark and do nothing.
 
 The Toolkit exports one self-describing `.rx3stem` package per track, with
 all prepared PCM roles, an internal manifest and optional embedded waveforms.
@@ -36,7 +36,7 @@ A failed waveform calculation leaves the existing package untouched.
 
 Touch controls follow the same order and omit unavailable roles. The package is loaded and validated as a unit; corrupt packages are rejected rather than partly activated.
 
-In the echo layout, an echo pad cuts its stem and repeats the last beat it played four times, at 71, 35, 18 and 9 percent, then stops. The beat comes from the player's BPM at the moment of the press, and because exactly one beat repeats, the echo stays on the grid wherever the press lands. The pad above brings the stem back and ends the echo within the usual 256-frame fade. A stem held low by its slider echoes at that level. A track with no BPM is muted without an echo, and below 60 BPM the beat is halved. The echo runs in the deck stream, ahead of the channel fader and EQ, so closing the fader closes the echo too. The touch controls have no echo.
+An echo pad cuts its stem and repeats the last beat it played four times, at 71, 35, 18 and 9 percent, then stops. The beat comes from the player's BPM at the moment of the press, and because exactly one beat repeats, the echo stays on the grid wherever the press lands. The pad above brings the stem back and ends the echo within the usual 256-frame fade. A stem held low by its slider echoes at that level. A track with no BPM is muted without an echo, and below 60 BPM the beat is halved. The echo runs in the deck stream, ahead of the channel fader and EQ, so closing the fader closes the echo too. The touch controls have no echo. The player asks for every frame about 25 times over, so the capture takes in only what the last block did not bring, and what the echoes add is kept by track frame for as long as they ring.
 
 The echo is addressed by track position, like the stems themselves, because the deck's stream re-reads frames and steps back. VOCAL and DRUMS repeat from the resident package. INST is the original mix without them, so the last second of each deck's mix is kept, 0.7 MB across both decks, on every track with stems whether or not a pad is pressed. The default layout skips that capture. A stopped deck holds its echo until it plays again, and a jump keeps the echo in time. While the STEMS tab is open, each press logs the BPM it read.
 

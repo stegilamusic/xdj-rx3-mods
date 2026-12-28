@@ -95,79 +95,110 @@ int main(void){
 }
 ''')
 
-    def test_fixed_step_labels_and_current_or_adjacent_key_colours(self):
+    def test_key_names_itself_and_every_key_it_leads_to(self):
         panel = transitions.MODULES / "keyshift/rx3_keyshift_panel.h"
         self.run_c(r"""
-#include "keyshift/rx3_keyshift_text.h"
-
+#include <stdio.h>
 #include "core/api/rx3_module_api.h"
-static int keyshift_current_key(unsigned int deck);
+static unsigned int keyshift_sync_enabled=1, keyshift_sync_range=1, keyshift_sync_harmonic, keyshift_match_rules;
+static const struct rx3_services *rx3_framework;
+static int shifts[2], fired, moved, opened;
+static int rx3_keyshift_semitones(unsigned d) { return shifts[d]; }
+static void rx3_keyshift_change(unsigned d,int by) { fired++;moved=by;shifts[d]+=by; }
+#include "keyshift/rx3_keyshift_panel.h"
 static struct rx3_harmonic_reference reference(void) {
     int key=keyshift_current_key(1);unsigned mask=0;
     for(int i=0;i<24;i++)if(rx3_camelot_compatible(key,i))mask|=1u<<i;
     return (struct rx3_harmonic_reference){1,key,mask};
 }
+static int open_panel(unsigned id) { assert(id==KEYSHIFT_PANEL);opened++;keyshift_activate(1);return 1; }
 static const struct rx3_browse_service browse={.reference=reference};
-static const struct rx3_services services={.browse=&browse};
-static const struct rx3_services *rx3_framework=&services;
-static int keyshift_track_key[2], shifts[2];
-static unsigned int keyshift_sync_enabled=1;
-static unsigned int keyshift_sync_range=1;
-static unsigned int keyshift_sync_harmonic;
-static unsigned int keyshift_match_rules;
-static int rx3_keyshift_semitones(unsigned d) { return shifts[d]; }
+static const struct rx3_panel_service panels={.open=open_panel};
+static const struct rx3_services services={.browse=&browse,.panels=&panels};
 static int marked;
 static int keyshift_effective_marked(unsigned d) { (void)d; return marked; }
+static int keyshift_tempo_semitones(unsigned d) { (void)d; return 0; }
 static void equal(const uint16_t *text, const char *wanted) {
     while (*wanted) assert(*text++==(unsigned char)*wanted++);
     assert(!*text);
 }
-""" + transitions.function(panel, "keyshift_base_key") + 'static int keyshift_tempo_semitones(unsigned deck){(void)deck;return 0;}\n' + transitions.function(panel, "keyshift_heard_base")
-            + transitions.function(panel, "keyshift_current_key")
-            + transitions.function(panel, "keyshift_reference")
-            + transitions.function(panel, "keyshift_sync_compatible")
-            + transitions.function(panel, "keyshift_match_delta")
-            + transitions.function(panel, "keyshift_part_key")
-            + transitions.function(panel, "keyshift_part_colour")
-            + transitions.function(panel, "keyshift_note")
-            + transitions.function(panel, "keyshift_travel") + r"""
+static unsigned press(unsigned deck,unsigned pad,unsigned operation,unsigned mode) {
+    struct rx3_pad_event e={.code=0x4117u+pad,.deck=deck,.operation=operation,.pad_mode=mode};
+    return (unsigned)keyshift_pad(&e);
+}
+static unsigned key(unsigned deck,unsigned mode,unsigned shift,unsigned now) {
+    return keyshift_mode_key(&(struct rx3_mode_event){.mode=mode,.deck=deck,.shift=shift,.pad_mode=now});
+}
+static struct rx3_light light(unsigned deck,unsigned pad) {
+    struct rx3_light l={RX3_LIGHT_NATIVE,0x123456};keyshift_light(deck,pad,&l);return l;
+}
+static void lit(unsigned full) {
+    for(unsigned pad=0;pad<8;pad++) {
+        struct rx3_light l=light(0,pad);
+        assert(l.state==(pad==full?RX3_LIGHT_ON:RX3_LIGHT_DIM) && l.rgb==(pad<3?0xffffffu:0u));
+    }
+}
 int main(void) {
-    assert(rx3_camelot_colour(0)==0xb7fc);   /* 1A: mint */
-    assert(rx3_camelot_colour(14)==0xe57d);  /* 8A: pink */
-    assert(rx3_camelot_colour(23)==0x7fff);  /* 12B: cyan */
-    for (int key=0;key<24;key++) for(int shift=-12;shift<=12;shift++) {
-        keyshift_track_key[0]=key;shifts[0]=shift;
-        uint16_t labels[3][12];keyshift_format_labels(labels,key,shift,0);
-        assert(labels[0][0]=='-' && labels[0][1]=='1' && !labels[0][2]);
-        assert(labels[2][0]=='+' && labels[2][1]=='1' && !labels[2][2]);
-        for(unsigned part=0;part<3;part++) {
-            int delta=part==0?-1:part==2?1:0;
-            int unavailable=(part==0 && shift==-12) || (part==2 && shift==12);
-            assert(keyshift_part_colour(0,0,part)==(unavailable ? 0 :
-                rx3_camelot_colour(rx3_harmonic_shifted(key,shift+delta))));
-            /* The key each end leads to is named under it, in that colour. */
-            const uint16_t *note=keyshift_note(0,0,part);
-            if (part==1 || unavailable) assert(!note);
-            else equal(note,rx3_key_name(rx3_harmonic_shifted(key,shift+delta)));
+    rx3_framework=&services;
+    for (int k=0;k<24;k++) for(int shift=-12;shift<=12;shift++) {
+        keyshift_track_key[0]=k;shifts[0]=shift;
+        uint16_t labels[3][12];keyshift_format_labels(labels,k,shift,0);
+        equal(labels[0],"-1");equal(labels[2],"+1");
+        equal(labels[1],rx3_key_name(rx3_harmonic_shifted(k,shift)));
+        /* Under an end the key it leads to, or nothing at the end of the travel. */
+        for(unsigned part=0;part<3;part+=2) {
+            int delta=part?1:-1;const uint16_t *note=keyshift_note(0,0,part);
+            if (shift+delta < -12 || shift+delta > 12) assert(!note);
+            else equal(note,rx3_key_name(rx3_harmonic_shifted(k,shift+delta)));
         }
+        /* Under the current key, how far it is from the track's own. */
+        char away[8];snprintf(away,sizeof(away),shift>0?"+%d":"%d",shift);equal(keyshift_note(0,0,1),away);
         int range=0;assert(keyshift_travel(0,0,&range)==shift && range==12);
         keyshift_travel(0,1,&range);assert(!range);
+        /* Only the current key is lit, always. */
+        for(unsigned part=0;part<3;part++) assert(keyshift_is_on(0,0,part)==(part==1));
     }
     /* Am: a semitone down is Abm, up is Bbm; a tempo between two keys marks them. */
     keyshift_track_key[0]=14;shifts[0]=0;
-    const uint16_t *down=keyshift_note(0,0,0),*up=keyshift_note(0,0,2);
-    equal(down,"Abm");equal(up,"Bbm");
+    equal(keyshift_note(0,0,0),"Abm");equal(keyshift_note(0,0,2),"Bbm");equal(keyshift_note(0,0,1),"0");
     marked=1;equal(keyshift_note(0,0,2),"Bbm~");marked=0;
-    /* KEY SYNC names its target too, and nothing when it has none. */
-    keyshift_track_key[1]=4;keyshift_sync_range=1;
-    assert(keyshift_match_delta(0)==1);equal(keyshift_note(0,1,0),"Bbm");
-    assert(keyshift_part_colour(0,1,0)==rx3_camelot_colour(4));
-    keyshift_track_key[1]=14;assert(!keyshift_note(0,1,0) && !keyshift_part_colour(0,1,0));
-    keyshift_track_key[0]=-1;
-    for(unsigned part=0;part<3;part++) assert(!keyshift_part_colour(0,0,part) && !keyshift_note(0,0,part));
-    assert(!keyshift_part_colour(2,0,0));assert(!keyshift_part_colour(0,0,3));
-    assert(!keyshift_note(2,0,0) && !keyshift_note(0,0,3));
-    assert(!rx3_camelot_colour(-1));assert(!rx3_camelot_colour(24));
+    /* KEY SYNC names its target and the move, and nothing when it has none. */
+    keyshift_track_key[1]=4;assert(keyshift_match_delta(0)==1);equal(keyshift_note(0,1,0),"Bbm (+1)");
+    keyshift_track_key[1]=14;assert(!keyshift_note(0,1,0) && !keyshift_is_on(0,1,0));
+    keyshift_sync_harmonic=1;assert(keyshift_is_on(0,1,0));keyshift_sync_harmonic=0;
+    /* An unknown key still tells the shift. */
+    keyshift_track_key[0]=-1;shifts[0]=-3;
+    assert(!keyshift_note(0,0,0) && !keyshift_note(0,0,2));equal(keyshift_note(0,0,1),"-3");
+    assert(!keyshift_note(2,0,0) && !keyshift_note(0,0,3) && !keyshift_note(0,2,0));
+
+    /* The pads. Without SHIFT the key and its pads are the player's. */
+    keyshift_track_key[0]=keyshift_track_key[1]=14;shifts[0]=0;keyshift_sync_enabled=0;
+    assert(!key(0,3,0,3) && !opened && !press(0,0,0,3) && !press(0,0,2,3) && !fired);
+    for(unsigned pad=0;pad<8;pad++) assert(light(0,pad).state==RX3_LIGHT_NATIVE);
+    /* SHIFT opens the panel; from another mode the player still turns to BEAT JUMP. */
+    assert(key(0,3,1,0)==RX3_MODE_KEEP_PANEL && opened==1);
+    assert(press(0,2,0,3) && fired==1 && moved==1 && press(0,2,2,3) && fired==1);
+    lit(2);assert(press(0,0,0,3) && moved==-1);lit(1);
+    press(0,0,0,3);press(0,0,0,3);lit(0);assert(shifts[0]==-2);
+    assert(press(0,1,0,3) && moved==2 && !shifts[0]);lit(1);
+    /* A pad with nothing on it is the panel's all the same. */
+    fired=0;for(unsigned pad=3;pad<8;pad++) assert(press(0,pad,0,3) && press(0,pad,2,3));
+    assert(!fired);
+    /* The other deck keeps its own pads and lights, and so does another page. */
+    assert(!press(1,0,0,3) && light(1,0).state==RX3_LIGHT_NATIVE && !press(0,7,0,0) && !fired);
+    /* A press held while the pads go back still ends here. */
+    assert(press(0,2,0,3) && key(0,0,0,3)==0 && press(0,2,2,3) && !press(0,2,0,3) && !press(0,2,2,3));
+    /* Already in BEAT JUMP, the player does not see the press: it would turn the page. */
+    shifts[0]=0;assert(key(0,3,1,3)==(RX3_MODE_KEEP_PANEL|RX3_MODE_TAKEN) && press(0,0,0,3) && press(0,0,2,3));
+    assert(key(0,3,0,3)==RX3_MODE_TAKEN && !press(0,0,0,3));
+    /* Closed from the screen, it has no pads left. Opened by touch, it takes none. */
+    key(0,3,1,3);keyshift_activate(0);assert(!press(0,0,0,3) && light(0,0).state==RX3_LIGHT_NATIVE);
+    keyshift_activate(1);assert(!press(0,0,0,3));
+    /* Pad 4 is KEY SYNC when the panel has it: dim with a key to offer, lit when the decks mix. */
+    keyshift_sync_enabled=1;keyshift_track_key[1]=4;shifts[0]=shifts[1]=0;key(0,3,1,3);
+    assert(light(0,3).state==RX3_LIGHT_DIM && light(0,3).rgb==0xffffffu && !light(0,4).rgb);
+    fired=0;assert(press(0,3,0,3) && fired==1 && moved==1);
+    assert(!light(0,3).rgb);keyshift_sync_harmonic=1;assert(light(0,3).state==RX3_LIGHT_ON && light(0,3).rgb);
     return 0;
 }
 """)

@@ -16,17 +16,19 @@ Four modules work together. Turn on the ones you want in **Modules > Harmonic mi
 
 ## Key Shift: move a track by semitones
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: deck 1 in F#m with KEY SYNC -1 offered next to its key, deck 2 in Fm as MASTER. Under each button, the key it leads to."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="The KEY panel on both decks: -1, the current key, lit, with its shift under it, and +1. On the deck that is not MASTER, KEY SYNC. Under each button, the key it leads to."></p>
 
 1. Tap **KEY** on the touchscreen (where ZOOM used to be).
-2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. Under each button you read the key it leads to. The key in the middle follows, for example `Am (-2)`, and the scale under it shows how far you moved.
+2. On each deck, tap **-1** or **+1** to move the track one semitone, up to 12 either way. Under each button you read the key it leads to. The key in the middle follows, with your shift under it, for example **Am** over **-2**.
 3. Tap the key in the middle to go back to the original key.
 
-Loading another track brings that deck back to its original key. The panel and the BROWSE list name keys as notes: **Am** is A minor, **A** is A major. Their colours are those of the Camelot wheel.
+The pads do the same. Hold **SHIFT** and press **BEAT JUMP**: KEY opens, and on that deck pad **1** is -1, **2** the original key, **3** is +1 and **4** KEY SYNC. The brightest of the first three tells where you are: **2** on the original key, **1** below it, **3** above. Press any pad mode button, or close KEY, to get your pads back.
+
+Loading another track brings that deck back to its original key. The panel and the BROWSE list name keys as notes: **Am** is A minor, **A** is A major.
 
 ## Key Sync: one tap to get in key
 
-On the deck that is **not** MASTER, a **KEY SYNC** button appears next to the key with the shift it proposes, for example **KEY SYNC -2**, and the key it leads to under it. Tap it to apply that shift. When the decks already match, or no shift within your limit works, the deck tells you instead of proposing one.
+On the deck that is **not** MASTER, a **KEY SYNC** button appears next to the key with the key it leads to and the shift, for example **Em (-2)**, under it. Tap it to apply that shift. When the decks already match, or no shift within your limit works, the deck tells you instead of proposing one.
 
 <p align="center"><img src="../../images/guides/en/app-key-sync.png" width="640" alt="The Key Sync settings in the app: KEY SYNC mode set to Nearest compatible key and Maximum key shift set to plus or minus 1 semitone."></p>
 

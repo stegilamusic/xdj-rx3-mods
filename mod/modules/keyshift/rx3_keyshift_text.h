@@ -4,19 +4,6 @@
 
 #include "../core/api/rx3_harmony.h"
 
-/* Colours sampled from Mixed In Key's published Camelot wheel, A then B.
-   https://mixedinkey.com/camelot-wheel/ — quantized to the panel's RGB565. */
-static uint16_t rx3_camelot_colour(int key)
-{
-    static const uint16_t colours[24] = {
-        0xb7fcu,0x8ffau, 0xc7f8u,0xa7f3u, 0xd7d4u,0xb7aeu,
-        0xe734u,0xd68eu, 0xf635u,0xf50fu, 0xfd77u,0xfbf1u,
-        0xf579u,0xf3f6u, 0xe57du,0xd3fbu, 0xd57fu,0xb3ffu,
-        0xc61fu,0x9d3fu, 0xb73fu,0x8edfu, 0xafffu,0x7fffu
-    };
-    return key >= 0 && key < 24 ? colours[key] : 0u;
-}
-
 /* Missing or invalid configuration uses the conservative one-semitone limit. */
 static unsigned int keyshift_parse_sync_range(const char *value)
 {
@@ -80,7 +67,8 @@ static uint16_t *keyshift_put_camelot(uint16_t *out, int index)
     return out;
 }
 
-/* `marked`: the tempo sits between two keys (Heard key), shown as "Am~". */
+/* The three captions of the stepper: a step down, the key now and a step up.
+   `marked`: the tempo sits between two keys (Heard key), shown as "Am~". */
 static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
                                    int semitones, int marked)
 {
@@ -92,15 +80,8 @@ static void keyshift_format_labels(uint16_t labels[3][12], int track_key,
         } else if (track_key >= 0 && track_key < 24) {
             out=rx3_key_text(out,current);
             if (marked) *out++='~';
-            if (semitones) {
-                *out++=' '; *out++='(';
-                out=keyshift_put_signed(out,semitones);
-                *out++=')';
-            }
         } else {
-            *out++='K';*out++='E';*out++='Y';*out++=' ';
-            if (!semitones) { *out++='-';*out++='-'; }
-            else out=keyshift_put_signed(out,semitones);
+            *out++='-';*out++='-';
         }
         *out = 0;
     }

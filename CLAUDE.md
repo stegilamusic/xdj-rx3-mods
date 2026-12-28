@@ -26,7 +26,10 @@ Il firmware di riferimento è l'**1.20**.
 - Barrette degli stems nel browser centrate in verticale.
 - Se suona una parte sola, l'onda ha il colore di quella parte, a tinta unita e uniforme (nessuna sfumatura per bassi, medi e alti): verde voce, rosso strumentale, blu batteria.
 - Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
-- I pulsanti KEY sono come quelli di STEMS, con la tonalità di arrivo scritta sotto e le note classiche (Am, F#m, Bb), mai 8A o 12A. Le note anche nella colonna KEY dell'elenco brani.
+- I pulsanti KEY sono come quelli di BEAT FX: alti, grandi uguali, in grigi neutri, senza colori Camelot e senza scala. Al centro la tonalità attuale sempre accesa con lo spostamento sotto, sui lati la tonalità di arrivo. Note classiche (Am, F#m, Bb), mai 8A o 12A, anche nella colonna KEY dell'elenco brani.
+- SHIFT + BEAT JUMP apre KEY e le dà i pad: 1 = -1, 2 = originale, 3 = +1, 4 = KEY SYNC. BEAT JUMP da solo tiene i suoi salti.
+- Sotto i pad degli stems (1-3) ci sono quelli dell'echo out (5-7), attivi di serie.
+- Nel tema chiaro le scritte rosse non hanno nessun bordo attorno alle lettere, e gli avvisi del lettore si leggono: mai bianco su bianco.
 - Una sola sezione STEMS, quella con le onde: la apre SHIFT + SLIP LOOP, che le dà i pad di quella piastra. SLIP LOOP da solo tiene i suoi loop e RELEASE FX i suoi effetti.
 - BEAT FX e SAMPLES come STEMS e KEY: fondo in tinta unita, niente puntini, pulsanti in colori neutri e mai blu.
 - Tutte le pagine dei pad hanno lo stesso titolo grigio con le righe sottili, anche BEAT LOOP 2 e BEAT JUMP 2. STEMS, KEY, SAMPLES e BEAT FX usano lo stesso grigio e lo stesso spessore.
@@ -34,7 +37,7 @@ Il firmware di riferimento è l'**1.20**.
 
 ## Da fare o da verificare
 
-- Mai provata su un XDJ-RX3 vero: solo nell'emulatore. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
+- Provata su un XDJ-RX3 vero, firmware 1.20, il 28 dicembre 2026 con la versione f5bf407: oltre 25 minuti senza errori nei log, KEY mai fuori tempo, un file di stems caricato. Da rifare con i pad di KEY e l'echo out, visti solo nell'emulatore. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - L'app per computer (`make app`) di questa versione non è stata aperta a mano.

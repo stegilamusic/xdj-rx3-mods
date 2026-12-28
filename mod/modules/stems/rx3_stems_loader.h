@@ -217,7 +217,6 @@ static void stems_feature_track_did_load(unsigned int deck, void *reader,
     context->payload_count = 0u;
     __atomic_store_n(&context->position, 0, __ATOMIC_SEQ_CST);
     stems_reset_mix(context);
-    captured_pad_mask[deck] = 0u;
 #ifdef RX3_OVERCUE_PROTOTYPE
     if(getenv("RX3_OVERCUE_ROOT")) {
         for(unsigned int i=0;i<3u;i++) {

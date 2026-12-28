@@ -125,12 +125,13 @@ for(const invalid of ['0','14','oops','1.5']) {
 
 const stemsItem=realModule('stems');
 ui=load();ui.state.modules=[stemsItem];ui.state.selected=['stems'];
-assert.equal(ui.state.stemPads,'bottom');
+assert.equal(ui.state.stemPads,'echo');
 let padsSelect=ui.moduleTile(stemsItem).children[1].children[1];
-assert.deepEqual(padsSelect.children.map(option=>option.value),['bottom','echo']);
+assert.deepEqual(padsSelect.children.map(option=>option.value),['echo','bottom']);
 assert.equal(padsSelect.disabled,false);
+padsSelect.value='bottom';padsSelect.events.change();
+assert.equal(ui.state.stemPads,'bottom');assert.equal(load().state.stemPads,'bottom');
 padsSelect.value='echo';padsSelect.events.change();
-assert.equal(ui.state.stemPads,'echo');assert.equal(load().state.stemPads,'echo');
 // The pads tutorial sits under the list and follows the chosen layout.
 assert.equal(ui.moduleTile(stemsItem).children.length,3);
 const stemsGuide=ui.moduleGuides.stems;
@@ -143,7 +144,7 @@ assert.equal(stemsGuide.canvas.dataset.layout,'bottom');
 stemsGuide.canvas.updateGuideCaption(2);
 assert.ok(stemsGuide.children.some(child=>child.textContent==='stemAccess.padStep2'));
 ui.state.selected=[];assert.equal(ui.moduleTile(stemsItem).children[1].children[1].disabled,true);
-for(const invalid of ['top','','ECHO']) {storage.set('rx3.stemPads',invalid);assert.equal(load().state.stemPads,'bottom');}
+for(const invalid of ['top','','ECHO']) {storage.set('rx3.stemPads',invalid);assert.equal(load().state.stemPads,'echo');}
 
 {
   ui=load();

@@ -63,7 +63,7 @@ Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e *
 - Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
 - Se suoni una parte sola, la forma d'onda del deck prende la sua forma e un colore a tinta unita: verde per la voce, rosso per la strumentale, blu per la batteria.
 - **SHIFT + SLIP LOOP** apre STEMS e le dà i pad di quel deck: **1** VOCAL (verde), **2** INST (rosso), **3** DRUMS (blu). Un qualsiasi tasto PAD MODE li restituisce, e SLIP LOOP da solo tiene i suoi otto loop.
-- Per far uscire una parte in eco, imposta **STEM PADS** su **CUT 1-3 + ECHO 5-7** in **MENU (UTILITY)**. I pad da **5** a **7** tagliano la parte con un eco di un beat che sfuma a tempo.
+- **Echo out**: il pad sotto ogni parte, da **5** a **7**, la toglie con un eco di un beat che sfuma a tempo. Il pad sopra la riporta. Se vuoi solo i pad da 1 a 3, imposta **STEM PADS** su **CUT 1-3** in **MENU (UTILITY)**.
 - Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.
 
 <p align="center"><img src="docs/images/deck-stems-alone.png" width="640" alt="Il deck 1 suona solo la voce e la sua onda è verde. Il deck 2 suona solo la batteria e la sua onda è blu. Le parti tagliate sono grigie."></p>
@@ -97,9 +97,10 @@ L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in 
 
 ### Mix in tonalità
 
-<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: il deck 1 in F#m con KEY SYNC -1 proposto accanto alla tonalità, il deck 2 in Fm come MASTER. Sotto ogni pulsante, la tonalità di arrivo."></p>
+<p align="center"><img src="docs/images/deck-key.png" width="640" alt="Il pannello KEY sui due deck: -1, la tonalità attuale, accesa, con lo spostamento sotto, e +1. Sul deck che non è MASTER, KEY SYNC. Sotto ogni pulsante, la tonalità di arrivo."></p>
 
 - **Key Shift**: tocca **KEY**, poi **-1** o **+1** per spostare il deck di un semitono, fino a 12 per parte. Sotto ogni pulsante leggi la tonalità di arrivo, con il nome della nota: Am, F#m, Bb. Toccando la tonalità al centro torni all'originale.
+- **Con i pad**: **SHIFT + BEAT JUMP** apre KEY e le dà i pad di quel deck: **1** è -1, **2** la tonalità originale, **3** è +1 e **4** KEY SYNC. Un qualsiasi tasto PAD MODE li restituisce, e BEAT JUMP da solo tiene i suoi salti.
 - **Key Sync**: sul deck che non è MASTER, il pulsante **KEY SYNC** propone lo spostamento più piccolo che lo mette in tonalità con il MASTER.
 - **Enhanced Key Match** *(sperimentale)*: BROWSE segna altri spostamenti possibili, per esempio gli Energy Boost sulla ruota Camelot.
 - **Heard key** *(facoltativa)*: con MASTER TEMPO spento, il deck mostra la tonalità che senti davvero mentre muovi il fader del TEMPO.

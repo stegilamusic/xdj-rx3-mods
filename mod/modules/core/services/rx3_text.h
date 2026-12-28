@@ -12,6 +12,9 @@ struct rx3_text_owned {
 extern const struct rx3_text_owned rx3_text_owned;
 /* Render thread: a native rectangle record, just before it is painted. */
 void rx3_text_ground_painted(const void *rectangle);
+/* What a notice is written in, by the address its writer goes on from. Any other
+   writer keeps the native colour. */
+unsigned int rx3_text_notice(unsigned long writer, unsigned int native_colour);
 void rx3_text_draw_native(void *render, void *glyph,
                           void (*native_draw)(void *, void *));
 #endif

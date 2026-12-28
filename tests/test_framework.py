@@ -157,15 +157,15 @@ int main(void) {
     text.box[1]=310;text.box[3]=340;text.text=key1;text.length=2;
     rx3_keyshift_module.text_observed(&text);
     assert(row->kind(0,1)==RX3_PAD_OUTLINE_BUTTON);
-    /* The key KEY SYNC leads to is written under it. */
-    assert(row->strip && row->strip->note(0,1,0)[0]=='A' && row->strip->note(0,1,0)[1]=='m');
+    /* The key KEY SYNC leads to is written under it, and the move: Am (-2). */
+    assert(row->strip && row->strip->note(0,1,0)[0]=='A' && row->strip->note(0,1,0)[1]=='m' && row->strip->note(0,1,0)[5]=='2');
     row->fire(0,1,0); /* Bm -> Am, minus two semitones. */
-    assert(row->caption(0,0,1)[0]=='A' && row->caption(0,0,1)[1]=='m' && row->caption(0,0,1)[4]=='-' && row->caption(0,0,1)[5]=='2');
+    assert(row->caption(0,0,1)[0]=='A' && row->caption(0,0,1)[1]=='m' && !row->caption(0,0,1)[2] && row->strip->note(0,0,1)[0]=='-' && row->strip->note(0,0,1)[1]=='2');
     assert(row->kind(0,1)==RX3_PAD_STATUS && row->caption(0,1,0)[0]=='K' && row->caption(0,1,0)[4]=='M');
     row->fire(0,0,2); /* Bbm (-1) */
-    assert(row->caption(0,0,1)[1]=='b' && row->caption(0,0,1)[5]=='-' && row->caption(0,0,1)[6]=='1');
+    assert(row->caption(0,0,1)[1]=='b' && row->strip->note(0,0,1)[0]=='-' && row->strip->note(0,0,1)[1]=='1');
     rx3_keyshift_module.track_will_load(0,0,0);
-    assert(row->caption(0,0,1)[0]=='K' && row->caption(0,0,1)[4]=='-'); /* replaced key remains unknown until observed */
+    assert(row->caption(0,0,1)[0]=='-' && row->caption(0,0,1)[1]=='-'); /* replaced key remains unknown until observed */
     assert(row->needs_refresh());
     /* Native drawing may publish the new key before the load returns. */
     text.box[1]=90;text.box[3]=120;text.text=key1;text.length=2;

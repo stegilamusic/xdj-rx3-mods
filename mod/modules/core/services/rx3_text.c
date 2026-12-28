@@ -51,6 +51,21 @@ void rx3_text_ground_painted(const void *rectangle)
     current->ground(&ground);
 }
 
+/* After each call that writes a notice: over the lists, of a deck's state, in
+   the two counters and in the calibration of the touch panel. */
+static const uint32_t notice_writers[] = {
+    0x00194d38u, 0x001954a4u, 0x00286814u, 0x002b085cu, 0x00285698u
+};
+unsigned int rx3_text_notice(unsigned long writer, unsigned int native_colour)
+{
+    const struct rx3_text_policy *current = policy;
+    if (!__atomic_load_n(&policy_owner, __ATOMIC_ACQUIRE) || !current || !current->notice)
+        return native_colour;
+    for (unsigned int i = 0; i < sizeof(notice_writers) / sizeof(notice_writers[0]); i++)
+        if (notice_writers[i] == writer) return current->notice(native_colour);
+    return native_colour;
+}
+
 void rx3_text_draw_native(void *render, void *glyph,
                           void (*native_draw)(void *, void *))
 {

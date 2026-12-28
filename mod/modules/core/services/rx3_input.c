@@ -10,17 +10,20 @@
 #define ON_KEY_PAD     ((unsigned long)0x003060e8)
 #define SEND_KEY       ((unsigned long)0x0037ad64)
 #define CHECK_SLIP_LED ((unsigned long)0x002fcc04)
+#define CHECK_JUMP_LED ((unsigned long)0x002fe544)
 #define CHECK_LED_STAT ((unsigned long)0x002f6318)
 #define PHYSICAL_KEY   ((unsigned long)0x00306b78)
 #define SET_LED_COLOR  ((unsigned long)0x0033e4f8)
 #define SET_LED_STATE  ((unsigned long)0x0033e3f4)
 #define CHECK_MIXER_LED ((unsigned long)0x002d0874)
 #define SET_LED_FORCE  ((unsigned long)0x0033e4a0)
+#define SET_LED_FORCE_COLOR ((unsigned long)0x0033e568)
 
 static const uint8_t pad_guard[8] = {0xb8,0x30,0xd1,0xe1,0xf0,0x4f,0x2d,0xe9};
 static const uint8_t send_key_guard[8] = {0xf0,0x4f,0x2d,0xe9,0x0c,0xd0,0x4d,0xe2};
-/* This prologue contains a PC-relative ldr and requires literal relocation. */
+/* These two prologues contain a PC-relative ldr and require literal relocation. */
 static const uint8_t slip_led_guard[8] = {0xb4,0x3d,0x9f,0xe5,0xf0,0x4f,0x2d,0xe9};
+static const uint8_t jump_led_guard[8] = {0x14,0x37,0x9f,0xe5,0xf0,0x4f,0x2d,0xe9};
 static const uint8_t led_stat_guard[8] = {0xf0,0x4f,0x2d,0xe9,0x00,0x40,0xa0,0xe1};
 static const uint8_t check_mixer_led_guard[8] = {0xf0,0x4f,0x2d,0xe9,0x00,0x50,0xa0,0xe1};
 static const uint8_t physical_guard[8] = {0xb8,0x30,0xd1,0xe1,0x00,0xc0,0xa0,0xe3};
@@ -35,7 +38,7 @@ typedef void (*set_led_state_fn)(void *, int, unsigned int, unsigned int, long, 
 typedef void (*set_led_color_fn)(void *, int, int, const void *);
 /* uif::Led::setForceState, same arguments: setState ranks BLINK over OFF over
    ON and keeps the first; this one overrides and locks the LED for the rest
-   of the refresh. */
+   of the refresh. setForceState_Color does the same with a colour. */
 typedef set_led_state_fn set_led_force_fn;
 
 #define CLIENT_LIMIT 4u
@@ -62,20 +65,24 @@ struct shared_hook {
 static struct pad_client pad_clients[CLIENT_LIMIT];
 static struct key_client key_clients[CLIENT_LIMIT];
 static unsigned int pad_client_count, key_client_count;
-static const void *slip_led_owner, *pad_led_owner, *mixer_led_owner, *mode_key_owners[CLIENT_LIMIT];
-static rx3_light_fn slip_light, pad_light, mixer_light;
+static const void *mode_key_owners[CLIENT_LIMIT];
+/* One native LED refresh each, in the order of RX3_LIGHTS_*. */
+static struct light_client { const void *owner; rx3_light_fn light; struct shared_hook hook; }
+    light_clients[RX3_LIGHTS_COUNT];
+#define pad_lights light_clients[RX3_LIGHTS_PADS]
+#define mixer_lights light_clients[RX3_LIGHTS_MIXER]
 static volatile unsigned int blink_origin, blink_valid;
-static struct shared_hook pad_hook, key_hook, slip_led_hook, pad_led_hook, mixer_led_hook, mode_key_hook;
+static struct shared_hook pad_hook, key_hook, mode_key_hook;
 static void (*mode_key_action)(void);
 static unsigned int panel_kept;
-static const void *mode_owner;
-static rx3_mode_handler mode_handler;
+static struct mode_client { const void *owner; rx3_mode_handler handler; } mode_clients[CLIENT_LIMIT];
 static uint8_t shift_held[KEY_CHANNELS];
 static unsigned int key_trace_limit, key_traced;
 /* The firmware's LED writers. */
 static set_led_state_fn led_state_writer = (set_led_state_fn)SET_LED_STATE;
 static set_led_color_fn led_colour_writer = (set_led_color_fn)SET_LED_COLOR;
 static set_led_force_fn led_force_writer = (set_led_force_fn)SET_LED_FORCE;
+static set_led_color_fn led_force_colour_writer = (set_led_color_fn)SET_LED_FORCE_COLOR;
 /* The COLOR FX LED IDs in RX3_LIGHT_COLOR_FX order (SPACE, DUB ECHO, SWEEP,
    NOISE, CRUSH, FILTER). Mixer::checkLedStat blinks the selected type's LED
    from tMixerChStat +8 bits 3..7; CRUSH (+9 bit 0) is the sixth ID of
@@ -207,10 +214,11 @@ static int blink_on(void)
 
 static void blink_restart(void) { __atomic_store_n(&blink_valid, 0u, __ATOMIC_SEQ_CST); }
 
-/* One declared light onto one native LED. The SLIP LOOP refresh sets its own
-   states, so a steady light there changes only the colour; the unit-wide
-   refresh leaves states to whoever colours the pad. */
-static void apply_light(uint8_t *led, const struct rx3_light *light, int set_state)
+/* One declared light onto one native LED. SLIP LOOP sets the state of every
+   pad, so a steady light there changes only the colour; the unit-wide refresh
+   leaves states to whoever colours the pad. BEAT JUMP turns off the pads with
+   nowhere to jump, and only force lights those. */
+static void apply_light(uint8_t *led, const struct rx3_light *light, unsigned int refresh)
 {
     const uint8_t colour[3] = {(uint8_t)(light->rgb >> 16u), (uint8_t)(light->rgb >> 8u),
                                (uint8_t)light->rgb};
@@ -219,8 +227,9 @@ static void apply_light(uint8_t *led, const struct rx3_light *light, int set_sta
         led_colour_writer(led, LED_BLINK, 0, colour);
         return;
     }
-    if (set_state) led_state_writer(led, LED_ON, 0u, 0u, 0, 0);
-    led_colour_writer(led, LED_ON, light->state == RX3_LIGHT_DIM, colour);
+    if (refresh == RX3_LIGHTS_PADS) led_state_writer(led, LED_ON, 0u, 0u, 0, 0);
+    (refresh == RX3_LIGHTS_BEAT_JUMP ? led_force_colour_writer : led_colour_writer)(
+        led, LED_ON, light->state == RX3_LIGHT_DIM, colour);
 }
 
 static int led_list(void *list, uint8_t **entries, unsigned int *count)
@@ -231,12 +240,13 @@ static int led_list(void *list, uint8_t **entries, unsigned int *count)
     return *entries && *count <= LED_LIMIT;
 }
 
-/* SLIP LOOP, one deck: that deck's pads carry IDs 18 to 25. */
-static void slip_led_hooked(void *player, void *led_stat)
+/* One pad mode, one deck: that deck's pads carry IDs 18 to 25. */
+static void mode_led_refresh(unsigned int refresh, void *player, void *led_stat)
 {
-    enter(&slip_led_hook);
-    ((led_refresh_fn)slip_led_hook.original)(player, led_stat);
-    rx3_light_fn light_of = __atomic_load_n(&slip_light, __ATOMIC_SEQ_CST);
+    struct light_client *client = &light_clients[refresh];
+    enter(&client->hook);
+    ((led_refresh_fn)client->hook.original)(player, led_stat);
+    rx3_light_fn light_of = __atomic_load_n(&client->light, __ATOMIC_SEQ_CST);
     unsigned int number = *(const uint8_t *)((const uint8_t *)player + 0x26u);
     uint8_t *entries;
     unsigned int count;
@@ -247,19 +257,21 @@ static void slip_led_hooked(void *player, void *led_stat)
             if (*(const uint32_t *)(led + 4u) != number || id < 18u || id > 25u) continue;
             struct rx3_light light = {RX3_LIGHT_NATIVE, 0u};
             light_of(number - 1u, id - 18u, &light);
-            if (light.state != RX3_LIGHT_NATIVE) apply_light(led, &light, 0);
+            if (light.state != RX3_LIGHT_NATIVE) apply_light(led, &light, refresh);
         }
     }
-    leave(&slip_led_hook);
+    leave(&client->hook);
 }
+static void slip_led_hooked(void *player, void *led_stat) { mode_led_refresh(RX3_LIGHTS_SLIP_LOOP, player, led_stat); }
+static void jump_led_hooked(void *player, void *led_stat) { mode_led_refresh(RX3_LIGHTS_BEAT_JUMP, player, led_stat); }
 
 /* Every pad mode: the pads are IDs 18 to 25 when the list carries them there,
    else 1 to 8; SHIFT is ID 14. */
 static void pad_led_hooked(void *self, void *state)
 {
-    enter(&pad_led_hook);
-    ((led_refresh_fn)pad_led_hook.original)(self, state);
-    rx3_light_fn light_of = __atomic_load_n(&pad_light, __ATOMIC_SEQ_CST);
+    enter(&pad_lights.hook);
+    ((led_refresh_fn)pad_lights.hook.original)(self, state);
+    rx3_light_fn light_of = __atomic_load_n(&pad_lights.light, __ATOMIC_SEQ_CST);
     uint8_t *entries;
     unsigned int count;
     if (light_of && led_list(state, &entries, &count) && count) {
@@ -277,19 +289,19 @@ static void pad_led_hooked(void *self, void *state)
             unsigned int channel = *(const uint32_t *)(led + 4u);
             struct rx3_light light = {RX3_LIGHT_NATIVE, 0u};
             light_of(channel >= 1u && channel <= 2u ? channel - 1u : RX3_NO_DECK, control, &light);
-            if (light.state != RX3_LIGHT_NATIVE) apply_light(led, &light, 1);
+            if (light.state != RX3_LIGHT_NATIVE) apply_light(led, &light, RX3_LIGHTS_PADS);
         }
     }
-    leave(&pad_led_hook);
+    leave(&pad_lights.hook);
 }
 
 /* The mixer's refresh: the COLOR FX buttons, single-colour LEDs. Forced, so
    the native rule (the selected type blinks) cannot win back. */
 static void mixer_led_hooked(void *mixer, void *state)
 {
-    enter(&mixer_led_hook);
-    ((led_refresh_fn)mixer_led_hook.original)(mixer, state);
-    rx3_light_fn light_of = __atomic_load_n(&mixer_light, __ATOMIC_SEQ_CST);
+    enter(&mixer_lights.hook);
+    ((led_refresh_fn)mixer_lights.hook.original)(mixer, state);
+    rx3_light_fn light_of = __atomic_load_n(&mixer_lights.light, __ATOMIC_SEQ_CST);
     uint8_t *entries;
     unsigned int count;
     if (light_of && led_list(state, &entries, &count)) {
@@ -308,11 +320,11 @@ static void mixer_led_hooked(void *mixer, void *state)
             }
         }
     }
-    leave(&mixer_led_hook);
+    leave(&mixer_lights.hook);
 }
 
 /* 1.19 inlines SLIP LOOP in onPhysicalKey, the one way in for all four keys.
-   The core only closes its own panels here; a module may answer the press. */
+   The core only closes its own panels here; the modules may answer the press. */
 static int mode_key_hooked(void *player, const void *input)
 {
     enter(&mode_key_hook);
@@ -321,14 +333,16 @@ static int mode_key_hooked(void *player, const void *input)
     unsigned int answer = 0;
     if (code >= 0x4113u && code <= 0x4116u && !(event[11] & 0x0fu)) {
         void (*action)(void) = __atomic_load_n(&mode_key_action, __ATOMIC_SEQ_CST);
-        rx3_mode_handler handler = __atomic_load_n(&mode_handler, __ATOMIC_SEQ_CST);
         const uint8_t *innards = player;
         unsigned int number = event[10] >= 1u && event[10] <= 2u ? event[10] : innards[0x26u];
-        if (handler && number >= 1u && number <= 2u) {
+        if (number >= 1u && number <= 2u) {
             struct rx3_mode_event e = {code - 0x4113u, number - 1u, shift_held[number],
                                        *(const uint32_t *)(innards + 0x74u), 0};
             e.pad_page = pad_page_of(innards, e.pad_mode);
-            answer = handler(&e);
+            for (unsigned int i = 0; i < CLIENT_LIMIT; i++) {
+                rx3_mode_handler handler = __atomic_load_n(&mode_clients[i].handler, __ATOMIC_SEQ_CST);
+                if (handler) answer |= handler(&e);
+            }
         }
         if (action && !(answer & RX3_MODE_KEEP_PANEL)) action();
     }
@@ -377,28 +391,19 @@ static int register_key(const void *owner, unsigned int priority, rx3_key_handle
 
 static int register_lights(const void *owner, unsigned int refresh, rx3_light_fn light)
 {
-    if (!owner || !light || refresh > RX3_LIGHTS_MIXER) return 0;
-    if (refresh == RX3_LIGHTS_MIXER) {
-        if (mixer_led_owner ||
-            !acquire(&mixer_led_hook, CHECK_MIXER_LED, check_mixer_led_guard, (void *)mixer_led_hooked, 0))
-            return 0;
-        mixer_led_owner = owner;
-        __atomic_store_n(&mixer_light, light, __ATOMIC_SEQ_CST);
-        return 1;
-    }
-    if (refresh == RX3_LIGHTS_SLIP_LOOP) {
-        if (slip_led_owner ||
-            !acquire(&slip_led_hook, CHECK_SLIP_LED, slip_led_guard, (void *)slip_led_hooked, 1))
-            return 0;
-        slip_led_owner = owner;
-        __atomic_store_n(&slip_light, light, __ATOMIC_SEQ_CST);
-        return 1;
-    }
-    if (pad_led_owner ||
-        !acquire(&pad_led_hook, CHECK_LED_STAT, led_stat_guard, (void *)pad_led_hooked, 0))
-        return 0;
-    pad_led_owner = owner;
-    __atomic_store_n(&pad_light, light, __ATOMIC_SEQ_CST);
+    static const struct { unsigned long address; const uint8_t *guard; led_refresh_fn hooked; int literal; }
+        natives[RX3_LIGHTS_COUNT] = {
+        [RX3_LIGHTS_SLIP_LOOP] = {CHECK_SLIP_LED, slip_led_guard, slip_led_hooked, 1},
+        [RX3_LIGHTS_PADS] = {CHECK_LED_STAT, led_stat_guard, pad_led_hooked, 0},
+        [RX3_LIGHTS_MIXER] = {CHECK_MIXER_LED, check_mixer_led_guard, mixer_led_hooked, 0},
+        [RX3_LIGHTS_BEAT_JUMP] = {CHECK_JUMP_LED, jump_led_guard, jump_led_hooked, 1},
+    };
+    if (!owner || !light || refresh >= RX3_LIGHTS_COUNT) return 0;
+    struct light_client *client = &light_clients[refresh];
+    if (client->owner || !acquire(&client->hook, natives[refresh].address, natives[refresh].guard,
+                                  (void *)natives[refresh].hooked, natives[refresh].literal)) return 0;
+    client->owner = owner;
+    __atomic_store_n(&client->light, light, __ATOMIC_SEQ_CST);
     return 1;
 }
 
@@ -420,11 +425,16 @@ static int claim_mode_keys(const void *owner)
 /* SHIFT is known from SEND_KEY, so that hook comes along. */
 static int register_mode(const void *owner, rx3_mode_handler handler)
 {
-    if (!owner || !handler || mode_owner ||
-        !acquire(&mode_key_hook, PHYSICAL_KEY, physical_guard, (void *)mode_key_hooked, 0) ||
+    if (!owner || !handler) return 0;
+    struct mode_client *client = 0;
+    for (unsigned int i = CLIENT_LIMIT; i--;) {
+        if (mode_clients[i].owner == owner) return 0;
+        if (!mode_clients[i].owner) client = &mode_clients[i];
+    }
+    if (!client || !acquire(&mode_key_hook, PHYSICAL_KEY, physical_guard, (void *)mode_key_hooked, 0) ||
         !acquire(&key_hook, SEND_KEY, send_key_guard, (void *)key_hooked, 0)) return 0;
-    mode_owner = owner;
-    __atomic_store_n(&mode_handler, handler, __ATOMIC_SEQ_CST);
+    client->owner = owner;
+    __atomic_store_n(&client->handler, handler, __ATOMIC_SEQ_CST);
     return 1;
 }
 
@@ -440,36 +450,30 @@ static void unregister_owner(const void *owner)
         if (key_clients[i].owner == owner) __atomic_store_n(&key_clients[i].handler, 0, __ATOMIC_SEQ_CST);
         if (key_clients[i].handler) keys++;
     }
-    if (mode_owner == owner) {
-        __atomic_store_n(&mode_handler, 0, __ATOMIC_SEQ_CST);
-        mode_owner = 0;
-    }
-    if (mode_owner) { keys++; modes++; }
-    if (slip_led_owner == owner) {
-        __atomic_store_n(&slip_light, 0, __ATOMIC_SEQ_CST);
-        slip_led_owner = 0;
-    }
-    if (pad_led_owner == owner) {
-        __atomic_store_n(&pad_light, 0, __ATOMIC_SEQ_CST);
-        pad_led_owner = 0;
-    }
-    if (mixer_led_owner == owner) {
-        __atomic_store_n(&mixer_light, 0, __ATOMIC_SEQ_CST);
-        mixer_led_owner = 0;
+    for (unsigned int i = 0; i < RX3_LIGHTS_COUNT; i++) {
+        if (light_clients[i].owner != owner) continue;
+        __atomic_store_n(&light_clients[i].light, 0, __ATOMIC_SEQ_CST);
+        light_clients[i].owner = 0;
     }
     for (unsigned int i = 0; i < CLIENT_LIMIT; i++) {
+        if (mode_clients[i].owner == owner) {
+            __atomic_store_n(&mode_clients[i].handler, 0, __ATOMIC_SEQ_CST);
+            mode_clients[i].owner = 0;
+        }
+        if (mode_clients[i].owner) { keys++; modes++; }
         if (mode_key_owners[i] == owner) mode_key_owners[i] = 0;
         if (mode_key_owners[i]) modes++;
     }
     /* Handlers the owner left behind can still be running; wait them out
        before its code or state may be released. */
-    drain(&pad_hook); drain(&key_hook); drain(&slip_led_hook);
-    drain(&pad_led_hook); drain(&mixer_led_hook); drain(&mode_key_hook);
+    drain(&pad_hook); drain(&key_hook); drain(&mode_key_hook);
+    for (unsigned int i = 0; i < RX3_LIGHTS_COUNT; i++) {
+        if (!light_clients[i].hook.original) continue;
+        drain(&light_clients[i].hook);
+        if (!light_clients[i].owner) relinquish(&light_clients[i].hook);
+    }
     if (!pads) { relinquish(&pad_hook); if (!pad_hook.original) pad_client_count = 0; }
     if (!keys) { relinquish(&key_hook); if (!key_hook.original) key_client_count = 0; }
-    if (!slip_led_owner) relinquish(&slip_led_hook);
-    if (!pad_led_owner) relinquish(&pad_led_hook);
-    if (!mixer_led_owner) relinquish(&mixer_led_hook);
     if (!modes) relinquish(&mode_key_hook);
 }
 

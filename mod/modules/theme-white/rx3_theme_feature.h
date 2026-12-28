@@ -66,6 +66,12 @@ static unsigned int theme_text_remap(const struct rx3_text_draw *draw)
     return selected ? draw->native_colour : theme_text_ink(draw->native_colour);
 }
 
+/* The player paints the ground of a notice as any other fill, so it is light. */
+static unsigned int theme_notice(unsigned int native_colour)
+{
+    return theme_light_active() ? theme_text_ink(native_colour) : native_colour;
+}
+
 /* Native list and SOURCE row rectangles carry the live selection colour,
    even when their text models do not change with focus. */
 static void theme_text_ground(const struct rx3_text_ground *ground)
@@ -83,7 +89,7 @@ static void theme_text_ground(const struct rx3_text_ground *ground)
         theme_utility_blue_cell = cell;
     }
 }
-static const struct rx3_text_policy theme_text_policy = {theme_text_remap, theme_text_ground};
+static const struct rx3_text_policy theme_text_policy = {theme_text_remap, theme_text_ground, theme_notice};
 
 /* The core calls this for solid fills while the light table is shown. A fill
  * goes where the same colour goes in a picture, so a label's own piece of

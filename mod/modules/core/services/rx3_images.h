@@ -38,6 +38,9 @@ unsigned int rx3_image_contributions(void);
    colour-key semantics come from the source image. */
 unsigned int rx3_image_register_bitmap(const void *owner,unsigned int source,
     const uint16_t *pixels,unsigned int width,unsigned int height);
+/* A stock picture on the ground of another one, in either display mode. The
+   ground is a picture's first pixel. */
+unsigned int rx3_image_register_ground(const void *owner,unsigned int source,unsigned int beside);
 /* Buffers frame() keeps an ID for: two for each deck's pad strip, the rest for
    the modules. */
 #define RX3_IMAGE_FRAMES 12u

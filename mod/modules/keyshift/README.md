@@ -3,20 +3,25 @@
 
 The KEY tab shifts each deck by up to twelve semitones. Tap the left or right control to move one semitone. Tap the centre to return to neutral. Loading another track also returns that deck to neutral.
 
-When the player displays a recognised track key, the panel shows the current key between fixed −1/+1 actions, and under each action the key it leads to. Keys are written as the player writes them on its classic setting (`Am`, `F#m`, `Bb`), whatever that setting is. A shifted key includes its signed semitone offset, for example `Am (-2)` or `E (+12)`; an unshifted key has no offset suffix. Otherwise it shows the semitone offset. At the range limits, the pitch remains clamped and the unavailable action turns grey, with nothing under it.
+When the player displays a recognised track key, the panel shows the current key between fixed −1/+1 actions, with the shift under it (`0`, `+2`, `-1`), and under each action the key it leads to. Keys are written as the player writes them on its classic setting (`Am`, `F#m`, `Bb`), whatever that setting is. Without a recognised key it shows `--` over the shift. At the range limits, the pitch remains clamped and the unavailable action turns grey, with nothing under it.
 
 The source port now attaches to the common time-stretch manager. Transport jumps, direction changes and a return from silence reset the pitch history. Raising pitch uses the runtime shifter; lowering uses the player's Pitch effect.
 
 Enabled by default. Key Shift requires only the core and exposes manual -1/reset/+1 controls. Key Match is independent. Selecting Key Sync adds both modules and enables the sync action through `RX3_KEY_SYNC`. The Key Shift adapter derives that flag from the orchestrator's loaded module registry and honors the Key Sync and Key Match off switches. All three cards live in Harmonic mixing; the core appears under Advanced.
 
-The row is a strip like the one of STEMS (`.strip` in `core/api/rx3_panel_api.h`):
-a ruled title, thin buttons and a second line under them. The central key and KEY
-SYNC take the Camelot colour of their key. The −1/+1 actions stay neutral, and the
-key written under each has its colour. Under the centre a scale from −12 to +12
-marks the shift. Both lines of a button answer the finger.
-The palette is sampled from [Mixed In Key's Camelot wheel](https://mixedinkey.com/camelot-wheel/)
-and quantized to RGB565; light mode uses darker versions of the same hues.
-Unknown keys and unavailable choices stay neutral.
+The row is a strip of tiles (`.strip` without `.tint` in `core/api/rx3_panel_api.h`),
+in the neutral greys of BEAT FX: a ruled title over tall buttons of one width, each
+with two lines. The current key is always lit, KEY MATCH when the decks mix. KEY
+SYNC writes the key it leads to and the move, `Em (-2)`.
+
+SHIFT + BEAT JUMP opens the panel and gives it that deck's pads
+(`core/api/rx3_pad_page.h`, shared with Stems): pad 1 is −1, pad 2 the way back to
+the track's own key, pad 3 +1 and pad 4 KEY SYNC, in the order of the screen. The
+other pads are dark and do nothing. The lights are white: of the first three the
+bright one tells where the deck stands, pad 2 on its own key, pad 1 below it and
+pad 3 above. Pad 4 is dim with a key to offer and bright when the decks mix. The
+pads are the panel's only while it is on screen. Any pad mode key gives them back,
+opened by touch it takes none, and BEAT JUMP alone is the player's.
 
 KEY SYNC follows the local MASTER reported by the shared BROWSE service. It never offers to transpose the MASTER itself. The service copies the native Traffic Light key set and applies the MASTER's current semitone shift to both its reference key and its accepted keys. No known local MASTER or unavailable reference data means no sync offer. Reading the native set requires a BROWSE update; the implementation does not substitute an assumed Camelot policy before that data is available.
 

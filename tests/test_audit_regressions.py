@@ -137,7 +137,7 @@ int main(void){
                  'slip_loop':'on_key_slip_loop', 'beat_loop':'on_key_beat_loop',
                  'hot_cue':'on_key_hot_cue', 'set_beatfx':'set_beatfx_selected',
                  'touch':'solve_touch', 'draw_image':'draw_image', 'image_info':'image_info',
-                 'draw_text':'draw_text',
+                 'draw_text':'draw_text', 'draw_wstring':'draw_wstring',
                  'draw_rectangle':'draw_rectangle', 'load':'load', 'audio_start':'audio_start'}
         declarations = '\n'.join(f'static int {hook}_hook; static void *original_{original};'
                                   for hook, original in hooks.items())

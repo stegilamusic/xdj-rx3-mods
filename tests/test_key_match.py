@@ -159,13 +159,52 @@ int main(void){
 }
 ''',[])
 
+    def test_a_picture_takes_the_ground_of_another(self):
+        self.run_units(r'''
+#include "core/services/rx3_images.c"
+struct picture {uint32_t record[11];uint16_t pixels[4];};
+static struct table {struct picture number, unit;} dark, light, *now=&dark;
+static void *lookup(unsigned id){assert(id==0x1526 || id==0x14e8);return id==0x1526?now->number.record:now->unit.record;}
+static void put(struct table *t,struct picture *p,uint16_t ground,uint16_t ink){
+    uint16_t w=2,h=2;uint32_t offset=(uint32_t)((char *)p->pixels-(char *)t);uint8_t *r=(void *)p->record;
+    memcpy(r+4,&w,2);memcpy(r+6,&h,2);memcpy(r+32,&offset,4);r[24]=1;
+    p->pixels[0]=p->pixels[3]=ground;p->pixels[1]=ink;p->pixels[2]=0xf81f;
+}
+int main(void){
+    static const char owner=0;
+    put(&dark,&dark.number,0x0000,0xffff);put(&dark,&dark.unit,0x18c3,0xffff);
+    put(&light,&light.number,0xffff,0x0001);put(&light,&light.unit,0xdedb,0x0001);
+    assert(!rx3_image_register_ground(0,0x1526,0x14e8) && !rx3_image_register_ground(&owner,0x14e8,0x14e8));
+    assert(!rx3_image_register_ground(&owner,IMAGE_FIRST,0x14e8) && !rx3_image_register_ground(&owner,0x1526,IMAGE_FIRST));
+    unsigned id=rx3_image_register_ground(&owner,0x1526,0x14e8);assert(id);
+    for(int turn=0;turn<4;turn++) {
+        now=turn&1?&light:&dark;
+        assert(rx3_image_resolve(id,lookup,now));
+        /* The ground alone changes: neither the digits nor what is see-through. */
+        assert(variants[0].pixels[0]==now->unit.pixels[0] && variants[0].pixels[3]==now->unit.pixels[0]);
+        assert(variants[0].pixels[1]==now->number.pixels[1] && variants[0].pixels[2]==0xf81f);
+        assert(dark.number.pixels[0]==0x0000 && light.number.pixels[0]==0xffff);
+    }
+    /* The light copies are made one at a time: the other's may still be the player's. */
+    now=&light;light.unit.pixels[0]=0x18c3;
+    assert(rx3_image_resolve(id,lookup,now) && variants[0].pixels[0]==0x18c3);
+    light.unit.pixels[0]=0xdedb;
+    assert(rx3_image_resolve(id,lookup,now) && variants[0].pixels[0]==0xdedb);
+    rx3_images_owned.unregister_owner(&owner);assert(!rx3_image_count());
+    /* The place is free for another kind of picture. */
+    id=rx3_images_owned.register_recolour(&owner,0x1526,0x0001,0xf800);
+    assert(rx3_image_resolve(id,lookup,now) && variants[0].pixels[0]==0xffff);
+    return 0;
+}
+''',[])
+
     def test_recoloured_image_preserves_mask_and_bounds(self):
         self.run_units(r'''
 #include "core/services/rx3_images.c"
 static struct {uint32_t record[11];uint16_t pixels[4];} fixture;
 static void *lookup(unsigned id){assert(id==227);return fixture.record;}
 int main(void){
-    assert(IMAGE_LIMIT>=15); /* all three colours and their native states fit */
+    assert(IMAGE_LIMIT>=25); /* three colours in five native states, and ten numbers */
     assert(recolour(0x07e0,0x07e0,0xffe0)==0xffe0);
     assert(recolour(0x07e0,0x07e0,0xf800)==0xf800);
     assert(recolour(0x07e0,0x07e0,0xfc00)==0xfc00);

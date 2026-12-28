@@ -16,17 +16,19 @@ Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **M
 
 ## Key Shift : transposer par demi-tons
 
-<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : le deck 1 en F#m avec KEY SYNC -1 proposé à côté de sa tonalité, le deck 2 en Fm comme MASTER. Sous chaque bouton, la tonalité où il mène."></p>
+<p align="center"><img src="../../images/deck-key.png" width="720" alt="Le panneau KEY sur les deux decks : -1, la tonalité actuelle, allumée, avec sa transposition en dessous, et +1. Sur le deck qui n'est pas MASTER, KEY SYNC. Sous chaque bouton, la tonalité où il mène."></p>
 
 1. Touchez **KEY** sur l'écran (à la place de ZOOM).
-2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène. La tonalité au centre suit, par exemple `Am (-2)`, et l'échelle en dessous montre de combien vous avez transposé.
+2. Sur chaque deck, touchez **-1** ou **+1** pour transposer d'un demi-ton, jusqu'à 12 dans chaque sens. Sous chaque bouton, vous lisez la tonalité où il mène. La tonalité au centre suit, avec votre transposition en dessous, par exemple **Am** et **-2**.
 3. Touchez la tonalité au centre pour revenir à la tonalité d'origine.
 
-Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau et la liste BROWSE nomment les tonalités par leur note : **Am** est la mineur, **A** est la majeur. Leurs couleurs sont celles de la roue Camelot.
+Les pads font la même chose. Maintenez **SHIFT** et appuyez sur **BEAT JUMP** : KEY s'ouvre et, sur cette platine, le pad **1** fait -1, le **2** ramène la tonalité d'origine, le **3** fait +1 et le **4** est KEY SYNC. Le plus lumineux des trois premiers dit où vous êtes : le **2** sur la tonalité d'origine, le **1** en dessous, le **3** au-dessus. Pour retrouver vos pads, appuyez sur un bouton de mode de pad, ou fermez KEY.
+
+Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau et la liste BROWSE nomment les tonalités par leur note : **Am** est la mineur, **A** est la majeur.
 
 ## Key Sync : s'accorder en une touche
 
-Sur le deck qui n'est **pas** MASTER, un bouton **KEY SYNC** apparaît à côté de la tonalité, avec la transposition proposée, par exemple **KEY SYNC -2**, et la tonalité où il mène en dessous. Touchez-le pour l'appliquer. Si les decks sont déjà accordés, ou si aucune transposition dans votre limite ne convient, le deck vous l'indique au lieu de proposer une transposition.
+Sur le deck qui n'est **pas** MASTER, un bouton **KEY SYNC** apparaît à côté de la tonalité, avec en dessous la tonalité où il mène et la transposition, par exemple **Em (-2)**. Touchez-le pour l'appliquer. Si les decks sont déjà accordés, ou si aucune transposition dans votre limite ne convient, le deck vous l'indique au lieu de proposer une transposition.
 
 <p align="center"><img src="../../images/guides/fr/app-key-sync.png" width="640" alt="Les réglages Key Sync dans l'application : Mode KEY SYNC sur Tonalité compatible la plus proche et Transposition maximale sur plus ou moins 1 demi-ton."></p>
 

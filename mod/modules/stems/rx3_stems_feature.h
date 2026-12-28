@@ -46,37 +46,16 @@ static void stems_stream(unsigned int deck, const void *reader, int position,
     __sync_sub_and_fetch(&context->readers_active, 1u);
 }
 
-/* SHIFT + SLIP LOOP opens the panel and gives it this deck's pads. Underneath,
-   the player is on the first page of its SLIP LOOP: that brings the lights, and
-   the page STATUS shows once the panel closes. */
-#define STEMS_PANEL     2u
-#define STEMS_SLIP_LOOP 2u
-static int stems_on_slip_loop(unsigned int pad_mode, unsigned int pad_page)
-{
-    return pad_mode == STEMS_SLIP_LOOP && !pad_page;
-}
-
 static int stems_pads_held(unsigned int deck)
 {
     return __atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST) &&
-           __atomic_load_n(&stems_pad_mode[deck], __ATOMIC_SEQ_CST);
+           rx3_pad_page_holds(&stems_page, deck);
 }
 
-/* Any other press gives this deck's pads back, and closes the panel unless the
-   other deck still plays from it. On a deck already in SLIP LOOP the player
-   would turn to its second page, RELEASE FX: it does not see a press that only
-   swaps loops and stems. */
 static unsigned int stems_mode_key(const struct rx3_mode_event *event)
 {
-    if (event->deck >= 2u || !__atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST)) return 0u;
-    unsigned int slip = event->mode == STEMS_SLIP_LOOP, wanted = slip && event->shift;
-    if (wanted && !__atomic_load_n(&stems_panel_up, __ATOMIC_SEQ_CST) &&
-        !rx3_framework->panels->open(STEMS_PANEL)) return 0u;
-    unsigned int had = __atomic_exchange_n(&stems_pad_mode[event->deck], wanted, __ATOMIC_SEQ_CST);
-    unsigned int answer = wanted || stems_pads_held(event->deck ^ 1u) ? RX3_MODE_KEEP_PANEL : 0u;
-    if (slip && (wanted || had) && stems_on_slip_loop(event->pad_mode, event->pad_page))
-        answer |= RX3_MODE_TAKEN;
-    return answer;
+    return __atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST) ?
+        rx3_pad_page_key(&stems_page, rx3_framework->panels, event) : 0u;
 }
 
 /* Pads 1 to 3 cut a role; with ECHO OUT, pads 5 to 7 cut it with an echo. */
@@ -87,36 +66,23 @@ static unsigned int stems_pad_bit(unsigned int deck, unsigned int pad)
     return stems_available(&stems_decks[deck]) & stems_display_order[pad & 3u];
 }
 
-/* The player then sees none of the eight pads, whatever the track has.
-   A captured press also takes its release, so no native loop ever sees half of
-   a gesture. */
+/* The player then sees none of the eight pads, whatever the track has. */
 static int stems_pad(const struct rx3_pad_event *event)
 {
-    unsigned int code = event->code;
-    if (!__atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST) ||
-        code < 0x4117u || code > 0x411eu || event->deck >= 2u) return 0;
-    unsigned int operation = event->operation;
-    unsigned int deck = event->deck, pad = code - 0x4117u, captured = 1u << pad;
+    if (!__atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST)) return 0;
+    int pressed = rx3_pad_page_press(&stems_page, event);
+    if (pressed < 0) return pressed == RX3_PAD_PAGE_TAKEN;
+    unsigned int deck = event->deck, pad = (unsigned int)pressed, bit = stems_pad_bit(deck, pad);
     struct stems_deck_context *context = &stems_decks[deck];
-    if (!operation && stems_pads_held(deck) && stems_on_slip_loop(event->pad_mode, event->pad_page)) {
-        unsigned int bit = stems_pad_bit(deck, pad);
-        __atomic_fetch_or(&captured_pad_mask[deck], captured, __ATOMIC_SEQ_CST);
-        if (!bit || context->status != 2u || !context->reader || !context->armed) return 1;
-        if (!stems_pad_echoes(pad)) {
-            stems_toggle(context, bit);
-        } else {
-            int bpm = rx3_framework->audio->deck_bpm(deck);
-            __atomic_store_n(&context->echo_report, (unsigned int)bpm + 1u, __ATOMIC_SEQ_CST);
-            stems_echo_out(context, bit, stems_beat_frames(bpm));
-        }
-        return 1;
+    if (!bit || context->status != 2u || !context->reader || !context->armed) return 1;
+    if (!stems_pad_echoes(pad)) {
+        stems_toggle(context, bit);
+    } else {
+        int bpm = rx3_framework->audio->deck_bpm(deck);
+        __atomic_store_n(&context->echo_report, (unsigned int)bpm + 1u, __ATOMIC_SEQ_CST);
+        stems_echo_out(context, bit, stems_beat_frames(bpm));
     }
-    if (__atomic_load_n(&captured_pad_mask[deck], __ATOMIC_SEQ_CST) & captured) {
-        if (operation == 2u || operation == 3u)
-            __atomic_fetch_and(&captured_pad_mask[deck], ~captured, __ATOMIC_SEQ_CST);
-        return 1;
-    }
-    return 0;
+    return 1;
 }
 
 /* The panel's pads blink while the set loads. Then the toggle pads hold their
@@ -271,7 +237,7 @@ static int stems_setting_is(const char *value, const char *word)
 
 static int stems_feature_install(void)
 {
-    /* STEM PADS: echo also echoes the roles out, from pads 5 to 7. */
+    /* STEM PADS: echo, the default, also echoes the roles out from pads 5 to 7. */
     stems_echo_pads = (unsigned int)stems_setting_is(rx3_framework->settings->value("stems.pads"), "echo");
 #ifdef RX3_OVERCUE_PROTOTYPE
     if(getenv("RX3_OVERCUE_ROOT")&&!rx3_overcue_start())return 0;
@@ -279,7 +245,7 @@ static int stems_feature_install(void)
     for (unsigned int i = 0; i < 2u; i++) {
         stems_decks[i].selection = 0u;
         stems_decks[i].transition_cursor = TRANSITION_FRAMES;
-        stems_pad_mode[i] = 0u;
+        stems_page.held[i] = stems_page.captured[i] = 0u;
     }
     if (!rx3_on_deck_stream(stems_stream) ||
         !rx3_on_pad(20u, stems_pad) || !rx3_on_mode_key(stems_mode_key) ||

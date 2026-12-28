@@ -234,17 +234,17 @@ int main(void) {
     const uint16_t invalid[]={'1','3','A',0};
     assert(rx3_camelot_index_from_text(invalid,3)==-1);
     assert(rx3_camelot_index_from_text(0,2)==-1);
-    keyshift_format_labels(labels,14,1,0); equal(labels[0],"-1"); equal(labels[1],"Bbm (+1)"); equal(labels[2],"+1");
-    keyshift_format_labels(labels,18,-2,0); equal(labels[1],"Am (-2)");
+    keyshift_format_labels(labels,14,1,0); equal(labels[0],"-1"); equal(labels[1],"Bbm"); equal(labels[2],"+1");
+    keyshift_format_labels(labels,18,-2,0); equal(labels[1],"Am");
     keyshift_format_labels(labels,14,0,0); equal(labels[1],"Am");
-    keyshift_format_labels(labels,23,12,0); equal(labels[1],"E (+12)");
-    keyshift_format_labels(labels,-1,0,0); equal(labels[0],"-1"); equal(labels[1],"KEY --"); equal(labels[2],"+1");
-    keyshift_format_labels(labels,14,-12,0); equal(labels[0],"-1"); equal(labels[1],"Am (-12)");
-    keyshift_format_labels(labels,-1,12,0); equal(labels[1],"KEY +12"); equal(labels[2],"+1");
+    keyshift_format_labels(labels,23,12,0); equal(labels[1],"E");
+    keyshift_format_labels(labels,-1,0,0); equal(labels[0],"-1"); equal(labels[1],"--"); equal(labels[2],"+1");
+    keyshift_format_labels(labels,14,-12,0); equal(labels[0],"-1"); equal(labels[1],"Am");
+    keyshift_format_labels(labels,-1,12,0); equal(labels[1],"--"); equal(labels[2],"+1");
     keyshift_format_labels(labels,14,0,1); equal(labels[1],"Am~");
-    keyshift_format_labels(labels,18,-2,1); equal(labels[1],"Am~ (-2)");
-    keyshift_format_labels(labels,23,12,1); equal(labels[1],"E~ (+12)");
-    keyshift_format_labels(labels,20,-12,1); equal(labels[1],"F#m~ (-12)");
+    keyshift_format_labels(labels,18,-2,1); equal(labels[1],"Am~");
+    keyshift_format_labels(labels,23,12,1); equal(labels[1],"E~");
+    keyshift_format_labels(labels,20,-12,1); equal(labels[1],"F#m~");
     assert(keyshift_text_deck(0x1101,10,78,122,104)==0);
     assert(keyshift_text_deck(0x1101,10,339,138,375)==1);
     assert(keyshift_text_deck(0x1102,10,78,122,104)==-1);
@@ -1005,10 +1005,10 @@ int main(void) {
  assert(hooked_on_physical_key(players[0],event)==7 && !asked_panel);
  /* A module that keeps its panel is heard by the dedicated hook too, which
     the player calls for HOT CUE from inside the one way in. */
- mode_key_hook.original=(void *)dispatched;mode_handler=keep_answer;
+ mode_key_hook.original=(void *)dispatched;mode_clients[0].handler=keep_answer;
  overlay_panel=2;event[8]=0x13;event[10]=1;
  assert(hooked_on_physical_key(players[0],event)==7 && overlay_panel==2);
- mode_handler=0;must_be_closed=1;
+ mode_clients[0].handler=0;must_be_closed=1;
  assert(hooked_on_physical_key(players[0],event)==7 && !overlay_panel);
  return 0;
 }

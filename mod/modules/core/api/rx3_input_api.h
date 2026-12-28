@@ -64,12 +64,14 @@ typedef int (*rx3_key_handler)(const struct rx3_key_event *);
 #define RX3_LIGHT_SHIFT  8u
 struct rx3_light { unsigned int state; uint32_t rgb; /* 0xRRGGBB */ };
 typedef void (*rx3_light_fn)(unsigned int deck, unsigned int control, struct rx3_light *);
-/* The two native refreshes a module can own, one owner each. SLIP LOOP is
- * refreshed per deck while that pad mode is shown; the unit-wide refresh
- * covers every pad mode and SHIFT, with deck RX3_NO_DECK when the player
- * does not name one. */
+/* The native refreshes a module can own, one owner each. SLIP LOOP and BEAT
+ * JUMP are refreshed per deck while that pad mode is shown; the unit-wide
+ * refresh covers every pad mode and SHIFT, with deck RX3_NO_DECK when the
+ * player does not name one. */
 #define RX3_LIGHTS_SLIP_LOOP 0u
 #define RX3_LIGHTS_PADS      1u
+#define RX3_LIGHTS_BEAT_JUMP 3u
+#define RX3_LIGHTS_COUNT     4u
 /* The mixer's refresh, unit-wide (deck RX3_NO_DECK): the six COLOR FX
  * buttons, single-colour (rgb ignored, DIM is their low brightness), in
  * panel order. */
@@ -94,7 +96,7 @@ struct rx3_input_service {
        that is starting and releases it when that module stops. */
     int (*on_pad)(unsigned int priority, rx3_pad_handler);
     int (*on_key)(unsigned int priority, rx3_key_handler);
-    /* One module; a second registration fails without replacing it. */
+    /* Every handler sees the press; what any of them answers holds. */
     int (*on_mode_key)(rx3_mode_handler);
     /* One module per refresh; a second registration fails without replacing it. */
     int (*on_lights)(unsigned int refresh, rx3_light_fn);

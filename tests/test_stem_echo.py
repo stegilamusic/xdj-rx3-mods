@@ -27,10 +27,8 @@ static void stems_echo_report(unsigned int deck) { (void)deck; }
 static unsigned int now_ms(void) { return 0; }
 #include "stems/rx3_stems_panel.h"
 #include "stems/rx3_stems_echo.h"
-#define STEMS_PANEL 2u
-#define STEMS_SLIP_LOOP 2u
 ''' + "".join(transitions.function(FEATURE, name) + "\n"
-              for name in ("block_is_silent", "stems_stream", "stems_on_slip_loop", "stems_pads_held", "stems_mode_key",
+              for name in ("block_is_silent", "stems_stream", "stems_pads_held", "stems_mode_key",
                            "stems_pad_echoes", "stems_pad_bit", "stems_pad", "stems_light")) + r'''
 #define FRAMES 300000u
 #define BEAT 22050u
@@ -49,8 +47,8 @@ static void fill(unsigned int count) {
     for (unsigned int i = 0; i < 3; i++) c->payloads[i].frames = i < count ? FRAMES : 0;
     stems_reset_mix(c);
     __atomic_store_n(&stems_callbacks_enabled, 1u, __ATOMIC_SEQ_CST);
-    captured_pad_mask[0] = 0;
-    stems_pad_mode[0] = 1u; stems_pad_mode[1] = 0u; stems_panel_up = 1u;
+    stems_page.captured[0] = 0;
+    stems_page.held[0] = 1u; stems_page.held[1] = 0u; stems_page.up = 1u;
 }
 /* Every role changes every frame, so a wrong read cannot pass as a right one. */
 static void sources(void) {
@@ -195,35 +193,35 @@ int main(void) {
     assert(press(0x4117u, 2, 0) && stems_selected(c) == 5u);
     assert(key(0, 2, 1, 2, 1) == RX3_MODE_KEEP_PANEL && opens == 1);
     /* Already there, it must not turn the page. Again changes nothing. */
-    assert(key(0, 2, 1, 2, 0) == (RX3_MODE_TAKEN | RX3_MODE_KEEP_PANEL) && stems_pad_mode[0]);
+    assert(key(0, 2, 1, 2, 0) == (RX3_MODE_TAKEN | RX3_MODE_KEEP_PANEL) && stems_page.held[0]);
     /* SLIP LOOP closes the panel on the loops, and only then turns to RELEASE FX. */
-    assert(key(0, 2, 0, 2, 0) == RX3_MODE_TAKEN && !stems_pad_mode[0]); stems_activate(0u);
+    assert(key(0, 2, 0, 2, 0) == RX3_MODE_TAKEN && !stems_page.held[0]); stems_activate(0u);
     assert(!press(0x4117u, 2, 0) && !key(0, 2, 0, 2, 0));
     /* So does any other key, and that one is the player's, SHIFT or not. */
     for (unsigned int mode = 0; mode < 4u; mode++) for (unsigned int shift = 0; shift < 2u; shift++) {
         if (mode == 2u) continue;
-        stems_activate(1u); stems_pad_mode[0] = 1u;
-        assert(!key(0, mode, shift, 2, 0) && !stems_pad_mode[0]);
-        stems_pad_mode[0] = 1u;
+        stems_activate(1u); stems_page.held[0] = 1u;
+        assert(!key(0, mode, shift, 2, 0) && !stems_page.held[0]);
+        stems_page.held[0] = 1u;
         for (unsigned int code = 0x4117u; code <= 0x411eu; code++)
             assert(!press(code, mode, 0) && !press(code, mode, 1) && !press(code, 2, 1));
     }
     /* The panel closed by touch, or for another one, gives the pads back. */
-    stems_activate(1u); stems_pad_mode[0] = stems_pad_mode[1] = 1u;
-    stems_activate(0u); assert(!stems_pad_mode[0] && !stems_pad_mode[1] && !press(0x4117u, 2, 0));
+    stems_activate(1u); stems_page.held[0] = stems_page.held[1] = 1u;
+    stems_activate(0u); assert(!stems_page.held[0] && !stems_page.held[1] && !press(0x4117u, 2, 0));
     /* It stays for the deck that still plays from it. */
     stems_activate(1u); (void)key(0, 2, 1, 0, 0); (void)key(1, 2, 1, 0, 0);
-    assert(stems_pad_mode[0] && stems_pad_mode[1]);
-    assert(key(1, 0, 0, 2, 0) == RX3_MODE_KEEP_PANEL && stems_pad_mode[0] && !stems_pad_mode[1]);
+    assert(stems_page.held[0] && stems_page.held[1]);
+    assert(key(1, 0, 0, 2, 0) == RX3_MODE_KEEP_PANEL && stems_page.held[0] && !stems_page.held[1]);
     assert(key(1, 3, 0, 0, 0) == RX3_MODE_KEEP_PANEL && !key(0, 3, 0, 2, 0));
     /* A panel that cannot open takes nothing. */
-    stems_activate(0u); can_open = 0; assert(!key(0, 2, 1, 2, 0) && !stems_pad_mode[0]);
+    stems_activate(0u); can_open = 0; assert(!key(0, 2, 1, 2, 0) && !stems_page.held[0]);
     /* A pad held while the page changes still gives its release back. */
     struct rx3_pad_event down = {0x4117u, 0, 1, 0, 2, 0}, up = {0x4117u, 3, 1, 0, 2, 1};
-    stems_pad_mode[0] = 1u; assert(stems_pad(&down)); stems_pad_mode[0] = 0u;
+    stems_page.held[0] = 1u; assert(stems_pad(&down)); stems_page.held[0] = 0u;
     assert(stems_pad(&up) && !stems_pad(&up));
     /* Stopped, the key and the pads are the player's. */
-    can_open = 1; stems_callbacks_enabled = 0u; assert(!key(0, 2, 1, 2, 0) && !stems_pad_mode[0]);
+    can_open = 1; stems_callbacks_enabled = 0u; assert(!key(0, 2, 1, 2, 0) && !stems_page.held[0]);
     return 0;
 }
 ''')

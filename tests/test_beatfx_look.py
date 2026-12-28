@@ -195,6 +195,26 @@ int main(void) {
 }
 ''', [], FLAGS)
 
+    def test_a_screen_title_stands_on_the_bar(self):
+        self.run_units(r'''
+#include "core/ui/rx3_screen_titles.h"
+static uint16_t p[132 * 23 + 1];
+static void fill(void) { for (unsigned i = 0; i < 132 * 23; i++) p[i] = i % 7 ? RX3_SCREEN_TITLE_PANEL : i % 2 ? 0xffff : 0x39c7; p[132 * 23] = 0x55aa; }
+int main(void) {
+    static const unsigned titles[3][3] = {{RX3_SCREEN_TITLE_UTILITY, 92, 23}, {RX3_SCREEN_TITLE_SHORTCUT, 132, 23}, {RX3_SCREEN_TITLE_SOURCE, 104, 21}};
+    for (int t = 0; t < 3; t++) {
+        unsigned count = titles[t][1] * titles[t][2];
+        fill(); assert(rx3_screen_title_retouch(titles[t][0], p, titles[t][1], titles[t][2]));
+        for (unsigned i = 0; i < count; i++) assert(p[i] == (i % 7 ? 0 : i % 2 ? 0xffff : 0x39c7));
+        assert(p[count] == (count == 132 * 23 ? 0x55aa : count % 7 ? RX3_SCREEN_TITLE_PANEL : count % 2 ? 0xffff : 0x39c7));
+        /* Another picture, or one of another size, is the player's. */
+        fill(); assert(!rx3_screen_title_retouch(titles[t][0], p, titles[t][1] - 1, titles[t][2]));
+        assert(!rx3_screen_title_retouch(titles[t][0] + 1, p, titles[t][1], titles[t][2]) && p[1] == RX3_SCREEN_TITLE_PANEL);
+    }
+    return 0;
+}
+''', [], FLAGS)
+
     def test_a_row_without_a_colour_is_grey(self):
         self.run_units(ROW + r'''
 static void paint(unsigned deck) {

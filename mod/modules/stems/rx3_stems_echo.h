@@ -61,10 +61,12 @@ static int stems_echo_begin(struct stems_deck_context *context, int position,
             context->echo[i].press += moved;
             context->echo[i].leave += moved;
         }
+        context->echo_kept.from = context->echo_kept.to = position;
         if (!context->echo[0].frames) context->echo_valid = 0;
     }
+    if (!__atomic_load_n(&context->echo_request, __ATOMIC_SEQ_CST)) return advanced;
     unsigned int request = __atomic_exchange_n(&context->echo_request, 0u, __ATOMIC_SEQ_CST);
-    if (!request) return advanced;
+    context->echo_kept.from = context->echo_kept.to = position;
     unsigned int frames = __atomic_load_n(&context->echo_frames, __ATOMIC_SEQ_CST);
     for (unsigned int i = 0; i < 3u; i++) {
         if (!(request & (1u << i))) continue;
@@ -78,7 +80,8 @@ static int stems_echo_begin(struct stems_deck_context *context, int position,
     return advanced;
 }
 
-/* The block before the mix changes it, in the slots of its track frames. It
+/* The block before the mix changes it, in the slots of its track frames, less
+   the frames the last block brought: the player asks for each one 25 times. It
    freezes while INST repeats from it. */
 static void stems_echo_capture(struct stems_deck_context *context, int position,
                                const struct rx3_stereo *output, unsigned int frames)
@@ -89,13 +92,24 @@ static void stems_echo_capture(struct stems_deck_context *context, int position,
     int first = position + (int)skip, last = position + (int)frames;
     if (!context->echo_valid) {
         context->echo_low = context->echo_high = first;
+        context->echo_held_from = context->echo_held_to = first;
         context->echo_valid = 1;
     }
     struct rx3_stereo *history = stems_echo_history[context == &stems_decks[1]];
-    unsigned int slot = (unsigned int)first % STEMS_ECHO_FRAMES;
-    for (unsigned int i = skip; i < frames; i++) {
-        history[slot] = output[i];
-        if (++slot == STEMS_ECHO_FRAMES) slot = 0u;
+    int held_from = context->echo_held_from, held_to = context->echo_held_to;
+    context->echo_held_from = first;
+    context->echo_held_to = last;
+    for (int from = first; from < last;) {
+        if (from >= held_from && from < held_to) {
+            from = held_to;
+            continue;
+        }
+        int to = from < held_from && held_from < last ? held_from : last;
+        unsigned int slot = (unsigned int)from % STEMS_ECHO_FRAMES;
+        for (; from < to; from++) {
+            history[slot] = output[from - position];
+            if (++slot == STEMS_ECHO_FRAMES) slot = 0u;
+        }
     }
     if (first < context->echo_low) context->echo_low = first;
     if (last > context->echo_high) context->echo_high = last;
@@ -129,53 +143,87 @@ static struct rx3_stereo stems_echo_read(const struct stems_deck_context *contex
     return sample;
 }
 
+/* What every ringing role adds from one track frame to another, into the ring. */
+static void stems_echo_ring(struct stems_deck_context *context, uint64_t limit, int from, int to)
+{
+    const struct rx3_stereo *history = stems_echo_history[context == &stems_decks[1]];
+    float (*added)[2] = context->echo_kept.added;
+    for (int at = from; at < to; at++) {
+        float *out = added[(unsigned int)at % STEMS_ECHO_KEPT];
+        out[0] = out[1] = 0.0f;
+    }
+    for (unsigned int r = 0; r < 3u; r++) {
+        const struct stems_echo_tail *tail = &context->echo[r];
+        unsigned int beat = tail->frames;
+        int now = from < tail->press ? tail->press : from;
+        if (!beat || now >= to) continue;
+        unsigned int done = (unsigned int)(now - tail->press);
+        unsigned int repeat = done / beat, at = done - repeat * beat;
+        for (; now < to && repeat < STEMS_ECHO_REPEATS; now++) {
+            int source = tail->origin - (int)beat + (int)at;
+            if (source >= 0 && (uint64_t)source < limit) {
+                float level = tail->level * stems_echo_levels[repeat] * rx3_dsp_loop_edge(at, beat);
+                int gone = now - tail->leave;
+                if (tail->leaving && gone > 0)
+                    level *= gone < (int)TRANSITION_FRAMES ?
+                             (float)((int)TRANSITION_FRAMES - gone) * (1.0f / (float)TRANSITION_FRAMES) : 0.0f;
+                struct rx3_stereo sample = stems_echo_read(context, history, r, (unsigned int)source);
+                float *out = added[(unsigned int)now % STEMS_ECHO_KEPT];
+                out[0] += sample.left * level;
+                out[1] += sample.right * level;
+            }
+            if (++at == beat) {
+                at = 0u;
+                repeat++;
+            }
+        }
+    }
+}
+
 /* After the mix, so the repeats add to what the deck plays. A role turned back
    on takes the stage: its echo leaves over one crossfade and capture resumes. */
 static void stems_echo_render(struct stems_deck_context *context, int position,
                               struct rx3_stereo *output, unsigned int frames)
 {
+    if (!(context->echo[0].frames | context->echo[1].frames | context->echo[2].frames)) return;
     unsigned int count = context->payload_count;
     if (!count || count > 3u || !context->payloads[0].data) return;
     uint64_t limit = context->payloads[0].frames;
     for (unsigned int i = 1; i < count; i++)
         if (context->payloads[i].frames < limit) limit = context->payloads[i].frames;
     uint32_t levels = __atomic_load_n(&context->levels, __ATOMIC_SEQ_CST);
-    const struct rx3_stereo *history = stems_echo_history[context == &stems_decks[1]];
-    int end = position + (int)frames;
+    struct stems_echo_kept *kept = &context->echo_kept;
     for (unsigned int r = 0; r < 3u; r++) {
         struct stems_echo_tail *tail = &context->echo[r];
-        unsigned int beat = tail->frames;
-        if (!beat) continue;
-        if (!tail->leaving && ((levels >> (r * 7u)) & 127u)) {
-            tail->leaving = 1;
-            tail->leave = position;
+        if (!tail->frames || tail->leaving || !((levels >> (r * 7u)) & 127u)) continue;
+        tail->leaving = 1;
+        tail->leave = position;
+        kept->from = kept->to = position;
+    }
+    int end = position + (int)frames;
+    while (position < end) {
+        int next = end - position > (int)STEMS_ECHO_KEPT ? position + (int)STEMS_ECHO_KEPT : end;
+        if (position > kept->to || next < kept->from) kept->from = kept->to = position;
+        if (position < kept->from) {
+            stems_echo_ring(context, limit, position, kept->from);
+            kept->from = position;
+            if (kept->to > position + (int)STEMS_ECHO_KEPT) kept->to = position + (int)STEMS_ECHO_KEPT;
         }
-        int offset = position - tail->press;
-        unsigned int skip = offset < 0 ? (unsigned int)-offset : 0u;
-        if (skip < frames) {
-            unsigned int done = (unsigned int)(offset + (int)skip);
-            unsigned int repeat = done / beat, at = done - repeat * beat;
-            for (unsigned int i = skip; i < frames && repeat < STEMS_ECHO_REPEATS; i++) {
-                int source = tail->origin - (int)beat + (int)at;
-                if (source >= 0 && (uint64_t)source < limit) {
-                    float level = tail->level * stems_echo_levels[repeat] *
-                                  rx3_dsp_loop_edge(at, beat);
-                    int gone = position + (int)i - tail->leave;
-                    if (tail->leaving && gone > 0)
-                        level *= gone < (int)TRANSITION_FRAMES ?
-                                 (float)((int)TRANSITION_FRAMES - gone) * (1.0f / (float)TRANSITION_FRAMES) : 0.0f;
-                    struct rx3_stereo sample =
-                        stems_echo_read(context, history, r, (unsigned int)source);
-                    output[i].left += sample.left * level;
-                    output[i].right += sample.right * level;
-                }
-                if (++at == beat) {
-                    at = 0u;
-                    repeat++;
-                }
-            }
+        if (next > kept->to) {
+            stems_echo_ring(context, limit, kept->to, next);
+            kept->to = next;
+            if (kept->from < next - (int)STEMS_ECHO_KEPT) kept->from = next - (int)STEMS_ECHO_KEPT;
         }
-        if (end - tail->press >= (int)(beat * STEMS_ECHO_REPEATS) ||
+        for (; position < next; position++, output++) {
+            const float *added = kept->added[(unsigned int)position % STEMS_ECHO_KEPT];
+            output->left += added[0];
+            output->right += added[1];
+        }
+    }
+    for (unsigned int r = 0; r < 3u; r++) {
+        struct stems_echo_tail *tail = &context->echo[r];
+        if (!tail->frames) continue;
+        if (end - tail->press >= (int)(tail->frames * STEMS_ECHO_REPEATS) ||
             (tail->leaving && end - tail->leave >= (int)TRANSITION_FRAMES)) {
             __atomic_store_n(&tail->frames, 0u, __ATOMIC_SEQ_CST);
             if (!r) context->echo_valid = 0;

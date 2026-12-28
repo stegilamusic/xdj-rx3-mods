@@ -4,14 +4,14 @@
 
 The pad row's atlas letters a 39 px button with 16 px capitals. A strip control
 is 20 px tall, like the player's own HOT CUE cells, so its label needs capitals
-of 11 px and its title of 9. Both are the atlas's own white-on-black glyphs,
+of 11 px and its title of 9; a tile, 46 px tall, keeps the 16. All are the atlas's own white-on-black glyphs,
 scaled down: no other font is involved, so a strip and a button never show two
 typefaces. The atlas has capitals only. The small letters of a key name, as in
 F#m or Bb, are drawn here, each as the few strokes a sans-serif letter is made of.
 The title has fuller stems: the player letters HOT CUE and the other pad modes in
 a heavier cut, and STEMS stands in the same place.
 
-The result is a C header rather than a file on the drive. It is under 6 KB, it
+The result is a C header rather than a file on the drive. It is under 13 KB, it
 holds 4-bit coverage instead of colours, and the strip blends it over whatever
 it has already painted.
 
@@ -38,6 +38,7 @@ OVERSAMPLE = 16
 FACES = (
     ("label", 11, 1.0, 0, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.:/%()#~", "bm"),
     ("title", 9, 1.4, 1, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-", ""),
+    ("tile", 16, 1.0, 0, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-#~", "bm"),
 )
 # The width of a stroke, in the units below: what the scaled capitals have.
 SMALL_STROKE = 13

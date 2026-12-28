@@ -11,6 +11,7 @@
 #include "rx3_browse_api.h"
 #include "rx3_screen_api.h"
 #include "rx3_input_api.h"
+#include "rx3_pad_page.h"
 #include "rx3_audio_api.h"
 #include "rx3_memory_api.h"
 #include "rx3_loader_api.h"

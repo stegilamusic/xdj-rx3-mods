@@ -82,12 +82,8 @@ static const uint16_t *keyshift_caption(unsigned int deck, unsigned int widget,
         if (keyshift_sync_compatible(deck)) return compatible;
         if (!keyshift_match_delta(deck)) return keyshift_current_key(deck)>=0 &&
             keyshift_current_key(deck)==keyshift_reference(deck).key ? identical : unavailable;
-        static uint16_t sync_labels[2][16];
-        static const uint16_t prefix[]={'K','E','Y',' ','S','Y','N','C',' ',0};
-        memcpy(sync_labels[deck],prefix,9u*sizeof(uint16_t));
-        uint16_t *end=keyshift_put_signed(sync_labels[deck]+9,keyshift_match_delta(deck));
-        *end=0;
-        return sync_labels[deck];
+        static const uint16_t sync[]={'K','E','Y',' ','S','Y','N','C',0};
+        return sync;
     }
     keyshift_format_labels(keyshift_labels[deck], keyshift_heard_base(deck),
                            rx3_keyshift_semitones(deck),
@@ -105,23 +101,29 @@ static int keyshift_part_key(unsigned int deck, unsigned int widget, unsigned in
     if ((widget == 1u && !delta) || shift + delta < -12 || shift + delta > 12) return -1;
     return rx3_harmonic_shifted(keyshift_heard_base(deck), shift + delta);
 }
-static uint16_t keyshift_part_colour(unsigned int deck, unsigned int widget,
-                                     unsigned int part)
-{
-    return rx3_camelot_colour(keyshift_part_key(deck, widget, part));
-}
 
-/* Under every action, the key it leads to. */
+/* Under every action, the key it leads to, and for KEY SYNC the move too;
+   under the current key, how far it is from the track's own. */
 static const uint16_t *keyshift_note(unsigned int deck, unsigned int widget, unsigned int part)
 {
-    static uint16_t notes[2][3][6];
+    static uint16_t notes[2][4][12];
+    if (deck >= 2u || widget > 1u || part >= 3u) return 0;
+    uint16_t *note = notes[deck][widget * 3u + (widget ? 0u : part)], *end;
     int key = keyshift_part_key(deck, widget, part);
-    unsigned int slot = widget == 1u ? 1u : part;
-    if (key < 0 || (widget == 0u && part == 1u)) return 0;
-    uint16_t *end = rx3_key_text(notes[deck][slot], key);
-    if (keyshift_effective_marked(deck)) *end++ = '~';
+    if (!widget && part == 1u) {
+        end = keyshift_put_signed(note, rx3_keyshift_semitones(deck));
+    } else {
+        if (key < 0) return 0;
+        end = rx3_key_text(note, key);
+        if (keyshift_effective_marked(deck)) *end++ = '~';
+        if (widget) {
+            *end++ = ' '; *end++ = '(';
+            end = keyshift_put_signed(end, keyshift_match_delta(deck));
+            *end++ = ')';
+        }
+    }
     *end = 0;
-    return notes[deck][slot];
+    return note;
 }
 static int keyshift_travel(unsigned int deck, unsigned int widget, int *range)
 {
@@ -158,20 +160,12 @@ static void keyshift_capture_text(const struct rx3_text_observation *observation
     keyshift_publish_key((unsigned)deck,key);
 }
 
-/* Lit when the two decks mix, so being in key is something a DJ glances at
-   rather than works out. With only one key on screen there is nothing to be in
-   key with, and the value falls back to marking an unshifted deck. */
+/* The key the deck plays in is always lit, like the effect that is selected in
+   BEAT FX; the fourth tile is when the two decks mix. */
 static int keyshift_is_on(unsigned int deck, unsigned int widget,
                           unsigned int part)
 {
-    if (widget == 1u) return keyshift_sync_compatible(deck) || keyshift_match_delta(deck) != 0;
-    if (part != 1u) return 0;
-    int here = keyshift_current_key(deck);
-    int theirs = keyshift_current_key(deck ^ 1u);
-    if (here < 0) return 0;
-    if (theirs >= 0)
-        return keyshift_sync_compatible(deck) || (keyshift_reference(deck).key==here);
-    return rx3_keyshift_semitones(deck) == 0;
+    return widget == 1u ? keyshift_sync_compatible(deck) : part == 1u;
 }
 
 static void keyshift_fire(unsigned int deck, unsigned int widget,
@@ -193,21 +187,62 @@ static void keyshift_fire(unsigned int deck, unsigned int widget,
         rx3_framework->browse->deck_key(deck,keyshift_base_key(deck),rx3_keyshift_semitones(deck));
 }
 
+/* SHIFT + BEAT JUMP opens the panel and gives it this deck's pads: 1 to 3 are
+   the tiles of the stepper and 4 is KEY SYNC, in the order of the screen. */
+#define KEYSHIFT_PANEL     1u
+#define KEYSHIFT_BEAT_JUMP 3u
+static struct rx3_pad_page keyshift_page = {.panel = KEYSHIFT_PANEL, .mode = KEYSHIFT_BEAT_JUMP};
+static void keyshift_activate(unsigned int active) { rx3_pad_page_activate(&keyshift_page, active); }
+static unsigned int keyshift_mode_key(const struct rx3_mode_event *event)
+{
+    return rx3_pad_page_key(&keyshift_page, rx3_framework->panels, event);
+}
+static int keyshift_pad_is_sync(unsigned int deck, unsigned int pad)
+{
+    return pad == 3u && keyshift_live_count(deck) > 1u;
+}
+static int keyshift_pad(const struct rx3_pad_event *event)
+{
+    int pad = rx3_pad_page_press(&keyshift_page, event);
+    if (pad < 0) return pad == RX3_PAD_PAGE_TAKEN;
+    if (pad < 3) keyshift_fire(event->deck, 0u, (unsigned int)pad);
+    else if (keyshift_pad_is_sync(event->deck, (unsigned int)pad)) keyshift_fire(event->deck, 1u, 0u);
+    __atomic_store_n(&keyshift_refresh_pending, 1u, __ATOMIC_SEQ_CST);
+    return 1;
+}
+
+/* White, and full where the deck stands: pad 2 on the track's own key, pad 1
+   below it, pad 3 above. Pad 4 is lit when the decks mix, dim when KEY SYNC has
+   a key to offer. The rest is dark. */
+static void keyshift_light(unsigned int deck, unsigned int control, struct rx3_light *light)
+{
+    if (control > 7u || !rx3_pad_page_holds(&keyshift_page, deck)) return;
+    int shift = rx3_keyshift_semitones(deck), full = 0, known = control < 3u;
+    if (known) {
+        full = control == (shift < 0 ? 0u : shift > 0 ? 2u : 1u);
+    } else if (keyshift_pad_is_sync(deck, control)) {
+        full = keyshift_sync_compatible(deck);
+        known = full || keyshift_match_delta(deck);
+    }
+    light->state = full ? RX3_LIGHT_ON : RX3_LIGHT_DIM;
+    light->rgb = known ? 0xffffffu : 0u;
+}
+
 /* Separate sync action; harmonic mode retains an inert compatibility status. */
 static const struct rx3_pad_widget keyshift_widgets[2] = {
-    {RX3_PAD_STEPPER,2}, {RX3_PAD_BUTTON,1}
+    {RX3_PAD_STEPPER,3}, {RX3_PAD_BUTTON,1}
 };
 static const uint16_t keyshift_title[] = {'K','E','Y',0};
 static const struct rx3_pad_strip keyshift_strip = {
     .title=keyshift_title, .note=keyshift_note, .travel=keyshift_travel
 };
 static const struct rx3_pad_row keyshift_row = {
-    .panel_id=1u, .scope=RX3_PAD_SCOPE_DECK,
+    .panel_id=KEYSHIFT_PANEL, .scope=RX3_PAD_SCOPE_DECK,
     .tabs={.selected="key-tab-selected", .none="key-tab-none",
            .alone_selected="single-key-selected", .alone_none="single-key-none"},
     .count=2u, .widgets=keyshift_widgets, .live_count=keyshift_live_count,
     .caption=keyshift_caption, .is_on=keyshift_is_on, .fire=keyshift_fire,
-    .needs_refresh=keyshift_needs_refresh, .part_colour=keyshift_part_colour, .kind=keyshift_widget_kind,
+    .activate=keyshift_activate, .needs_refresh=keyshift_needs_refresh, .kind=keyshift_widget_kind,
     .strip=&keyshift_strip
 };
 

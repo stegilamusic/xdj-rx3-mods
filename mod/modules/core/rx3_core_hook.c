@@ -34,6 +34,13 @@
 #define XPAD_RIGHT_LAYER  0x1801u
 #define HEADER_LAYER      0x0101u
 #define PERFORMANCE_TAB_LAYER 0x0e01u
+/* The indicator of BEAT FX. Its black box borrows the numbers of the DECK boxes
+   for the milliseconds and the percentage, and those stand on a panel's grey:
+   there they take the ground of the word beside them. */
+#define FX_INDICATOR_LAYER    0x0f01u
+#define FX_NUMBER_FIRST       0x1526u
+#define FX_NUMBERS            10u
+#define FX_NUMBER_WORD        0x14e8u
 
 /* Private IDs above NS_GetImageCount() == 0x15cd. The image-info hook resolves
    only these IDs to private RGB565 records, so no Pioneer resource or cached
@@ -223,6 +230,7 @@ static struct installed_hook beat_loop_hook;
 static struct installed_hook slip_loop_hook;
 static struct installed_hook beat_jump_hook;
 static struct installed_hook draw_text_hook;
+static struct installed_hook draw_wstring_hook;
 static struct installed_hook draw_image_hook;
 static struct installed_hook draw_rectangle_hook;
 static struct installed_hook image_info_hook;
@@ -235,6 +243,30 @@ static draw_text_fn original_draw_rectangle;
 static void draw_text_with_policy(void *render, void *glyph)
 {
     rx3_text_draw_native(render, glyph, original_draw_text);
+}
+/* NS strings and notices end here. The colour is the window's, in its word at
+   0x2c, and 1 names it to the setter. */
+#define GR_DRAW_WSTRING     ((unsigned long)0x001a22a0)
+#define GR_SET_WINDOW_COLOR ((int (*)(void *, unsigned int, uint32_t))0x001a0680)
+static const uint8_t draw_wstring_guard[8] = {
+    0x08, 0xd0, 0x4d, 0xe2, 0xf0, 0x4f, 0x2d, 0xe9
+};
+typedef int (*draw_wstring_fn)(void *window, void *font, uint32_t text, uint32_t length,
+                               uint32_t area_0, uint32_t area_1, uint32_t area_2,
+                               uint32_t x, uint32_t y, uint32_t options, uint32_t language);
+static draw_wstring_fn original_draw_wstring;
+static int hooked_draw_wstring(void *window, void *font, uint32_t text, uint32_t length,
+                               uint32_t area_0, uint32_t area_1, uint32_t area_2,
+                               uint32_t x, uint32_t y, uint32_t options, uint32_t language)
+{
+    uint32_t native = 0, colour;
+    if (window) memcpy(&native, (const uint8_t *)window + 0x2cu, sizeof(native));
+    colour = window ? rx3_text_notice((unsigned long)__builtin_return_address(0), native) : native;
+    if (colour != native) GR_SET_WINDOW_COLOR(window, 1u, colour);
+    int result = original_draw_wstring(window, font, text, length, area_0, area_1, area_2,
+                                       x, y, options, language);
+    if (colour != native) GR_SET_WINDOW_COLOR(window, 1u, native);
+    return result;
 }
 static draw_image_fn original_draw_image;
 static image_info_fn original_image_info;
@@ -392,6 +424,8 @@ static uint8_t tab_image_pixels[TAB_IMAGE_COUNT][TAB_IMAGE_BYTES];
 static uint8_t light_tab_image_pixels[TAB_IMAGE_COUNT][TAB_IMAGE_BYTES];
 static unsigned int light_tab_assets_ready;
 static unsigned int tab_asset_attempts;
+/* The private pictures of those numbers, 0 before the tables are built. */
+static unsigned int fx_number_images[FX_NUMBERS];
 /* A refresh asks the player to repaint five glyphs, once. One repaint loses a
    race the player starts on its own: it redraws the stock row from a path of
    its own, our controls go with it, and nothing asks a second time, so a
@@ -623,7 +657,13 @@ static void install_tab_assets(const char *route)
         pad_atlas_install_records(table, pad_atlas_blob);
 
     /* The player's own pages stand among our tabs then: one look for all. */
-    if (rx3_panel_count()) pad_native_look(table);
+    if (rx3_panel_count()) {
+        pad_native_look(table);
+        for (unsigned int i = 0; i < FX_NUMBERS; i++)
+            if (!fx_number_images[i])
+                fx_number_images[i] = rx3_image_register_ground(
+                    fx_number_images, FX_NUMBER_FIRST + i, FX_NUMBER_WORD);
+    }
     rx3_image_install_replacements(table, 0);
     /* The light interface is built from the finished table, so it inherits the
        replacements and the tab assets rather than needing its own copies. */
@@ -1313,7 +1353,15 @@ static void hooked_draw_image(void *render, void *image)
 
     if (image_id != 0x15c9u && image_id != 0x15cau) {
         if (rx3_screen_hide_image(image)) return;
-        original_draw_image(render, image);
+        unsigned int number = image_id - FX_NUMBER_FIRST;
+        if (window_layer == FX_INDICATOR_LAYER && number < FX_NUMBERS && fx_number_images[number]) {
+            uint8_t grounded[0x54];
+            memcpy(grounded, image, sizeof(grounded));
+            set_u32(grounded, 0x44, fx_number_images[number]);
+            original_draw_image(render, grounded);
+        } else {
+            original_draw_image(render, image);
+        }
         rx3_screen_after_image(render,image,draw_text_with_policy);
         if (message_display_active && text_template_ready) {
             static uint64_t next_message_draw_us;
@@ -1869,6 +1917,8 @@ static void uninstall_performance_hooks(void)
     else log_line("cleanup retained hook: image_info");
     if (uninstall_hook(&draw_text_hook)) original_draw_text = 0;
     else log_line("cleanup retained hook: draw_text");
+    if (uninstall_hook(&draw_wstring_hook)) original_draw_wstring = 0;
+    else log_line("cleanup retained hook: draw_wstring");
     if (uninstall_hook(&load_hook)) original_load = 0;
     else log_line("cleanup retained hook: load");
     if (uninstall_hook(&audio_start_hook)) original_audio_start = 0;
@@ -2021,6 +2071,13 @@ __attribute__((constructor)) static void initialize(void)
         log_line("rejected: unexpected NS_PALRender_DrawText prologue");
         goto reject_performance_hooks;
     }
+
+    /* Without it a notice keeps the colours of the dark screens. */
+    original_draw_wstring = (draw_wstring_fn)install_hook(
+        &draw_wstring_hook, GR_DRAW_WSTRING, draw_wstring_guard,
+        (void *)hooked_draw_wstring, (void **)&original_draw_wstring);
+    if (!original_draw_wstring)
+        log_line("warning: unexpected DS_GR_DrawWString prologue, notices keep their colours");
 
     original_draw_image = (draw_image_fn)install_hook(
         &draw_image_hook, PAL_DRAW_IMAGE, draw_image_guard, (void *)hooked_draw_image, (void **)&original_draw_image);

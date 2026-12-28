@@ -2,6 +2,7 @@
 #ifndef RX3_STEMS_PANEL_H
 #define RX3_STEMS_PANEL_H
 
+#include "../core/api/rx3_pad_page.h"
 #include "rx3_stems_audio.h"
 
 static const uint16_t stems_text_inst[] = {'I','N','S','T',0};
@@ -174,21 +175,18 @@ static void stems_slider_set(unsigned int deck, unsigned int widget,
     __atomic_store_n(&stems_slider_until[deck][widget],
                      committed && value >= 100u ? now_ms() + 2000u : 0u, __ATOMIC_SEQ_CST);
 }
-/* The pads are the panel's while it is up, and the player's again without it:
-   they never do what the screen does not show. */
-static void stems_activate(unsigned int active)
-{
-    __atomic_store_n(&stems_panel_up, active, __ATOMIC_SEQ_CST);
-    for (unsigned int deck = 0; deck < 2u && !active; deck++)
-        __atomic_store_n(&stems_pad_mode[deck], 0u, __ATOMIC_SEQ_CST);
-}
+/* SHIFT + SLIP LOOP gives a deck's pads to the panel, until it closes. */
+#define STEMS_PANEL     2u
+#define STEMS_SLIP_LOOP 2u
+static struct rx3_pad_page stems_page = {.panel = STEMS_PANEL, .mode = STEMS_SLIP_LOOP};
+static void stems_activate(unsigned int active) { rx3_pad_page_activate(&stems_page, active); }
 #include "rx3_stems_strip.h"
 static const struct rx3_pad_widget stems_widgets[4] = {
     {RX3_PAD_TOGGLE_SLIDER,1}, {RX3_PAD_TOGGLE_SLIDER,1},
     {RX3_PAD_TOGGLE_SLIDER,1}, {RX3_PAD_TOGGLE_SLIDER,1}
 };
 static const struct rx3_pad_row stems_row = {
-    .panel_id=2u, .scope=RX3_PAD_SCOPE_DECK,
+    .panel_id=STEMS_PANEL, .scope=RX3_PAD_SCOPE_DECK,
     .tabs={.selected="stems-tab-selected", .none="stems-tab-none",
            .alone_selected="single-stems-selected", .alone_none="single-stems-none"},
     .count=4u, .widgets=stems_widgets, .live_count=stems_live_count,

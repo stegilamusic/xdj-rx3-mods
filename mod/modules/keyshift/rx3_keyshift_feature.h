@@ -21,7 +21,13 @@ static int keyshift_feature_install(void)
     keyshift_read_settings();
     rx3_keyshift_install();
     if(rx3_keyshift_ready()){keyshift_metadata_install();keyshift_effective_install();}
-    return rx3_keyshift_ready() && rx3_register_row(&keyshift_row);
+    if(!rx3_keyshift_ready() || !rx3_register_row(&keyshift_row))return 0;
+    /* The pads are a second way in: without them the screen still works. */
+    if(!rx3_on_pad(20u,keyshift_pad) || !rx3_on_mode_key(keyshift_mode_key))
+        log_line("key shift pads unavailable: guard rejected");
+    else if(!rx3_lights(RX3_LIGHTS_BEAT_JUMP,keyshift_light))
+        log_line("key shift pad lights unavailable: guard rejected");
+    return 1;
 }
 static void keyshift_feature_tick(void)
 {

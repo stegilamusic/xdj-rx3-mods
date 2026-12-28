@@ -91,6 +91,14 @@ struct stems_echo_tail {
     float level;
 };
 
+/* What the echoes add, by track frame, for the stretch being read: a ring, for
+   the reason given below. */
+#define STEMS_ECHO_KEPT 256u
+struct stems_echo_kept {
+    int from, to;
+    float added[STEMS_ECHO_KEPT][2];            /* left and right */
+};
+
 /* The mix at levels that hold still. The player asks for a window of 25 frames
    for every frame it plays, 44100 times a second on each deck, so all but one
    of them were asked for just before: what they were and what they became is
@@ -139,7 +147,9 @@ struct stems_deck_context {
     volatile unsigned int echo_level[3];
     /* The track frames the history holds, and where the last block ended. */
     int echo_low, echo_high, echo_valid, echo_next;
+    int echo_held_from, echo_held_to;           /* the last block it took in */
     struct stems_echo_tail echo[3];
+    struct stems_echo_kept echo_kept;
     /* Reported by the watcher: what the last press read. */
     volatile unsigned int echo_report;
     int pending_has_stem;
@@ -158,13 +168,9 @@ static struct stems_deck_context stems_decks[2] = {
     {.pending_fds = {-1,-1,-1}}, {.pending_fds = {-1,-1,-1}}
 };
 static volatile unsigned int stems_callbacks_enabled;
-static volatile unsigned int captured_pad_mask[2];
 /* STEM PADS in Utility, read once at start: pads 1 to 3 cut a role, and with 1
-   pads 5 to 7 echo it out. */
+   the pad under each, 5 to 7, echoes it out. */
 static unsigned int stems_echo_pads;
-/* By deck: SHIFT + SLIP LOOP gave its pads to the panel, until it closes. */
-static volatile unsigned int stems_pad_mode[2];
-static volatile unsigned int stems_panel_up;
 static const char *stems_dir;
 
 /* Nonzero while one of these role bits is asked for or still ringing. */
