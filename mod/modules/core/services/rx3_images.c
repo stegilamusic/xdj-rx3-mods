@@ -116,12 +116,34 @@ static void *resolve_frame(unsigned int slot,void *(*lookup)(unsigned int),const
     memcpy(record+0x20,&offset,4);memset(record+0x24,0,4);
     return record;
 }
-/* The first pixel of a picture is its ground. */
+/* The ground of a picture is the colour most of it has: the 7 of BEAT FX has a
+   corner one step off its own. Without one, the first pixel. */
+#define IMAGE_KEY 0xf81fu
 static uint16_t picture_ground(const uint8_t *record,const void *base)
 {
+    uint16_t width,height,ground=0;
     uint32_t offset;
+    memcpy(&width,record+4,2);memcpy(&height,record+6,2);
     memcpy(&offset,record+0x20,4);
-    return *(const uint16_t *)((unsigned long)base+offset);
+    const uint16_t *pixels=(const void *)((unsigned long)base+offset);
+    unsigned int count=(unsigned int)width*height,votes=0,seen=0,own=0;
+    if(count>IMAGE_PIXELS) return pixels[0];
+    for(unsigned int i=0;i<count;i++) {
+        if(pixels[i]==IMAGE_KEY) continue;
+        if(!votes) ground=pixels[i];
+        votes+=pixels[i]==ground?1u:~0u;
+    }
+    for(unsigned int i=0;i<count;i++) {
+        seen+=pixels[i]!=IMAGE_KEY;
+        own+=pixels[i]==ground;
+    }
+    return votes && own*2u>seen ? ground : pixels[0];
+}
+/* A colour no eye tells from the ground belongs to it. */
+static int on_ground(uint16_t pixel,uint16_t ground)
+{
+    int red=(pixel>>11)-(ground>>11),green=(pixel>>5&63)-(ground>>5&63),blue=(pixel&31)-(ground&31);
+    return pixel!=IMAGE_KEY && red>=-1 && red<=1 && green>=-2 && green<=2 && blue>=-1 && blue<=1;
 }
 /* Firmware adapter calls on the serialized native rendering thread. Offsets
    always use the current image-table base, including after a theme change. */
@@ -162,7 +184,7 @@ void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void
         /* Offsets wrap at 32 bits on ARM; native tests use a nearby fixture. */
         for(unsigned int i=0;i<count;i++)
             v->pixels[i]=!v->beside ? recolour(pixels[i],v->from,v->to) :
-                pixels[i]==v->from ? v->to : pixels[i];
+                on_ground(pixels[i],v->from) ? v->to : pixels[i];
         v->source_base=base;v->source_offset=offset;
         v->source_width=width;v->source_height=height;v->ready=1;
     }
@@ -192,6 +214,12 @@ struct splice {
     uint16_t *pixels;
 };
 static struct splice splices[SPLICE_LIMIT];
+/* Runs of stock pictures shown in the place of others. */
+#define ALIAS_LIMIT 16u
+static struct {
+    const void *owner;
+    unsigned int first, from, count;
+} aliases[ALIAS_LIMIT];
 static uint8_t *dark_table, *light_table;
 static const uint8_t *stock_table;
 static volatile int tables_published, light_selected, fill_suspended;
@@ -273,6 +301,22 @@ static int splice_native(const void *owner, unsigned int image, unsigned int fro
     return 0;
 }
 
+static int alias_native(const void *owner, unsigned int first, unsigned int from, unsigned int count)
+{
+    unsigned int room = ALIAS_LIMIT;
+    if (!owner || !count || count > RX3_STOCK_IMAGE_COUNT || first > RX3_STOCK_IMAGE_COUNT - count ||
+        from > RX3_STOCK_IMAGE_COUNT - count || (first < from + count && from < first + count) ||
+        __atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
+    for (unsigned int i = ALIAS_LIMIT; i--;) {
+        if (!aliases[i].owner) room = i;
+        else if (first < aliases[i].first + aliases[i].count && aliases[i].first < first + count) return 0;
+    }
+    if (room == ALIAS_LIMIT) return 0;
+    aliases[room].first = first; aliases[room].from = from; aliases[room].count = count;
+    aliases[room].owner = owner;
+    return 1;
+}
+
 static int spliced(unsigned int image)
 {
     if (!__atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
@@ -346,9 +390,29 @@ static void install_splices(uint8_t *table)
     }
 }
 
+/* On the dark table too, and for the same reason. */
+static void install_aliases(uint8_t *table)
+{
+    unsigned int shown = 0, wanted = 0;
+    for (unsigned int i = 0; i < ALIAS_LIMIT; i++)
+        for (unsigned int at = 0; aliases[i].owner && at < aliases[i].count; at++) {
+            unsigned int image = aliases[i].first + at, from = aliases[i].from + at;
+            uint16_t width, height, from_width, from_height;
+            const uint16_t *pixels = plain_pixels(table, from, &from_width, &from_height);
+            wanted++;
+            if (!pixels || !plain_pixels(table, image, &width, &height) || width != from_width ||
+                height != from_height || table[image * 44u + 0x18u] != table[from * 44u + 0x18u]) continue;
+            point_record(table, image, pixels);
+            shown++;
+        }
+    if (wanted) rx3_log_number("native images shown for others = ", shown);
+}
+
 static int release_native(const void *owner)
 {
     if (__atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
+    for (unsigned int i = 0; i < ALIAS_LIMIT; i++)
+        if (aliases[i].owner == owner) aliases[i].owner = 0;
     for (unsigned int i = 0; i < SPLICE_LIMIT; i++)
         if (splices[i].owner == owner) splices[i].owner = 0;
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++)
@@ -361,7 +425,10 @@ static int release_native(const void *owner)
    unpainted. That is a reading of one released build, not a measurement. */
 void rx3_image_install_replacements(uint8_t *table, int light)
 {
-    if (!light) install_splices(table);
+    if (!light) {
+        install_splices(table);
+        install_aliases(table);
+    }
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++) {
         const struct replacement *r = &replacements[i];
         if (!r->owner) continue;
@@ -509,16 +576,18 @@ unsigned int rx3_image_contributions(void)
     unsigned int n = policy != 0;
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++) n += replacements[i].owner != 0;
     for (unsigned int i = 0; i < SPLICE_LIMIT; i++) n += splices[i].owner != 0;
+    for (unsigned int i = 0; i < ALIAS_LIMIT; i++) n += aliases[i].owner != 0;
     return n + rx3_image_count();
 }
 
 const struct rx3_images_owned rx3_images_owned={
     register_recolour, rx3_image_register_bitmap, unregister_owner,
-    claim_variants, release_variants, replace_native, release_native, splice_native
+    claim_variants, release_variants, replace_native, release_native, splice_native, alias_native
 };
 const struct rx3_image_service rx3_images={
     variants_ready, native_image, publish_variant, select_variant, light_active, replaced,
     0, 0, 0, 0, /* recolour, bitmap, use_variants, replace: the module runtime's */
     0, spliced, /* and splice */
-    image_frame
+    image_frame,
+    0 /* alias: the module runtime's too */
 };

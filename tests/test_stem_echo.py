@@ -418,6 +418,49 @@ int main(void) {
 }
 ''')
 
+    def test_every_part_back_on_is_the_original_track_bit_for_bit(self):
+        self.run_c(HARNESS + r'''
+static Float2 track[FRAMES];
+static void feed(unsigned int from, unsigned int to) {
+    for (unsigned int at = from; at < to; at += 512) {
+        memcpy(played + at, track + at, 512 * sizeof(Float2));
+        stems_stream(0, reader, (int)at, played + at, 512);
+    }
+}
+static int original(unsigned int from, unsigned int to) {
+    return !memcmp(played + from, track + from, (to - from) * sizeof(Float2));
+}
+int main(void) {
+    for (unsigned int gained = 0; gained < 2; gained++) for (unsigned int echo = 0; echo < 2; echo++) {
+        sources(); fill(2);
+        if (gained) for (unsigned int i = 0; i < 2; i++) {
+            c->payloads[i].format = FORMAT_S16_GAIN; c->payloads[i].pcm_gain = 1.37f;
+        }
+        for (unsigned int i = 0; i < FRAMES; i++)
+            track[i] = (Float2){(float)((int)(i * 7919u % 60013u) - 30000) / 32771.0f,
+                                (float)(i * 31u % 997u + 1u) / 1013.0f};
+        unsigned int at = BEAT * 2 / 512 * 512;
+        feed(0, at); assert(original(0, at));              /* untouched from the start */
+        for (unsigned int pad = 0; pad < 3; pad++) {
+            assert(tap((echo ? 0x411bu : 0x4117u) + pad)); feed(at, at + 4096);
+            assert(!original(at + 1024, at + 4096)); at += 4096;
+            assert(tap((echo ? 0x411bu : 0x4117u) + pad)); feed(at, at + 4096);
+            /* A crossfade of 256 frames, six milliseconds, then not one bit differs. */
+            assert(stems_selected(c) == 7u && original(at + 1024, at + 4096)); at += 4096;
+        }
+        /* All off, then on again one at a time: only the last one brings the track back. */
+        for (unsigned int pad = 0; pad < 3; pad++) assert(tap(0x4117u + pad));
+        feed(at, at + 2048); at += 2048;
+        for (unsigned int pad = 0; pad < 3; pad++) {
+            assert(!original(at - 1024, at)); assert(tap(0x4117u + pad));
+            feed(at, at + 2048); at += 2048;
+        }
+        assert(original(at - 1024, at));
+    }
+    return 0;
+}
+''')
+
     def test_the_echo_rings_through_silent_blocks(self):
         self.run_c(HARNESS + r'''
 int main(void) {

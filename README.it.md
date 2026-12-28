@@ -93,7 +93,7 @@ Uno schermo chiaro che si legge bene negli ambienti luminosi e all'aperto. Diven
 
 <p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="La lista dei brani con il tema chiaro e le anteprime 3Band."></p>
 
-L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in qualsiasi momento, e così **DISPLAY MODE** in UTILITY. I colori di brani, stems e cue mantengono il loro significato.
+L'RX3 parte sempre con il tema scuro. **SHIFT + SHORTCUT** passa da scuro a chiaro in qualsiasi momento, e così **DISPLAY MODE** in UTILITY. I colori di brani, stems e cue mantengono il loro significato.
 
 ### Mix in tonalità
 

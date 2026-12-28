@@ -736,6 +736,55 @@ int main(void){
 }
 ''', [], flags=('-Wno-unused-function',))
 
+    def test_a_played_track_takes_the_green_of_a_loaded_one(self):
+        self.run_units(r'''
+#include "browse-columns/rx3_browse_played.h"
+static uint32_t inks[30*8];
+static unsigned writes,refused=~0u,painted,said;
+static int write_guarded(unsigned long a,const void *e,const void *r,unsigned n){
+    assert(a>=(unsigned long)inks && a+n<=(unsigned long)(inks+30*8) && n==8);
+    if(writes++==refused || memcmp((void *)a,e,n))return 0;
+    memcpy((void *)a,r,n);return 1;
+}
+static uint8_t shown[0xa00];
+/* No picture twice, and never a bright one in the place of another. */
+static int alias(unsigned first,unsigned from,unsigned count){
+    assert(first>=0x860 && from>first && from+count<=0x9e9);
+    for(unsigned i=0;i<count;i++){assert(!(shown[first+i]&1) && !(shown[from+i]&2));shown[first+i]|=1;shown[from+i]|=2;}
+    painted++;return 1;
+}
+static void log_line(const char *text){(void)text;said++;}
+static const struct rx3_image_service images={.alias=alias};
+static const struct rx3_services services={.images=&images,.write_guarded=write_guarded,.log_line=log_line};
+static void stock(void){
+    for(unsigned i=0;i<30*8;i++)inks[i]=0x01000000u+i;
+    for(unsigned at=0;at<3;at++)for(unsigned w=0;w<4;w++)inks[(at?24+at:3)*8+w]=w?0x298d32:0;
+}
+int main(void){
+    uint32_t before[30*8];
+    rx3_framework=&services;ink_table=inks;stock();memcpy(before,inks,sizeof(inks));
+    played_look_install();
+    assert(played_rows_set==7 && painted==14 && !said);
+    unsigned dull=0,bright=0;
+    for(unsigned i=0;i<sizeof(shown);i++){dull+=shown[i]==1;bright+=shown[i]==2;assert(shown[i]<3);}
+    assert(dull==60 && bright==60);
+    for(unsigned i=0;i<30;i++){
+        int own=i==3||i==25||i==26;
+        /* The strongest shade is the loaded green; the light words stay, and every other style. */
+        assert(own?inks[i*8+3]==0xff00 && inks[i*8]==0:!memcmp(inks+i*8,before+i*8,32));
+        assert(!memcmp(inks+i*8+4,before+i*8+4,16));
+    }
+    played_look_remove();assert(!memcmp(inks,before,sizeof(inks)));
+    /* A half that cannot be written takes the other back with it. */
+    memset(shown,0,sizeof(shown));writes=0;refused=1;played_look_install();
+    assert(played_rows_set==6 && said==1 && !memcmp(inks+24,before+24,32));
+    refused=~0u;played_look_remove();assert(!memcmp(inks,before,sizeof(inks)));
+    /* Another table than the one expected is left alone. */
+    memset(shown,0,sizeof(shown));inks[25*8+2]=1;played_look_install();assert(played_rows_set==5 && inks[25*8+1]==0x298d32 && said==2);
+    return 0;
+}
+''', [], flags=('-Wno-unused-function',))
+
     def test_feature_owns_only_the_selected_field(self):
         self.run_units(r'''
 static int firmware_guard(const void *a,const void *b,size_t n){(void)a;(void)b;(void)n;return 0;}

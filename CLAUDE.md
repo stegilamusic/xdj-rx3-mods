@@ -16,7 +16,7 @@ Il firmware di riferimento è l'**1.20**.
 
 - **Stems**: pannello con pulsanti sottili e onda di ogni parte, ordine VOCAL, INST, DRUMS. L'onda del deck prende forma e colore della parte che suona da sola. Taglio delle parti circa dieci volte più leggero.
 - **BROWSE**: lista a colonne, numero di brani, tonalità sempre in fondo, tre barrette sui brani con gli stems, centrate in verticale.
-- **Tema chiaro**: rifatto su tutte le schermate, onde comprese. Sfondo delle onde a tinta unita in entrambi i temi.
+- **Tema chiaro**: rifatto su tutte le schermate, onde comprese. Il lettore parte sempre in scuro (scelta del 28 dicembre 2026) e SHIFT + SHORTCUT lo cambia al volo. Sfondo delle onde a tinta unita in entrambi i temi.
 - **Errori corretti**: elencati in `CHANGELOG.md` sotto `## Unreleased`.
 - **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, schermate del lettore con brani veri e onde 3Band, in entrambi i temi.
 
@@ -28,6 +28,8 @@ Il firmware di riferimento è l'**1.20**.
 - Sulla schermata iniziale resta il logo rekordbox, nessun logo della mod.
 - I pulsanti KEY sono come quelli di BEAT FX: alti, grandi uguali, in grigi neutri, senza colori Camelot e senza scala. Al centro la tonalità attuale sempre accesa con lo spostamento sotto, sui lati la tonalità di arrivo. Note classiche (Am, F#m, Bb), mai 8A o 12A, anche nella colonna KEY dell'elenco brani.
 - SHIFT + BEAT JUMP apre KEY e le dà i pad: 1 = -1, 2 = originale, 3 = +1, 4 = KEY SYNC. BEAT JUMP da solo tiene i suoi salti.
+- Nell'elenco i brani già suonati hanno lo stesso verde del brano sul deck, scritta e nota, mai il verde scuro del lettore: sul blu non si leggeva.
+- Con tutti gli stems accesi suona la traccia originale, bit per bit: lo fissa `test_every_part_back_on_is_the_original_track_bit_for_bit`.
 - Sotto i pad degli stems (1-3) ci sono quelli dell'echo out (5-7), attivi di serie.
 - Nel tema chiaro le scritte rosse non hanno nessun bordo attorno alle lettere, e gli avvisi del lettore si leggono: mai bianco su bianco.
 - Una sola sezione STEMS, quella con le onde: la apre SHIFT + SLIP LOOP, che le dà i pad di quella piastra. SLIP LOOP da solo tiene i suoi loop e RELEASE FX i suoi effetti.

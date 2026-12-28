@@ -107,7 +107,7 @@ Des ajouts plus modestes au RX3. Tous optionnels, tous désactivés tant que vou
 | | |
 | --- | --- |
 | **Logo** | Votre image sur l'écran principal du RX3 ([guide](docs/guides/fr/logo.md)). |
-| **Thème clair** | Un écran clair pour les lieux éclairés, forme d'onde comprise. La platine démarre en LIGHT. **SHIFT + SHORTCUT** passe de DARK à LIGHT et inversement. |
+| **Thème clair** | Un écran clair pour les lieux éclairés, forme d'onde comprise. La platine démarre toujours en DARK. **SHIFT + SHORTCUT** passe de DARK à LIGHT et inversement. |
 | **Mode trou du cul** | Touchez l'œil devant le titre d'un deck pour le masquer ou l'afficher. Ne soyez pas ce DJ-là, s'il vous plaît. |
 | **FX FREQUENCY** | Choisit les bandes de fréquences traitées par le BEAT FX ([guide](docs/guides/fr/fx-frequency.md)). Les boutons COLOR FX SPACE, DUB ECHO et SWEEP deviennent LOW, MID et HIGH. |
 | **Morceau en cours** | Envoie à un ordinateur branché sur le port USB-B arrière le titre, le BPM, le tempo et l'état à l'antenne de chaque deck ([guide](docs/guides/fr/now-playing.md)). |

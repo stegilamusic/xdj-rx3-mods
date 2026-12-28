@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Light display mode
 
-The deck starts in LIGHT. Use SHIFT + SHORTCUT or DISPLAY MODE in Utility to switch between DARK and LIGHT at any time.
+The deck always starts in DARK. Use SHIFT + SHORTCUT or DISPLAY MODE in Utility to switch between DARK and LIGHT at any time.
 
-To start in another mode, add `theme-white.mode = dark` (or `switch`: dark, switchable; `wait`: light once the player has painted once) to the drive's `RX3_RUNTIME/settings.cfg`. The older one-word `RX3_RUNTIME/display` file still works when that line is absent.
+To start in another mode, add `theme-white.mode = light` (or `wait`: light once the player has painted once; `dark`: every grey taken down to near black; `switch`: the default) to the drive's `RX3_RUNTIME/settings.cfg`. The older one-word `RX3_RUNTIME/display` file still works when that line is absent.
 
 The look follows the Day theme of the XDJ-AZ mods; the code is this project's own. A neutral goes by its lightness (`rx3_theme_pixels.h`): black is the ground, a light grey, and what the player raises above it gets lighter, up to white. Its highlights become mid greys, and everything brighter is ink and is inverted. A colour used as ink is darkened until it reads at 4.5 to 1 or more, and a coloured fill, a sleeve, a status light or a waveform keeps its colour. The disc shown for a track without artwork is not converted.
 

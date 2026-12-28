@@ -198,6 +198,37 @@ int main(void){
 }
 ''',[])
 
+    def test_a_ground_is_the_colour_most_of_the_picture_has(self):
+        self.run_units(r'''
+#include "core/services/rx3_images.c"
+static struct table {uint32_t number[11],unit[11];uint16_t seven[32],word[4];} t;
+static void *lookup(unsigned id){return id==0x152d?t.number:t.unit;}
+static void put(uint32_t *record,const uint16_t *pixels,uint16_t w,uint16_t h){
+    uint32_t offset=(uint32_t)((const char *)pixels-(const char *)&t);uint8_t *r=(void *)record;
+    memcpy(r+4,&w,2);memcpy(r+6,&h,2);memcpy(r+32,&offset,4);r[24]=2;
+}
+int main(void){
+    static const char owner=0;
+    /* The 7: its corners are one step of green off the ground of every other digit. */
+    for(unsigned i=0;i<32;i++)t.seven[i]=i%8==7?0xf81f:i/8==1&&i%8<6?0xffff:0x18c3;
+    t.seven[0]=t.seven[24]=0x18e3;t.seven[17]=0x8410;
+    for(unsigned i=0;i<4;i++)t.word[i]=0x2104;
+    put(t.number,t.seven,8,4);put(t.unit,t.word,2,2);
+    unsigned id=rx3_image_register_ground(&owner,0x152d,0x14e8);assert(id && rx3_image_resolve(id,lookup,&t));
+    for(unsigned i=0;i<32;i++){
+        uint16_t stock=t.seven[i];
+        assert(variants[0].pixels[i]==(stock==0x18c3||stock==0x18e3?0x2104:stock));
+    }
+    /* No colour has most of it: the first pixel decides. */
+    for(unsigned i=0;i<32;i++)t.seven[i]=(uint16_t)(0x1111*(i%4+1));
+    assert(rx3_image_resolve(id,lookup,&t) && variants[0].from==0x1111);
+    /* The key is never the ground, however much of it there is. */
+    for(unsigned i=0;i<32;i++)t.seven[i]=i<27?0xf81f:0x18c3;
+    assert(rx3_image_resolve(id,lookup,&t) && variants[0].from==0x18c3 && variants[0].pixels[0]==0xf81f);
+    return 0;
+}
+''',[])
+
     def test_recoloured_image_preserves_mask_and_bounds(self):
         self.run_units(r'''
 #include "core/services/rx3_images.c"

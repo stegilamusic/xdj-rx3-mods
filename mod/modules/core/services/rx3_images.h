@@ -16,11 +16,12 @@ struct rx3_images_owned {
     int (*replace_native)(const void *owner, unsigned int image,
                           const uint16_t *dark, const uint16_t *light,
                           unsigned int width, unsigned int height);
-    /* Drops the owner's splices too, unless a published table has them. 0 once
+    /* Drops the owner's splices and aliases too, unless a published table has them. 0 once
        a published table points at the copies: they stay. */
     int (*release_native)(const void *owner);
     int (*splice_native)(const void *owner, unsigned int image, unsigned int from,
                          unsigned int x, unsigned int width);
+    int (*alias_native)(const void *owner, unsigned int first, unsigned int from, unsigned int count);
 };
 extern const struct rx3_images_owned rx3_images_owned;
 /* The player's image-table pointer and its stock size. The private extended
@@ -32,7 +33,8 @@ extern const struct rx3_images_owned rx3_images_owned;
 #define RX3_FIRST_FONT_POINTER ((unsigned long)0x02493848)
 #define RX3_STOCK_IMAGE_COUNT RX3_NATIVE_IMAGE_COUNT
 unsigned int rx3_image_count(void);
-/* Recolours, bitmaps, replacements, splices and a variant policy together. */
+/* Recolours, bitmaps, replacements, splices, aliases and a variant policy
+   together. */
 unsigned int rx3_image_contributions(void);
 /* Internal immutable bitmap variant; pixels are copied, native format and
    colour-key semantics come from the source image. */

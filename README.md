@@ -92,7 +92,7 @@ A light screen that stays easy to read in bright rooms and outdoors. The wavefor
 
 <p align="center"><img src="docs/images/deck-browse-light.png" width="640" alt="The BROWSE track list in the light theme, with 3Band previews."></p>
 
-The RX3 starts in LIGHT. **SHIFT + SHORTCUT** switches between DARK and LIGHT at any time, and so does **DISPLAY MODE** in UTILITY. Track colours, stems and cue points keep their meaning in both.
+The RX3 always starts in DARK. **SHIFT + SHORTCUT** switches between DARK and LIGHT at any time, and so does **DISPLAY MODE** in UTILITY. Track colours, stems and cue points keep their meaning in both.
 
 ### Mixing in key
 

@@ -264,11 +264,14 @@ class DisplayModeTests(unittest.TestCase):
             )
             return result.stdout.strip()
 
-    def test_a_drive_without_a_display_word_starts_light(self):
-        # Choosing the module is asking for light: a deck that boots dark
-        # with it selected looks like the module did not load.
-        self.assertEqual(self.prepared_letter(), "l")
+    def test_a_drive_without_a_display_word_starts_dark(self):
+        # Like the player: LIGHT is one SHIFT + SHORTCUT away, and a drive
+        # that wants it from the start says so.
+        self.assertEqual(self.prepared_letter(), "s")
         self.assertEqual(self.prepared_letter("switch"), "s")
+        self.assertEqual(self.prepared_letter("nonsense"), "s")
+        self.assertEqual(self.prepared_letter("light"), "l")
+        self.assertEqual(self.prepared_letter(None, "version = 1\ntheme-white.mode = light\n"), "l")
 
     def test_the_settings_file_wins_over_the_older_display_word(self):
         self.assertEqual(self.prepared_letter("switch", "version = 1\ntheme-white.mode = dark\n"), "d")

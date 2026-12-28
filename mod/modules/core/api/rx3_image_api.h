@@ -76,6 +76,11 @@ struct rx3_image_service {
        pixels stay as they are until that draw has been presented: compose the
        next one in a second buffer. A buffer keeps its ID; 0 when none is left. */
     unsigned int (*frame)(const uint16_t *pixels, unsigned int width, unsigned int height);
+    /* Only from start(), before the performance tables are built. The `count`
+       stock images from `first` on show those from `from` on, one by one: both
+       the player's, a pair of one size and format, or the image stays as it
+       is. The light variant follows by itself. */
+    int (*alias)(unsigned int first, unsigned int from, unsigned int count);
 };
 extern const struct rx3_image_service rx3_images;
 #endif

@@ -13,18 +13,18 @@ theme_white_prepare()
     if [ -z "$mode" ] && [ -r "$USB/RX3_RUNTIME/display" ]; then
         IFS= read -r mode < "$USB/RX3_RUNTIME/display" || :
     fi
-    # Choosing the module is asking for the light display, so a drive that
-    # names no mode starts light. SHIFT + SHORTCUT and Utility switch it either
-    # way afterwards; switch is the word for starting dark.
+    # The deck always starts dark, as the player does; SHIFT + SHORTCUT and
+    # Utility turn it light and back. A drive that wants it light from the
+    # start says so.
     case "$mode" in
         dark)   letter=d; described="dark, and it stays dark" ;;
-        ''|light) letter=l; described="light from the first frame, switchable" ;;
+        light)  letter=l; described="light from the first frame, switchable" ;;
         wait)   letter=w; described="light, once the player has painted once" ;;
-        switch) letter=s; described="dark, switchable from Utility" ;;
+        ''|switch) letter=s; described="dark, switchable" ;;
         *)
-            letter=l
-            described="light from the first frame, switchable"
-            say "Display mode: '$mode' is not a mode; starting light and switchable"
+            letter=s
+            described="dark, switchable"
+            say "Display mode: '$mode' is not a mode; starting dark and switchable"
             ;;
     esac
 

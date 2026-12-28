@@ -162,6 +162,11 @@ static int splice(unsigned int image, unsigned int from, unsigned int x, unsigne
     const void *o = owner();
     return o && rx3_images_owned.splice_native(o, image, from, x, width) && own(OWNED_NATIVE, o);
 }
+static int alias(unsigned int first, unsigned int from, unsigned int count)
+{
+    const void *o = owner();
+    return o && rx3_images_owned.alias_native(o, first, from, count) && own(OWNED_NATIVE, o);
+}
 static int use_variants(const struct rx3_image_policy *policy)
 {
     const void *o = owner();
@@ -236,7 +241,7 @@ static void bind_services(void)
     input.close_panels_on_mode_keys = close_panels_on_mode_keys;
     images = rx3_images;
     images.recolour = recolour; images.bitmap = bitmap; images.use_variants = use_variants;
-    images.replace = replace; images.splice = splice;
+    images.replace = replace; images.splice = splice; images.alias = alias;
     audio = rx3_audio;
     audio.on_deck_stream = on_deck_stream; audio.on_master = on_master;
     audio.on_beat_fx = on_beat_fx;

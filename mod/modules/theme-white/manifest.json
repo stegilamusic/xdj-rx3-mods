@@ -5,8 +5,8 @@
     "fr": "Thème clair"
   },
   "description": {
-    "en": "A light interface for bright rooms, waveform included. SHIFT + SHORTCUT switches back to dark.",
-    "fr": "Interface claire pour les lieux éclairés, forme d'onde comprise. SHIFT + SHORTCUT repasse en sombre."
+    "en": "A light interface for bright rooms, waveform included. The deck starts dark: SHIFT + SHORTCUT switches.",
+    "fr": "Interface claire pour les lieux éclairés, forme d'onde comprise. La platine démarre en sombre : SHIFT + SHORTCUT bascule."
   },
   "firmwares": [
     "1.19",

@@ -24,6 +24,11 @@ setting (`Am`, `F#m`, `Bb`), whatever that setting is, and a dash when a track h
 none. The player sorts it by that name. Picking **Key** as the third column leaves that room to the second one.
 BPM and duration stand against the right edge of their column.
 
+A track already played keeps its note and takes the green of a track on a deck, text
+and icon (`rx3_browse_played.h`). The player has a darker green for it, which the
+blue of the selected row swallows. The module changes that style in the player's ink
+table, after checking the values it knows, and puts it back when it stops.
+
 A module can add a mark to the rows (`rx3_add_mark()`): Stems adds one to every
 track with a package on the drive.
 

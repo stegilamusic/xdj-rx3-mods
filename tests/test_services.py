@@ -650,6 +650,49 @@ int main(void) {
 }
 ''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function', '-Dmmap=near_mmap'])
 
+    def test_stock_pictures_stand_in_for_others(self):
+        self.run_units(HOOKS + r'''
+#include "core/services/rx3_images.h"
+static void *original_for(unsigned long a) { (void)a; return (void *)1; }
+static const char list = 0, other = 0;
+static struct { uint8_t table[RX3_NATIVE_IMAGE_COUNT * 44u]; uint16_t pixels[8][24]; } s;
+static void picture(unsigned image, unsigned at, uint16_t height, uint8_t format) {
+    uint8_t *record = s.table + image * 44u;
+    uint16_t width = 6;
+    uint32_t offset = (uint32_t)((uint8_t *)s.pixels[at] - s.table);
+    memcpy(record + 4, &width, 2); memcpy(record + 6, &height, 2); memcpy(record + 0x20, &offset, 4);
+    record[0x18] = format;
+    for (unsigned i = 0; i < 24; i++) s.pixels[at][i] = (uint16_t)(at * 100 + i);
+}
+static const uint16_t *shown(unsigned image) {
+    uint32_t offset; memcpy(&offset, s.table + image * 44u + 0x20, 4); return (const uint16_t *)(s.table + offset);
+}
+int main(void) {
+    for (unsigned i = 0; i < 8; i++) picture(0x20 + i, i, i == 6 ? 3 : 4, i == 7 ? 1 : 2);
+    assert(!rx3_images_owned.alias_native(0, 0x20, 0x24, 4) && !rx3_images_owned.alias_native(&list, 0x20, 0x24, 0));
+    assert(!rx3_images_owned.alias_native(&list, 0x20, 0x23, 4) && !rx3_images_owned.alias_native(&list, 0x23, 0x20, 4));
+    assert(!rx3_images_owned.alias_native(&list, 0x20, RX3_NATIVE_IMAGE_COUNT - 3, 4));
+    assert(!rx3_images_owned.alias_native(&list, RX3_NATIVE_IMAGE_COUNT - 3, 0x20, 4));
+    /* One owner a picture, sixteen runs, and an owner may leave. */
+    assert(rx3_images_owned.alias_native(&list, 0x20, 0x24, 4) && !rx3_images_owned.alias_native(&other, 0x23, 0x30, 2));
+    for (unsigned i = 0; i < 15; i++) assert(rx3_images_owned.alias_native(&other, 0x40 + i, 0x60, 1));
+    assert(!rx3_images_owned.alias_native(&other, 0x80, 0x60, 1) && rx3_image_contributions() == 16);
+    assert(rx3_images_owned.release_native(&other) && rx3_image_contributions() == 1);
+    rx3_image_install_replacements(s.table, 0);
+    rx3_image_install_replacements(s.table, 1);
+    rx3_image_publish_tables(s.table, 0, 0);
+    /* Another size, another format: those stay as they are, and nobody's pixels are written. */
+    assert(shown(0x20) == s.pixels[4] && shown(0x21) == s.pixels[5]);
+    assert(shown(0x22) == s.pixels[2] && shown(0x23) == s.pixels[3] && shown(0x24) == s.pixels[4]);
+    for (unsigned at = 0; at < 8; at++) for (unsigned i = 0; i < 24; i++) assert(s.pixels[at][i] == at * 100 + i);
+    /* The theme converts it like any picture. Published: it stays. */
+    struct rx3_native_image native;
+    assert(!rx3_images.replaced(0x20) && rx3_images.native_image(0x20, &native) && native.pixels == s.pixels[4]);
+    assert(!rx3_images_owned.release_native(&list) && !rx3_images_owned.alias_native(&list, 0x28, 0x40, 1));
+    return 0;
+}
+''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function'])
+
     def test_a_stock_picture_is_gone_over_on_a_copy(self):
         self.run_units(HOOKS + r'''
 #include "core/services/rx3_images.h"

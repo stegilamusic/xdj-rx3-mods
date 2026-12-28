@@ -145,6 +145,8 @@ static inline int rx3_replace_image(unsigned int image, const uint16_t *dark, co
 static inline int rx3_splice_image(unsigned int image, unsigned int from,
                                    unsigned int x, unsigned int width)
 { RX3_CALL(images, splice, image, from, x, width); }
+static inline int rx3_alias_images(unsigned int first, unsigned int from, unsigned int count)
+{ RX3_CALL(images, alias, first, from, count); }
 static inline unsigned int rx3_image_of(const uint16_t *pixels, unsigned int width, unsigned int height)
 { RX3_CALL(images, frame, pixels, width, height); }
 
