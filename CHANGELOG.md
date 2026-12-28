@@ -45,7 +45,7 @@
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
 - **STEMS**: opening the tab could leave a second line beside its title, the player's own, until the next touch.
-- **Light theme**: after start-up, pieces of the screen stayed dark, or empty like the loop length in the DECK boxes, for about seventeen seconds. The deck now shows LIGHT once everything on the screen is ready for it, and the start-up notice in the header can be read: it had its text on the wrong ground.
+- **Light theme**: after start-up, pieces of the screen stayed dark, or empty like the loop length in the DECK boxes, for about seventeen seconds. The deck now shows LIGHT once everything on the screen is ready for it.
 - **Light theme**: after switching between LIGHT and DARK, the frame of the deck in use kept the colour of the other mode and almost disappeared.
 - **KEY, STEMS, SAMPLES and BEAT FX tabs**: the chosen tab now has the same margins and the same plain grey on all four, like the player's own STATUS tab. STEMS touched the frame on the right, SAMPLES and BEAT FX had a second frame inside, and the SAMPLES lettering was paler.
 
