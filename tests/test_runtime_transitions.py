@@ -874,23 +874,29 @@ int main(void) {
 #define RX3_DIAGNOSTIC_ONLY 0
 static unsigned int overlay_panel, native, offered;
 static uint16_t drawn[4];
+static uint32_t ink;
 static void screen_draw_rectangle(void *r, void *m) { (void)r; (void)m; native++; }
 static int rx3_screen_draw_rectangle(void *r, void *m, void (*draw)(void *, void *)) {
-    (void)r; (void)draw; offered++; memcpy(drawn, (uint8_t *)m + 0x18, sizeof(drawn)); return 0;
+    (void)r; (void)draw; offered++; memcpy(drawn, (uint8_t *)m + 0x18, sizeof(drawn)); memcpy(&ink, (uint8_t *)m + 0x28, 4); return 0;
 }
 #define XPAD_RIGHT_LAYER 0x1801u
 static unsigned int native_beatfx_selected, panels = 1;
 static unsigned int rx3_panel_count(void) { return panels; }
 static int pad_beatfx_rule(uint16_t box[4], int xpad) { box[0] = (uint16_t)(500 + xpad); return 1; }
+static int thick;
+static int pad_title_rule(uint16_t box[4], uint32_t *colour) { if (thick) { box[1] = 40; *colour = 7; } return thick; }
 """ + function(core, "is_performance_pad_subtree") + function(core, "hooked_draw_rectangle") + r"""
 static void rectangle(uint16_t layer) {
     uint8_t model[0x54] = {0};
     uint16_t box[4] = {11, 8, 262, 9};
+    uint32_t colour = 99, kept;
     memcpy(model + 0x10, &layer, sizeof(layer));
     memcpy(model + 0x18, box, sizeof(box));
+    memcpy(model + 0x28, &colour, sizeof(colour));
     hooked_draw_rectangle(0, model);
-    /* The object is the player's: whatever is drawn, it keeps its box. */
-    assert(!memcmp(model + 0x18, box, sizeof(box)));
+    /* The object is the player's: whatever is drawn, it keeps box and colour. */
+    memcpy(&kept, model + 0x28, sizeof(kept));
+    assert(!memcmp(model + 0x18, box, sizeof(box)) && kept == colour);
 }
 int main(void) {
     /* Without a panel the pad mode keeps its name and both rules. */
@@ -909,6 +915,12 @@ int main(void) {
     rectangle(0x1801); assert(drawn[0] == 501);
     rectangle(0x0301); assert(drawn[0] == 11);
     panels = 0; rectangle(0x1701); assert(drawn[0] == 11 && native == 8);
+    /* Outside BEAT FX, the rules of a second page: other box, other colour. */
+    native_beatfx_selected = 0; thick = 1;
+    rectangle(0x1701); assert(drawn[1] == 8 && ink == 99);
+    panels = 1; rectangle(0x1801); assert(drawn[1] == 40 && ink == 7);
+    rectangle(0x0301); assert(drawn[1] == 8 && ink == 99);
+    native_beatfx_selected = 1; rectangle(0x1701); assert(drawn[0] == 500 && drawn[1] == 8 && ink == 99);
     return 0;
 }
 """)

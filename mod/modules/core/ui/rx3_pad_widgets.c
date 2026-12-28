@@ -20,6 +20,7 @@
 #include "rx3_pad_atlas.h"
 #include "rx3_pad_strip.h"
 #include "rx3_beatfx_look.h"
+#include "rx3_pad_titles.h"
 #include "rx3_pad_widgets.h"
 
 /* What is under the finger, and whether it is still under it. */
@@ -450,9 +451,12 @@ int pad_row_covers(const struct rx3_pad_row *row, int y)
     return y >= RX3_PAD_TOUCH_TOP && y <= RX3_PAD_TOUCH_BOTTOM;
 }
 
-/* The player's own BEAT FX pane, as the strips look. */
-void pad_beatfx_look(uint8_t *table)
+/* The player's own pages of the row: BEAT FX as the strips look, and the two
+   white titles in the grey of the others. */
+void pad_native_look(uint8_t *table)
 {
+    rx3_image_retouch(table, RX3_TITLE_JUMP_2, RX3_TITLE_JUMP_2, rx3_title_retouch);
+    rx3_image_retouch(table, RX3_TITLE_LOOP_2, RX3_TITLE_LOOP_2, rx3_title_retouch);
     rx3_image_retouch(table, RX3_BEATFX_BANK_TITLE, RX3_BEATFX_BANK_TITLE, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_XPAD_FIRST, RX3_BEATFX_XPAD_GROUND, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_CELL_FIRST, RX3_BEATFX_XPAD_TITLE, rx3_beatfx_retouch);
@@ -461,6 +465,11 @@ void pad_beatfx_look(uint8_t *table)
 int pad_beatfx_rule(uint16_t box[4], int xpad)
 {
     return rx3_beatfx_rule(box, xpad);
+}
+
+int pad_title_rule(uint16_t box[4], uint32_t *colour)
+{
+    return rx3_title_rule(box, colour);
 }
 
 /* One deck's half of the row. */

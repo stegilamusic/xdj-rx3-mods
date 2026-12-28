@@ -621,8 +621,8 @@ static void install_tab_assets(const char *route)
     if (pad_atlas_ready)
         pad_atlas_install_records(table, pad_atlas_blob);
 
-    /* BEAT FX is a tab among ours then: it wears their look. */
-    if (rx3_panel_count()) pad_beatfx_look(table);
+    /* The player's own pages stand among our tabs then: one look for all. */
+    if (rx3_panel_count()) pad_native_look(table);
     rx3_image_install_replacements(table, 0);
     /* The light interface is built from the finished table, so it inherits the
        replacements and the tab assets rather than needing its own copies. */
@@ -1340,19 +1340,30 @@ static void hooked_draw_rectangle(void *render, void *rectangle)
     if (!RX3_DIAGNOSTIC_ONLY && overlay_panel &&
         is_performance_pad_subtree(window_layer))
         return;
-    /* The rules of BEAT FX stand where the strips have theirs. The player keeps
-       the object, so its box goes back afterwards. */
-    uint8_t *place = (uint8_t *)rectangle + 0x18u;
+    /* The rules of BEAT FX stand where the strips have theirs, and the thick
+       white ones of a second page are thin and grey like the others. The player
+       keeps the object, so its box and its colour go back afterwards. */
+    uint8_t *place = (uint8_t *)rectangle + 0x18u, *ink = (uint8_t *)rectangle + 0x28u;
     uint16_t box[4], stock[4];
+    uint32_t colour, stock_colour;
     memcpy(stock, place, sizeof(stock));
     memcpy(box, stock, sizeof(box));
-    int ruled = !RX3_DIAGNOSTIC_ONLY && native_beatfx_selected && rx3_panel_count() &&
+    memcpy(&stock_colour, ink, sizeof(stock_colour));
+    colour = stock_colour;
+    int ruled = !RX3_DIAGNOSTIC_ONLY && rx3_panel_count() &&
                 is_performance_pad_subtree(window_layer) &&
-                pad_beatfx_rule(box, window_layer == XPAD_RIGHT_LAYER);
-    if (ruled) memcpy(place, box, sizeof(box));
+                (native_beatfx_selected ? pad_beatfx_rule(box, window_layer == XPAD_RIGHT_LAYER)
+                                        : pad_title_rule(box, &colour));
+    if (ruled) {
+        memcpy(place, box, sizeof(box));
+        memcpy(ink, &colour, sizeof(colour));
+    }
     if (!rx3_screen_draw_rectangle(render, rectangle, screen_draw_rectangle))
         screen_draw_rectangle(render, rectangle);
-    if (ruled) memcpy(place, stock, sizeof(stock));
+    if (ruled) {
+        memcpy(place, stock, sizeof(stock));
+        memcpy(ink, &stock_colour, sizeof(stock_colour));
+    }
 }
 
 static void hooked_draw_text(void *render, void *text)

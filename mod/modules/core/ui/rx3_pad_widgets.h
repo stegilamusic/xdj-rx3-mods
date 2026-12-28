@@ -5,8 +5,10 @@
 #define RX3_PAD_WIDGETS_H
 #include "../api/rx3_panel_api.h"
 /* Before the picture tables are published, on the rendering thread. */
-void pad_beatfx_look(uint8_t *table);
+void pad_native_look(uint8_t *table);
+/* The rules beside a title. 1 when the box, or the colour, was changed. */
 int pad_beatfx_rule(uint16_t box[4], int xpad);
+int pad_title_rule(uint16_t box[4], uint32_t *colour);
 void pad_row_paint(void *render, const void *model, uint8_t window,
                    unsigned int deck, const struct rx3_pad_row *row);
 void pad_row_clear_press(void);

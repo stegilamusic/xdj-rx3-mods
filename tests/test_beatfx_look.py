@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""BEAT FX and SAMPLES in the look of the strips: flat grounds, ruled titles, no blue."""
+"""BEAT FX, SAMPLES and the second pages in one look: flat grounds, grey ruled titles, no blue."""
 import unittest
 
 from tests import test_framework as harness
@@ -139,6 +139,57 @@ int main(void) {
     for (int i = 0; i < 3; i++) {
         uint16_t was[4]; memcpy(was, other[i], sizeof(was));
         assert(!rx3_beatfx_rule(other[i], 0) && !memcmp(was, other[i], sizeof(was)));
+    }
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_second_page_is_titled_like_the_first(self):
+        self.run_units(r'''
+#include "core/ui/rx3_pad_titles.h"
+static uint16_t p[96 * 13];
+/* A word in white with one edge in a half tone, a character 'gap' columns after it, and the player's margin. */
+static void title(int gap) {
+    memset(p, 0, sizeof(p));
+    for (int y = 0; y < 13; y++) {
+        if (y > 1 && y < 11) for (int x = 6; x < 78; x++) p[y * 96 + x] = x == 77 ? 0x738e : 0xffff;
+        if (y > 1 && y < 11) for (int x = 78 + gap; x < 84 + gap; x++) p[y * 96 + x] = 0xf7be;
+        p[y * 96 + 94] = p[y * 96 + 95] = RX3_TITLE_KEY;
+    }
+}
+int main(void) {
+    static const unsigned images[2] = {RX3_TITLE_LOOP_2, RX3_TITLE_JUMP_2};
+    static const int gaps[2] = {3, 5};
+    for (int i = 0; i < 2; i++) {
+        title(gaps[i]);
+        assert(rx3_title_retouch(images[i], p, 96, 13));
+        /* The grey of the first page, edges in proportion, the 2 at one distance. */
+        const uint16_t *row = p + 5 * 96;
+        assert(row[6] == 0x7bef && row[77] == 0x39c7 && !row[5]);
+        for (int x = 78; x < 83; x++) assert(!row[x]);
+        for (int x = 83; x < 89; x++) assert(row[x] == 0x7bcf);
+        for (int x = 89; x < 94; x++) assert(!row[x]);
+        for (int y = 0; y < 13; y++) assert(p[y * 96 + 94] == RX3_TITLE_KEY && p[y * 96 + 95] == RX3_TITLE_KEY);
+        for (int x = 0; x < 94; x++) assert(!p[x]);
+    }
+    /* Anything else stays the player's. An empty picture is no trouble. */
+    title(3); assert(!rx3_title_retouch(0x13f8, p, 96, 13) && !rx3_title_retouch(RX3_TITLE_LOOP_2, p, 95, 13));
+    assert(p[5 * 96 + 6] == 0xffff);
+    memset(p, 0, sizeof(p)); assert(rx3_title_retouch(RX3_TITLE_LOOP_2, p, 96, 13) && !p[5 * 96 + 50]);
+    /* Both rules, thick and white, become the thin grey ones. */
+    uint16_t rules[2][4] = {{11, 7, 273, 10}, {367, 7, 630, 10}};
+    for (int i = 0; i < 2; i++) {
+        uint32_t colour = RX3_TITLE_RULE_WHITE; uint16_t x1 = rules[i][0], x2 = rules[i][2];
+        assert(rx3_title_rule(rules[i], &colour) && colour == RX3_TITLE_RULE_GREY);
+        assert(rules[i][0] == x1 && rules[i][1] == 8 && rules[i][2] == x2 && rules[i][3] == 9);
+        assert(!rx3_title_rule(rules[i], &colour));
+    }
+    /* A thin rule, a box elsewhere, another colour: left alone. */
+    uint16_t other[3][4] = {{11, 8, 273, 9}, {11, 7, 262, 10}, {367, 7, 630, 10}};
+    for (int i = 0; i < 3; i++) {
+        uint32_t colour = i == 2 ? 0xff1f0000u : RX3_TITLE_RULE_WHITE, kept = colour; uint16_t was[4];
+        memcpy(was, other[i], sizeof(was));
+        assert(!rx3_title_rule(other[i], &colour) && colour == kept && !memcmp(was, other[i], sizeof(was)));
     }
     return 0;
 }

@@ -20,6 +20,7 @@
 - **KEY**: the KEY tab looks like the STEMS one, with thin buttons on a plain ground, centred on each deck. Under -1 and +1 you read the key they lead to before you tap, under KEY SYNC too, and a scale shows how far the track has moved. Keys are written as notes, Am, F#m or Bb, instead of 8A. The key column of BROWSE writes them the same way. KEY SYNC says SAME KEY and NO SYNC instead of two words in French.
 - **Heard key**: the KEY panel shows the "~" too when the tempo sits between two keys, as the deck's key line already did.
 - **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
+- **BEAT LOOP 2 and BEAT JUMP 2**: their titles are grey with thin lines, like every other pad page, instead of bold white.
 
 ### 🐛 Fixed
 
