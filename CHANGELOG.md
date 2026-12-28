@@ -22,7 +22,7 @@
 - **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
 - **BEAT LOOP 2 and BEAT JUMP 2**: their titles are grey with thin lines, like every other pad page, instead of bold white.
 - **KEY, STEMS, STATUS and BEAT FX tabs**: a real grid of two by two. A vertical line now stands between the tabs, and every line stays in place, in the same grey, whichever tab is open. The labels are all the same size, SAMPLES included. KEY and STEMS were taller and narrower than the two below.
-- **DECK 1 and DECK 2 boxes**: a thin grey frame now closes round both, lighter on the deck in use. The player framed one deck only, three pixels off the box on two sides, with a corner missing. The blue line under the name is grey, and so is the one over the track titles below. If you gave your drive another colour in rekordbox, both lines keep it.
+- **DECK 1 and DECK 2 boxes**: a thin grey frame now closes round both, lighter on the deck in use. The player framed one deck only, three pixels off the box on two sides, with a corner missing. The blue line under the name is grey. If you gave your drive another colour in rekordbox, the line keeps it. The second line, over the track titles, is gone.
 - **STEMS, KEY, SAMPLES and BEAT FX titles**: same grey, same letter weight and same lines as HOT CUE and the other pad pages. In LIGHT they were paler.
 
 ### 🐛 Fixed
@@ -35,7 +35,7 @@
 - **BROWSE**: pressing LOAD while the list was being read could stop the player, mostly right after another load or with a track menu open. The third column and the KEY tab had to be on together.
 - **Start-up**: now and then the player came up with every icon and label missing until the next restart. The mod could copy the player's pictures before the player had read them.
 - **Light theme**: switching with SHIFT + SHORTCUT on the main screen no longer loses INFO and the clocks. In UTILITY it redraws the menu instead of drawing the track list over it, and in a list it no longer leaves margins of the other mode round the deck strips.
-- **Light theme**: after a switch on the main screen, or a start in LIGHT, the line over the track titles and the frame of the deck in use were missing until you opened the track list and loaded a track. They now stay. Switching with SHORTCUT open no longer leaves a border of the other mode round it.
+- **Light theme**: after a switch on the main screen, or a start in LIGHT, the frame round the title and times of the deck in use was missing until you opened the track list and loaded a track. It now stays. Switching with SHORTCUT open no longer leaves a border of the other mode round it.
 - **Start-up**: with every mod switched on, Samples included, the deck could start without the toolkit. It now starts with all of them.
 - **Stems**: cutting a part takes far less of the player's time, about a tenth of what it did. In the emulator, two decks with a part cut could crackle, slow down and catch up. A stopped deck costs less too.
 - **Stems**: in the colour waveform of a stem mix, the loudest moment no longer drops to an empty column. It now reaches full height.

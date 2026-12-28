@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  *
  * DECK 1 and DECK 2: the two boxes on the left of the main screen, and the
- * line on top of the two strips with the track titles.
+ * strips with the track titles.
  *
  * The player frames only the deck in use, with four windows one pixel thick.
  * The right and bottom ones stand three pixels off the box, one corner stays
@@ -9,9 +9,10 @@
  * windows close round the box on both decks: the frame grey of the tabs, and
  * the player's light grey on the deck in use.
  *
- * The line under the name has the colour the drive was given in rekordbox, and
- * so has the line on top of a strip. Its default, blue, becomes the grey of the
- * frame. The other seven were chosen by the DJ and stay.
+ * The line under the name has the colour the drive was given in rekordbox. Its
+ * default, blue, becomes the grey of the frame. The other seven were chosen by
+ * the DJ and stay. The player repeats that colour in a line on top of each
+ * strip, which is left out: it takes the ground's colour.
  */
 #include "../services/rx3_hooks.h"
 #include "../services/rx3_images.h"
@@ -63,9 +64,9 @@
    else calls them. */
 #define STRIP_COLOUR_HOME ((unsigned long)0x00285c88)
 #define STRIP_COLOUR_LIST ((unsigned long)0x002afea8)
-/* Its two blues: no colour set for the drive, and blue chosen. */
-#define STRIP_LINE_DEFAULT 0x000c0c02u
-#define STRIP_LINE_BLUE    0x00100700u
+/* The ground, which the fill adapter takes to its light value in LIGHT. A
+   transparent line would show what the last screen left there. */
+#define STRIP_GROUND 0u
 
 typedef void (*deck_frame_fn)(int, int);
 static deck_frame_fn original_deck_frame;
@@ -77,21 +78,10 @@ static strip_colour_fn original_strip_colour[2];
 static struct installed_hook strip_colour_hook[2];
 static const uint8_t strip_colour_guard[8] = {0x00, 0x00, 0x51, 0xe3, 0x1e, 0xff, 0x2f, 0x01};
 
-static void strip_line_colour(strip_colour_fn original, unsigned int drive, uint32_t *colour)
+static void strip_line_colour(unsigned int drive, uint32_t *colour)
 {
-    original(drive, colour);
-    if (colour && (*colour == STRIP_LINE_DEFAULT || *colour == STRIP_LINE_BLUE))
-        *colour = DECK_FRAME_GREY;
-}
-
-static void home_strip_colour(unsigned int drive, uint32_t *colour)
-{
-    strip_line_colour(original_strip_colour[0], drive, colour);
-}
-
-static void list_strip_colour(unsigned int drive, uint32_t *colour)
-{
-    strip_line_colour(original_strip_colour[1], drive, colour);
+    (void)drive;
+    if (colour) *colour = STRIP_GROUND;
 }
 
 static void deck_frame_part(void *window, int x, int y, unsigned int width, unsigned int height,
@@ -147,12 +137,11 @@ int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour)
 static int strip_line_install(void)
 {
     static const unsigned long address[2] = {STRIP_COLOUR_HOME, STRIP_COLOUR_LIST};
-    static const strip_colour_fn replacement[2] = {home_strip_colour, list_strip_colour};
     int installed = 1;
     for (unsigned int i = 0; i < 2u; i++)
         if (!install_hook(&strip_colour_hook[i], address[i], strip_colour_guard,
-                          (void *)replacement[i], (void **)&original_strip_colour[i])) installed = 0;
-    if (!installed) log_line("warning: the line over the track titles keeps the player's blue");
+                          (void *)strip_line_colour, (void **)&original_strip_colour[i])) installed = 0;
+    if (!installed) log_line("warning: the line over the track titles stays");
     return installed;
 }
 

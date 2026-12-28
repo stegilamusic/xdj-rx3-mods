@@ -18,7 +18,7 @@ The Utility row and the optional light logo are included. `tests/test_theme_pixe
 
 Optional light tab artwork is used only when all four images load. Otherwise the original dark tabs remain in the light interface. `scripts/generate_light_tabs.py` makes it from the dark tabs with the theme's own rule; run it after changing either.
 
-Theme transitions now switch at a native render boundary, invalidate the active windows once, and redraw the header groups in a second native pass. The deck strips, with their line, their margins and the frame of the deck in use, are cleared by the player's own teardown, so that it makes them again in the new mode; SHORTCUT's ground too. Two passes later, once the player has recreated its windows, the header and, in UTILITY, the menu are drawn once more. On the main screen the empty window of the lists, which entering the screen shows again, is hidden: it covered the line and the frame.
+Theme transitions now switch at a native render boundary, invalidate the active windows once, and redraw the header groups in a second native pass. The deck strips, with their margins and the frame of the deck in use, are cleared by the player's own teardown, so that it makes them again in the new mode; SHORTCUT's ground too. Two passes later, once the player has recreated its windows, the header and, in UTILITY, the menu are drawn once more. On the main screen the empty window of the lists, which entering the screen shows again, is hidden: it covered the frame.
 
 Seen in the emulator with firmware 1.20, not on hardware.
 

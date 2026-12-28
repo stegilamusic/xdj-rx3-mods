@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""DECK 1 and DECK 2: one frame that closes round each box, and no blue line there or over the track titles."""
+"""DECK 1 and DECK 2: one frame that closes round each box, no blue line there, and no line over the track titles."""
 import re
 import unittest
 
@@ -153,25 +153,20 @@ int main(void) {
 }
 ''', [], FLAGS)
 
-    def test_the_line_over_the_track_titles_turns_grey(self):
+    def test_no_line_over_the_track_titles(self):
         self.run_units(built() + r'''
-static uint32_t drive;
-static void player_colour(unsigned int index, uint32_t *colour) { assert(index == 5); *colour = drive; }
 int main(void) {
-    static const uint32_t chosen[7] = {0x00101a00u, 0x00001d00u, 0x00001211u, 0x00140914u, 0x0011000cu, 0x00000012u, 0x00011e11u};
     literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
     assert(rx3_deck_box_install() && hooks == 3 && !logged);
     assert(hooked[0] == 0x00285c88u && hooked[1] == 0x002afea8u);
     /* On the main screen, then over a list. */
-    strip_colour_fn line[2] = {original_strip_colour[0], original_strip_colour[1]};
-    assert(line[0] != line[1]);
     for (int i = 0; i < 2; i++) {
-        original_strip_colour[i] = player_colour;
-        uint32_t colour = 1;
-        /* No colour given to the drive, and blue. */
-        drive = 0x000c0c02u; line[i](5, &colour); assert(colour == 0x000c190cu);
-        drive = 0x00100700u; line[i](5, &colour); assert(colour == 0x000c190cu);
-        for (int c = 0; c < 7; c++) { drive = chosen[c]; line[i](5, &colour); assert(colour == chosen[c]); }
+        /* No colour given to the drive, the eight of rekordbox, and none it knows: the ground. */
+        for (unsigned int drive = 0; drive < 11; drive++) {
+            uint32_t colour = 0x00100700u;
+            original_strip_colour[i](drive, &colour); assert(!colour);
+        }
+        original_strip_colour[i](0, 0);
     }
     assert(rx3_deck_box_remove() && !original_strip_colour[0] && !original_strip_colour[1]);
     return 0;
