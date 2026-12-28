@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: MPL-2.0
+"""DECK 1 and DECK 2 on the main screen: one frame that closes round each box, and no blue line."""
+import re
+import unittest
+
+from tests import test_framework as harness
+
+FLAGS = ('-Wno-unused-function', '-Wno-unused-variable')
+SOURCE = harness.MODULES / 'core/ui/rx3_deck_box.c'
+
+# The player's memory and its window calls, at addresses a computer can use.
+PLAYER = r'''
+#include "core/api/rx3_platform.h"
+struct window { int x, y, width, height; uint32_t colour; uint16_t pixels[210]; int moves, fills; };
+static struct window made[8];
+static void *kept_windows[8];
+static uint32_t kept_shown[2];
+static uint32_t literals[2];
+static uint32_t code[3][2] = {{0xe92d4070u, 0xe24dd008u}, {0xe59f3140u, 0xe92d4030u}, {0xe92d4030u, 0xe24dd014u}};
+static int light, logged, refuse;
+int rx3_image_is_light(void) { return light; }
+void log_line(const char *s) { (void)s; logged++; }
+static void window_move(void *w, int x, int y) { struct window *v = w; v->moves += v->x != x || v->y != y; v->x = x; v->y = y; }
+static void window_colour(void *w, unsigned int which, uint32_t c) { assert(which == 1); ((struct window *)w)->colour = c; }
+static void window_fill(void *w, int x, int y, uint32_t size) {
+    struct window *v = w; int width = (int)(size & 0xffffu), height = (int)(size >> 16);
+    assert(x >= 0 && y >= 0 && x + width <= v->width && y + height <= v->height && width && height);
+    for (int i = y; i < y + height; i++) for (int j = x; j < x + width; j++)
+        v->pixels[i * v->width + j] = (uint16_t)(1 + (v->colour & 31u));
+    v->fills++;
+}
+'''
+
+
+def built():
+    """The unit, with the player's calls and memory replaced by the ones above."""
+    text = SOURCE.read_text(encoding='utf-8')
+    text = re.sub(r'#include "\.\./services/rx3_(hooks|images|log)\.h"\n', '', text)
+    text = text.replace('#include "rx3_deck_box.h"', '#include "core/ui/rx3_deck_box.h"')
+    for name, call in (('MOVE', 'void *, int, int'), ('COLOUR', 'void *, unsigned int, uint32_t'),
+                       ('FILL', 'void *, int, int, uint32_t')):
+        cast = f'((int (*)({call}))DECK_WINDOW_{name})'
+        assert cast in text, name
+        text = text.replace(cast, f'window_{name.lower()}')
+    for name, place in (('DECK_FRAME_SHOWN_LITERAL', '&literals[0]'), ('DECK_FRAME_WINDOWS_LITERAL', '&literals[1]'),
+                        ('DECK_FRAME_SHOWN', 'kept_shown'), ('DECK_FRAME_WINDOWS', 'kept_windows'),
+                        ('DECK_WINDOW_MOVE', 'code[0]'), ('DECK_WINDOW_COLOUR', 'code[1]'),
+                        ('DECK_WINDOW_FILL', 'code[2]')):
+        text, count = re.subn(rf'#define {name}\s+\(\(unsigned long\)0x[0-9a-f]+\)',
+                              f'#define {name} ((unsigned long){place})', text)
+        assert count == 1, name
+    hooks = r'''
+struct installed_hook { int on; };
+static void *install_hook(struct installed_hook *h, unsigned long a, const uint8_t g[8], void *r, void **o) {
+    (void)a; (void)g; if (refuse) return 0; h->on = 1; *o = r; return r; }
+static int uninstall_hook(struct installed_hook *h) { h->on = 0; return 1; }
+'''
+    return PLAYER + hooks + text
+
+
+SCREEN = r'''
+/* What the player makes: bottom, right, left and top, a pair each, all grey. */
+static void player_makes(int deck) {
+    int top = 57 + 221 * deck;
+    int place[4][4] = {{10, top + 206, 172, 1}, {182, top, 1, 206}, {10, top, 1, 206}, {10, top, 172, 1}};
+    for (int i = 0; i < 4; i++) {
+        struct window *w = &made[i * 2 + deck];
+        memset(w, 0, sizeof(*w));
+        w->x = place[i][0]; w->y = place[i][1]; w->width = place[i][2]; w->height = place[i][3];
+        for (int p = 0; p < w->width * w->height; p++) w->pixels[p] = 26;
+        kept_windows[i * 2 + deck] = w;
+    }
+    kept_shown[deck] = 1;
+}
+static uint16_t at(int x, int y) {
+    uint16_t seen = 0;
+    for (int i = 0; i < 8; i++) {
+        struct window *w = &made[i];
+        if (x < w->x || y < w->y || x >= w->x + w->width || y >= w->y + w->height) continue;
+        uint16_t p = w->pixels[(y - w->y) * w->width + x - w->x];
+        if (p != 1 + 31) seen = p;
+    }
+    return seen;
+}
+/* The box is 168 by 202 at 11,58: the frame touches it all round and nothing else is painted. */
+static void framed(int deck, uint16_t ink) {
+    int top = 57 + 221 * deck;
+    for (int y = top - 4; y < top + 210; y++) for (int x = 4; x < 190; x++) {
+        int out = x < 10 || x > 179 || y < top || y > top + 203;
+        int in = x > 10 && x < 179 && y > top && y < top + 203;
+        assert(at(x, y) == (out || in ? 0 : ink));
+    }
+}
+static int fills(void) { int n = 0; for (int i = 0; i < 8; i++) n += made[i].fills; return n; }
+'''
+
+
+class DeckBoxTests(unittest.TestCase):
+    run_units = harness.FrameworkTests.run_units
+
+    def test_both_boxes_have_a_whole_frame(self):
+        self.run_units(built() + SCREEN + r'''
+int main(void) {
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
+    assert(rx3_deck_box_install() && !logged);
+    player_makes(0); player_makes(1);
+    original_deck_frame(0, 0); original_deck_frame(1, 1);
+    framed(0, 1 + 12); framed(1, 1 + 25);
+    /* Nothing is painted twice: the player asks on every update. */
+    int painted = fills();
+    original_deck_frame(0, 0); original_deck_frame(1, 1); assert(fills() == painted);
+    /* The other deck in use, then another display mode. */
+    original_deck_frame(0, 1); original_deck_frame(1, 0); framed(0, 1 + 25); framed(1, 1 + 12);
+    painted = fills(); light = 1;
+    original_deck_frame(0, 1); original_deck_frame(1, 0); assert(fills() == painted + painted / 2);
+    framed(0, 1 + 25); framed(1, 1 + 12);
+    /* Coming back to the screen the player makes its windows again. */
+    player_makes(0); original_deck_frame(0, 1); framed(0, 1 + 25);
+    /* A window it could not make is no trouble. */
+    kept_windows[4] = 0; kept_shown[0] = 1; original_deck_frame(0, 0);
+    assert(rx3_deck_box_remove() && !original_deck_frame);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_only_the_blue_line_turns_grey(self):
+        self.run_units(built() + r'''
+int main(void) {
+    static const uint32_t chosen[7] = {0xff101a00u, 0xff001d00u, 0xff001211u, 0xff140914u, 0xff11000cu, 0xff000012u, 0xff011e11u};
+    uint16_t line[2][4] = {{11, 46, 179, 49}, {11, 267, 179, 270}};
+    uint32_t colour = 0xff100700u;
+    /* Before the frame is ours, the line is the player's too. */
+    assert(!rx3_deck_box_line(0x1101, line[0], &colour) && colour == 0xff100700u);
+    refuse = 1; assert(!rx3_deck_box_install() && logged == 1);
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
+    assert(!rx3_deck_box_install() && logged == 2);
+    refuse = 0; assert(rx3_deck_box_install());
+    for (int deck = 0; deck < 2; deck++) {
+        colour = 0xff100700u;
+        assert(rx3_deck_box_line(0x1101, line[deck], &colour) && colour == 0xff0c190cu);
+        /* A colour chosen in rekordbox stays. */
+        for (int i = 0; i < 7; i++) { colour = chosen[i]; assert(!rx3_deck_box_line(0x1101, line[deck], &colour) && colour == chosen[i]); }
+    }
+    /* Another window, another place, another size. */
+    uint16_t other[3][4] = {{11, 47, 179, 50}, {11, 46, 180, 49}, {11, 46, 179, 50}};
+    colour = 0xff100700u;
+    assert(!rx3_deck_box_line(0x1601, line[0], &colour));
+    for (int i = 0; i < 3; i++) assert(!rx3_deck_box_line(0x1101, other[i], &colour));
+    assert(colour == 0xff100700u);
+    return 0;
+}
+''', [], FLAGS)
+
+
+if __name__ == '__main__':
+    unittest.main()

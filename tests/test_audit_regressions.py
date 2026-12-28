@@ -149,12 +149,14 @@ int main(void){
 static int *failed;
 static int uninstall_hook(int *hook){return hook!=failed;}
 static void park_native_performance_touches(int x){(void)x;}
+static unsigned boxes;
+static int rx3_deck_box_remove(void){boxes++;return 1;}
 static void rx3_modules_stop(void){}
 static void rx3_utility_remove(void){}
 static void log_line(const char *text){(void)text;}
 ''' + function(core, 'uninstall_performance_hooks') + '\nstatic void reject(void){\n' + rejection + '\n}\n' +
         'int main(void){\n' + setup + '\nfailed=&load_hook;reject();\n' + verify + '\n' + setup +
-        '\nfailed=&audio_start_hook;reject();\n' + verify + '\nreturn 0;}\n', [])
+        '\nfailed=&audio_start_hook;reject();\n' + verify + '\nassert(boxes==2);return 0;}\n', [])
 
     def test_glyph_atlas_whose_sizes_overflow_32_bits_is_refused(self):
         # 0x8000 x 0x8000 x 2 bytes x 2 states is 2^32: zero in 32-bit arithmetic.

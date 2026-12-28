@@ -415,8 +415,9 @@
         box(0,0,1280,height,bg);
         box(10,9,172,32,panel);text("REMAIN",86,32,17,muted);box(198,22,432,5,inset);text("INFO",1224,32,21,muted);
         for(var deck=0;deck<2;deck++) {
-          var y=57+deck*222;
-          box(10,y,172,204,panel);text("DECK "+(deck+1),32,y+25,18,muted,"left");
+          var y=57+deck*221;
+          // As on the deck: a frame round each box, lighter on the deck in use.
+          box(10,y,170,204,deck?muted:fg);box(11,y+1,168,202,panel);box(11,y+29,168,3,muted);text("DECK "+(deck+1),32,y+25,18,muted,"left");
           text("USB1",32,y+68,24,fg,"left");box(30,y+98,102,5,inset);box(30,y+129,77,5,inset);
           if(deck===0)wave(410,154,664,73,stems&&step===2);
         }

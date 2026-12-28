@@ -126,6 +126,19 @@ static int theme_last_text_view = -1;
    theme and half in the other, and it is not recoverable without a toggle. */
 static int theme_light_armed;
 static uint64_t theme_start_light_not_before_us;
+/* The start takes the display light once the pictures drawn so far have their
+   light copies, as a switch does. Taken at once, the screen kept dark pieces
+   while they were converted a few at a time, about seventeen seconds for the
+   four hundred of a start. The wait has an end: a deck short of memory turns
+   light all the same. */
+#define THEME_START_WAIT_US 5000000u
+static uint64_t theme_start_deadline_us;
+static int theme_start_ready(void)
+{
+    uint64_t now = monotonic_enough_us();
+    if (!theme_start_deadline_us) theme_start_deadline_us = now + THEME_START_WAIT_US;
+    return now >= theme_start_deadline_us || (theme_seen_count && !theme_requests_pending());
+}
 #include "rx3_theme_utility.h"
 
 /* Watch for SHIFT + SHORTCUT and swallow the SHORTCUT that completes it.
@@ -230,7 +243,7 @@ static void theme_run_pending_toggle(void)
        palette then move together, through the one path that already does it. */
     int starting_light = 0;
     if (theme_light_armed && !theme_light_active() &&
-        monotonic_enough_us() >= theme_start_light_not_before_us) {
+        monotonic_enough_us() >= theme_start_light_not_before_us && theme_start_ready()) {
         theme_light_armed = 0;
         starting_light = 1;
         __sync_bool_compare_and_swap(&theme_toggle_pending, 0, 1);
@@ -508,7 +521,8 @@ static void theme_read_mode(const char *theme)
     }
 }
 
-static const struct rx3_image_policy theme_policy = {theme_remap_image, theme_fill};
+static int theme_starting(void) { return theme_light_armed && !theme_light_active(); }
+static const struct rx3_image_policy theme_policy = {theme_remap_image, theme_fill, theme_starting};
 
 static int theme_feature_install(void)
 {

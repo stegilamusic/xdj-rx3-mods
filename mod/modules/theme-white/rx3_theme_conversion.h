@@ -126,7 +126,7 @@ static int theme_run_conversions(void)
             memset(&theme_job, 0, sizeof(theme_job));
     }
     unsigned int urgent = !theme_light_active() &&
-        __atomic_load_n(&theme_toggle_pending, __ATOMIC_SEQ_CST);
+        (theme_light_armed || __atomic_load_n(&theme_toggle_pending, __ATOMIC_SEQ_CST));
     unsigned int remaining = urgent ? THEME_PIXEL_BUDGET * 8u : THEME_PIXEL_BUDGET;
     int changed = 0;
     for (unsigned int jobs = 0; jobs < (urgent ? 16u : THEME_JOB_BUDGET) && remaining; jobs++) {

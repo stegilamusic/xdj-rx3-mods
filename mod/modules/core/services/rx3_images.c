@@ -365,6 +365,12 @@ void rx3_image_publish_tables(uint8_t *dark, uint8_t *light, const uint8_t *stoc
 void rx3_image_suspend_fill(int suspended) { fill_suspended = suspended; }
 int rx3_image_is_light(void) { return light_selected; }
 
+int rx3_image_starting(void)
+{
+    const struct rx3_image_policy *current = __atomic_load_n(&policy, __ATOMIC_SEQ_CST);
+    return current && current->starting && current->starting();
+}
+
 void rx3_image_drawn(unsigned int image)
 {
     const struct rx3_image_policy *current = __atomic_load_n(&policy, __ATOMIC_SEQ_CST);

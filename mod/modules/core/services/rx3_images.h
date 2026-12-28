@@ -52,5 +52,7 @@ int rx3_image_variants_wanted(void);
 void rx3_image_publish_tables(uint8_t *dark, uint8_t *light, const uint8_t *stock);
 void rx3_image_suspend_fill(int suspended);
 int rx3_image_is_light(void);
+/* A start that will show the light variant has not shown it yet. */
+int rx3_image_starting(void);
 void rx3_image_drawn(unsigned int image);
 #endif

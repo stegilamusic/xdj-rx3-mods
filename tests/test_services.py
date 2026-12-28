@@ -398,16 +398,20 @@ static uint16_t dark[4], light[4];
 static unsigned drawn;
 static void on_drawn(unsigned id) { drawn = id; }
 static unsigned fill(unsigned c, unsigned w, unsigned h) { (void)w; (void)h; return c; }
-static const struct rx3_image_policy policy = {on_drawn, fill};
+static int waiting = 1;
+static int starting(void) { return waiting; }
+static const struct rx3_image_policy policy = {on_drawn, fill, starting};
 int main(void) {
     static uint8_t table[RX3_NATIVE_IMAGE_COUNT * 44u];
     /* One policy owner; drawing is reported to it, never for private IDs.
        Released before any table exists, so no firmware pointer is written. */
+    assert(!rx3_image_starting());
     assert(rx3_images_owned.claim_variants(&theme, &policy) && !rx3_images_owned.claim_variants(&logo, &policy));
+    assert(rx3_image_starting()); waiting = 0; assert(!rx3_image_starting()); waiting = 1;
     rx3_image_drawn(0x10); assert(drawn == 0x10);
     rx3_image_drawn(0x1700); assert(drawn == 0x10);
     assert(!rx3_images.variants_ready() && !rx3_images.light_active());
-    rx3_images_owned.release_variants(&theme); assert(released == 1);
+    rx3_images_owned.release_variants(&theme); assert(released == 1 && !rx3_image_starting());
     assert(rx3_images_owned.replace_native(&logo, 0x63f, dark, light, 2, 2));
     assert(!rx3_images_owned.replace_native(&theme, 0x63f, dark, 0, 2, 2));
     assert(!rx3_images_owned.replace_native(&logo, RX3_NATIVE_IMAGE_COUNT, dark, 0, 2, 2));

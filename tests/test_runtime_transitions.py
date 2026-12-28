@@ -885,6 +885,9 @@ static unsigned int rx3_panel_count(void) { return panels; }
 static int pad_beatfx_rule(uint16_t box[4], int xpad) { box[0] = (uint16_t)(500 + xpad); return 1; }
 static int thick;
 static int pad_title_rule(uint16_t box[4], uint32_t *colour) { if (thick) { box[1] = 40; *colour = 7; } return thick; }
+static int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour) {
+    assert(box[0] == 11); if (layer == 0x1101) *colour = 5; return layer == 0x1101;
+}
 """ + function(core, "is_performance_pad_subtree") + function(core, "hooked_draw_rectangle") + r"""
 static void rectangle(uint16_t layer) {
     uint8_t model[0x54] = {0};
@@ -921,6 +924,9 @@ int main(void) {
     panels = 1; rectangle(0x1801); assert(drawn[1] == 40 && ink == 7);
     rectangle(0x0301); assert(drawn[1] == 8 && ink == 99);
     native_beatfx_selected = 1; rectangle(0x1701); assert(drawn[0] == 500 && drawn[1] == 8 && ink == 99);
+    /* The line of a DECK box: another colour in the same place, with a panel or without. */
+    rectangle(0x1101); assert(drawn[0] == 11 && drawn[1] == 8 && ink == 5);
+    panels = 0; rectangle(0x1101); assert(ink == 5);
     return 0;
 }
 """)
@@ -1327,6 +1333,50 @@ int main(void) {
     assert(utility_draws==1 && header_draws==headers+1 && passes==before+3);
     hooked_theme_render_pass((void *)123);
     assert(utility_draws==1 && header_draws==headers+1 && passes==before+4);
+    return 0;
+}
+''')
+
+    def test_the_start_notice_waits_for_the_light_screen(self):
+        self.run_c(r'''
+#define RX3_NOTICE_OK 0
+static unsigned startup_message_queued, shown, pumped;
+static int starting=1;
+static int rx3_image_starting(void) { return starting; }
+static int rx3_message_allowed(void) { return 1; }
+static int rx3_message_call_site_ready(void) { return 1; }
+static int rx3_message_show_startup(void) { shown++; return RX3_NOTICE_OK; }
+static void rx3_message_run_pending(void) { pumped++; }
+static void log_line(const char *s) { (void)s; }
+''' + function(MODULES / "core/rx3_core_hook.c", "show_startup_message_when_ready") + r'''
+int main(void) {
+    show_startup_message_when_ready(); assert(!shown && !startup_message_queued);
+    starting=0; show_startup_message_when_ready(); assert(shown==1 && pumped==1);
+    show_startup_message_when_ready(); assert(shown==1);
+    return 0;
+}
+''')
+
+    def test_a_light_start_waits_for_its_pictures(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        wait = re.search(r"#define THEME_START_WAIT_US \w+", theme.read_text()).group(0)
+        self.run_c(wait + r'''
+static uint64_t now, theme_start_deadline_us;
+static unsigned theme_seen_count, left;
+static uint64_t monotonic_enough_us(void) { return now; }
+static int theme_requests_pending(void) { return left != 0; }
+''' + function(theme, "theme_start_ready") + r'''
+int main(void) {
+    /* Nothing drawn yet: an empty queue is not a finished one. */
+    now=1000; assert(!theme_start_ready());
+    /* The player has drawn, and part of it is converted. */
+    left=400; now+=700000; assert(!theme_start_ready());
+    theme_seen_count=399; left=1; now+=500000; assert(!theme_start_ready());
+    left=0; assert(theme_start_ready());
+    /* Never converted, for want of memory: light all the same, in the end. */
+    theme_seen_count=0; left=400; theme_start_deadline_us=0; now=5;
+    assert(!theme_start_ready()); now+=THEME_START_WAIT_US-1; assert(!theme_start_ready());
+    now++; assert(theme_start_ready());
     return 0;
 }
 ''')

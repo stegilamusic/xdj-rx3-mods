@@ -19,7 +19,7 @@ struct rx3_native_image {
     const uint16_t *pixels;
 };
 
-/* Display-mode policy, supplied by one owner. Both callbacks run on the
+/* Display-mode policy, supplied by one owner. The callbacks run on the
  * render thread and must not allocate, perform I/O or wait. */
 struct rx3_image_policy {
     /* A stock image is about to be drawn. */
@@ -28,6 +28,9 @@ struct rx3_image_policy {
        panel painting. Colour: blue bits 0-4, green 8-13, red 16-20. Return
        the colour to fill with. */
     unsigned int (*fill)(unsigned int colour, unsigned int width, unsigned int height);
+    /* Optional. Nonzero while a start has yet to show the light variant: the
+       core holds back what it paints only once. */
+    int (*starting)(void);
 };
 
 struct rx3_image_service {

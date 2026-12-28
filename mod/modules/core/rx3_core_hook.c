@@ -88,6 +88,7 @@ enum {
 #include "ui/rx3_pad_layout.h"
 #include "ui/rx3_pad_atlas.h"
 #include "ui/rx3_pad_widgets.h"
+#include "ui/rx3_deck_box.h"
 #include "firmware/rx3_message.h"
 #include "firmware/rx3_utility.h"
 
@@ -921,11 +922,12 @@ static void paint_message_background(void *render,const void *model)
     set_u16(top_model,0x10,TOP_NOTICE_LAYER);
     int origin_x=0,origin_y=0;
     ((void (*)(int *,int *))0x001d46f0u)(&origin_x,&origin_y);
-    uint32_t ground=rx3_image_is_light()?0x00ffffffu:0u;
+    /* The stock black of the header: the theme's fill rule makes it the light
+       header ground in LIGHT. White came out of that rule black. */
     draw_native_box_local(render,model,top_model,1,
                           NOTICE_X1-origin_x,NOTICE_Y1-origin_y,
                           NOTICE_X2-origin_x,NOTICE_Y2-origin_y,
-                          0,0,ground);
+                          0,0,0u);
 }
 
 static void draw_message_header(void *render,const void *model)
@@ -985,7 +987,9 @@ static void draw_message_header(void *render,const void *model)
 
 static void show_startup_message_when_ready(void)
 {
-    if (startup_message_queued || !rx3_message_allowed() ||
+    /* Not before the light screen of a start: the notice would be spent
+       under the change, and never read. */
+    if (startup_message_queued || rx3_image_starting() || !rx3_message_allowed() ||
         !rx3_message_call_site_ready())
         return;
     if (rx3_message_show_startup() == RX3_NOTICE_OK) {
@@ -1341,9 +1345,10 @@ static void hooked_draw_rectangle(void *render, void *rectangle)
     if (!RX3_DIAGNOSTIC_ONLY && overlay_panel &&
         is_performance_pad_subtree(window_layer))
         return;
-    /* The rules of BEAT FX stand where the strips have theirs, and the thick
-       white ones of a second page are thin and grey like the others. The player
-       keeps the object, so its box and its colour go back afterwards. */
+    /* The rules of BEAT FX stand where the strips have theirs, the thick white
+       ones of a second page are thin and grey like the others. The blue line
+       of a DECK box is grey too. The player keeps the object, so its box and
+       its colour go back afterwards. */
     uint8_t *place = (uint8_t *)rectangle + 0x18u, *ink = (uint8_t *)rectangle + 0x28u;
     uint16_t box[4], stock[4];
     uint32_t colour, stock_colour;
@@ -1351,10 +1356,12 @@ static void hooked_draw_rectangle(void *render, void *rectangle)
     memcpy(box, stock, sizeof(box));
     memcpy(&stock_colour, ink, sizeof(stock_colour));
     colour = stock_colour;
-    int ruled = !RX3_DIAGNOSTIC_ONLY && rx3_panel_count() &&
-                is_performance_pad_subtree(window_layer) &&
-                (native_beatfx_selected ? pad_beatfx_rule(box, window_layer == XPAD_RIGHT_LAYER)
-                                        : pad_title_rule(box, &colour));
+    int ruled = 0;
+    if (!RX3_DIAGNOSTIC_ONLY && !is_performance_pad_subtree(window_layer))
+        ruled = rx3_deck_box_line(window_layer, box, &colour);
+    else if (!RX3_DIAGNOSTIC_ONLY && rx3_panel_count())
+        ruled = native_beatfx_selected ? pad_beatfx_rule(box, window_layer == XPAD_RIGHT_LAYER)
+                                       : pad_title_rule(box, &colour);
     if (ruled) {
         memcpy(place, box, sizeof(box));
         memcpy(ink, &colour, sizeof(colour));
@@ -1854,6 +1861,7 @@ static void uninstall_performance_hooks(void)
     else log_line("cleanup retained hook: set_beatfx");
     if (uninstall_hook(&touch_hook)) original_solve_touch = 0;
     else log_line("cleanup retained hook: touch");
+    if (!rx3_deck_box_remove()) log_line("cleanup retained hook: deck_box");
     if (uninstall_hook(&draw_rectangle_hook)) original_draw_rectangle = 0;
     if (uninstall_hook(&draw_image_hook)) original_draw_image = 0;
     else log_line("cleanup retained hook: draw_image");
@@ -2027,6 +2035,10 @@ __attribute__((constructor)) static void initialize(void)
         log_line("rejected: unexpected NS_PALRender_DrawRectangle prologue");
         goto reject_performance_hooks;
     }
+
+    /* The look of the DECK boxes goes with the pad row's and the light theme's.
+       Without it they are the player's, which is no reason to stop. */
+    if (rx3_panel_count() || rx3_image_variants_wanted()) rx3_deck_box_install();
 
     original_solve_touch = (solve_touch_fn)install_hook(
         &touch_hook, SOLVE_TOUCH, touch_guard, (void *)hooked_solve_touch, (void **)&original_solve_touch);

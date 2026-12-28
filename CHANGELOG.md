@@ -22,6 +22,7 @@
 - **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
 - **BEAT LOOP 2 and BEAT JUMP 2**: their titles are grey with thin lines, like every other pad page, instead of bold white.
 - **KEY, STEMS, STATUS and BEAT FX tabs**: a real grid of two by two. A vertical line now stands between the tabs, and every line stays in place, in the same grey, whichever tab is open. The labels are all the same size, SAMPLES included. KEY and STEMS were taller and narrower than the two below.
+- **DECK 1 and DECK 2 boxes**: a thin grey frame now closes round both, lighter on the deck in use. The player framed one deck only, three pixels off the box on two sides, with a corner missing. The blue line under the name is grey. If you gave your drive another colour in rekordbox, the line keeps it.
 - **STEMS, KEY, SAMPLES and BEAT FX titles**: same grey, same letter weight and same lines as HOT CUE and the other pad pages. In LIGHT they were paler.
 
 ### 🐛 Fixed
@@ -44,6 +45,8 @@
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
 - **STEMS**: opening the tab could leave a second line beside its title, the player's own, until the next touch.
+- **Light theme**: after start-up, pieces of the screen stayed dark, or empty like the loop length in the DECK boxes, for about seventeen seconds. The deck now shows LIGHT once everything on the screen is ready for it, and the start-up notice in the header can be read: it had its text on the wrong ground.
+- **Light theme**: after switching between LIGHT and DARK, the frame of the deck in use kept the colour of the other mode and almost disappeared.
 - **KEY, STEMS, SAMPLES and BEAT FX tabs**: the chosen tab now has the same margins and the same plain grey on all four, like the player's own STATUS tab. STEMS touched the frame on the right, SAMPLES and BEAT FX had a second frame inside, and the SAMPLES lettering was paler.
 
 ### 🔧 Under the hood

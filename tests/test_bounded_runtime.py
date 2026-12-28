@@ -13,7 +13,7 @@ THEME = r'''
 #include "theme-white/rx3_theme_pixels.h"
 #undef STOCK_IMAGE_COUNT
 #define STOCK_IMAGE_COUNT 3u
-static int theme_enabled=1,light_selected,theme_global_dark;
+static int theme_enabled=1,light_selected,theme_global_dark,theme_light_armed;
 static unsigned int theme_toggle_pending;
 static unsigned long theme_memory_kb;
 static struct {uint8_t records[132];uint16_t pixels[32768];} fixture;
@@ -98,7 +98,10 @@ class BoundedRuntimeTests(unittest.TestCase):
 int main(void){
  record(0,0,16384);
  for(unsigned i=0;i<16384;i++)fixture.pixels[i]=0x2945u;
- light_selected=0;theme_global_dark=0;theme_toggle_pending=1;
+ for(int start=0;start<2;start++){
+ /* A switch the DJ asked for, then the armed one of a start. */
+ memset(theme_id_done,0,sizeof(theme_id_done));theme_seen_count=0;theme_arena_used=0;record(0,0,16384);
+ light_selected=0;theme_global_dark=0;theme_toggle_pending=!start;theme_light_armed=start;
  available=THEME_ARENA_FLOOR_KB+1024;theme_prepare_conversion();
  theme_remap_image(0);
  work=0;assert(theme_run_conversions());
@@ -107,6 +110,7 @@ int main(void){
  assert(!light_selected);
  const uint16_t *result=(const void *)storage;
  assert(!memcmp(result,whole(fixture.pixels,WIDE,128),32768));
+ }
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])

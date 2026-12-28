@@ -145,6 +145,9 @@ static void screen_draw_rectangle(void *r,void *m){(void)r;(void)m;}
 static void rx3_screen_bind(void (*d)(void *,const void *,int,int,int,int,uint32_t),void (*b)(void *,void *),int (*v)(void)){(void)d;(void)b;(void)v;}
 static unsigned rx3_browse_count(void){return 0;}
 static unsigned rx3_panel_count(void){return !!(selection&(2|4|16|64));}
+static int rx3_image_variants_wanted(void){return !!(selection&8);}
+static unsigned boxes;
+static int rx3_deck_box_install(void){boxes++;return 0;}
 static void rx3_modules_stop(void){stops++;}
 static void uninstall_performance_hooks(void){cleanup++;}
 static void publish_ready(void){ready=1;}
@@ -155,7 +158,7 @@ static void *install_hook(void *h,unsigned long a,const void *g,void *r,void **o
 ''' + '\n'.join(decl) + '\n' + code + '''
 static void run(unsigned mask,unsigned hook,unsigned failure) {
     selection=mask;reject_hook=hook;module_fail=failure;
-    ready=1;hook_calls=0;stops=0;cleanup=0;modules_started=0;bound=0;
+    ready=1;hook_calls=0;boxes=0;stops=0;cleanup=0;modules_started=0;bound=0;
     initialize();
 }
 int main(void) {
@@ -166,6 +169,8 @@ int main(void) {
     for(unsigned mask=1;mask<=64;mask<<=1){
         run(mask,0,0);assert(ready && modules_started==1 && bound==3);
         assert(mask==32 ? !hook_calls : hook_calls>0);
+        /* The DECK boxes go with a panel or the theme, and are never a reason to stop. */
+        assert(boxes==(mask!=1 && mask!=32));
     }
     run(0,0,0);assert(!ready && !hook_calls);
     /* A rejected firmware hook stops every module and removes what was put in. */
