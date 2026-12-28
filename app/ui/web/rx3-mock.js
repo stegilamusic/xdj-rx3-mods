@@ -321,26 +321,25 @@
         var slip=native?"#224aa0":"#78c8ff";
         box(75,144,250,78,panel);
         p.strokeStyle=slip;p.lineWidth=4;p.strokeRect(82,151,236,64);
-        text(stems?(step===4?"HOT CUE":"SLIP LOOP"):"SAMPLES",200,194,28,slip);
+        text(stems?(step===4?"HOT CUE":"SHIFT + SLIP LOOP"):"SAMPLES",200,stems&&step!==4?192:194,stems&&step!==4?22:28,slip);
         text(t(stems?"stemAccess.pads":"sampleAccess.touch"),200,302,26,fg);
         p.beginPath();p.moveTo(350,185);p.lineTo(432,185);p.lineTo(418,173);p.moveTo(432,185);p.lineTo(418,197);
         p.strokeStyle=slip;p.lineWidth=5;p.lineJoin="round";p.stroke();
         box(466,28,466,334,panel);
-        text(native?"HOT CUE":stems?"SLIP LOOP":"SAMPLES",699,80,29,fg);
-        var loops=["1/16","1/8","1/4","1/2","1","2","1/3","3/4"];
-        // STEM PADS: echo moves the toggles to pads 1-3 and puts the echo outs on 5-7.
+        text(native?"HOT CUE":stems?"STEMS":"SAMPLES",699,80,29,fg);
+        // STEM PADS: the toggles are on pads 1-3, and echo puts the echo outs on 5-7.
         var echo=stems && canvas.dataset.layout==="echo";
-        // Steps 2 and 3 press pad 5, except the echo layout brings the vocal back on pad 1.
-        var pressed=stems && (step===2 || step===3) ? (echo && step===3 ? 0 : 4) : -1;
+        // Steps 2 and 3 press pad 1, except the echo layout sends the vocal out on pad 5.
+        var pressed=stems && (step===2 || step===3) ? (echo && step===2 ? 4 : 0) : -1;
         if(stems && (step===1 || step===4))finger(300,206);
                 for(var i=0;i<8;i++) {
           var x=487+(i%4)*109,y=110+Math.floor(i/4)*113;
-          var role=i>=4&&i<=6?i-4:echo&&i<=2?i:-1;
+          var role=i<=2?i:echo&&i>=4&&i<=6?i-4:-1;
           var echoPad=prepared && echo && i>=4 && role>=0;
           var stemPad=prepared && role>=0 && !echoPad;
           var off=stemPad && step===2 && role===0;
           var playing=!stems && (step===2 || step===3) && i===0;
-          var colour=role>=0&&prepared?colours[role]:slip;
+          var colour=prepared?role>=0?colours[role]:panel:slip;
           box(x,y,97,95,bg);
           p.strokeStyle=off?muted:colour;p.lineWidth=off?2:4;
           p.strokeRect(x+5,y+5,87,85);
@@ -354,7 +353,7 @@
           p.globalAlpha=1;
           if(i===pressed)finger(x+80,y+22);
           var lit=stemPad&&!off,ink=role===0?bg:fg;
-          var label=stemPad||echoPad?["VOCAL","INST","DRUMS"][role]:native?String.fromCharCode(65+i):stems?loops[i]:String(i+1);
+          var label=stemPad||echoPad?["VOCAL","INST","DRUMS"][role]:native?String.fromCharCode(65+i):stems?"":String(i+1);
           text(label,x+48,y+47,stemPad||echoPad?17:27,off?muted:lit?ink:playing?bg:fg);
           text(echoPad?"ECHO "+(i+1):stemPad?String(i+1):"",x+48,y+71,15,lit?ink:muted);
         }
@@ -433,7 +432,7 @@
         if(samplesTab&& !stems&&!key&&opened)box(1093,435,84,44,muted);
         text(samplesTab?"SAMPLES":"STATUS",1137,462,18,samplesTab&& !stems&&!key&&opened?bg:fg);
         text("BEAT FX",1224,462,20,muted);
-        box(10,495,1260,79,panel);
+        box(10,495,1260,79,opened?"#000000":panel);
         if(key&&opened) {
           box(10,495,1260,80,"#000000");
           // The strip as the module draws it: thin buttons over the key each leads to,
@@ -513,9 +512,13 @@
           if(step===2)finger(182,528,false);
         } else if(!stems&&opened) {
           var value=step===3?Math.round(50+25*drag):50;
-          box(20,517,1098,39,"#0088ee");box(28,533,1082,6,"#30363c");
-          box(28,533,1082*value/100,6,fg);box(28+1082*value/100-3,530,6,12,fg);
-          box(1137,517,123,39,inset);text("VOL "+value,1198,543,23,fg);
+          // As on the deck: the grey face and frame of the X-PAD cells, no colour.
+          [[20,1098],[1137,123]].forEach(function(cell) {
+            box(cell[0],517,cell[1],39,"#7b7b7b");box(cell[0]+1,518,cell[1]-2,37,"#232323");
+          });
+          box(28,533,1082,6,"#4a4a4a");
+          box(28,533,1082*value/100,6,"#ffffff");box(28+1082*value/100-3,531,7,10,"#ffffff");
+          text("VOL "+value,1198,543,23,"#ffffff");
           if(step===3)finger(28+1082*value/100,540,true);
 
         } else {

@@ -51,13 +51,13 @@ stems_after_launch()
 {
     [ "$STEMS_READY" = "1" ] || return 0
     if [ "${RX3_SETTING_STEMS__PADS-}" = echo ]; then
-        say "SLIP LOOP: pads 1=instrumental, 2=vocal, 3=drums when prepared; pads 5 to 7 echo them out"
+        say "SHIFT + SLIP LOOP: pads 1=vocal, 2=instrumental, 3=drums when prepared; pads 5 to 7 echo them out"
     else
-        say "SLIP LOOP: pads 5=instrumental, 6=vocal, 7=drums when prepared"
+        say "SHIFT + SLIP LOOP: pads 1=vocal, 2=instrumental, 3=drums when prepared"
     fi
     say "STEMS tab: INST and VOCAL, plus DRUMS when prepared; legacy bass follows INST"
     say "available pads blink while loading; the three-role port needs hardware validation"
-    say "without a matching stem, audio and pads remain stock"
+    say "without a matching stem, the audio remains stock"
 }
 
 register_prepare_hook stems_prepare

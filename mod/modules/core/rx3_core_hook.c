@@ -384,7 +384,7 @@ unsigned int now_ms(void)
 
 static void refresh_performance_ui(void);
 static int performance_overlay_is_visible(void);
-static void *performance_native_layer(void *glyph);
+static void *performance_native_page(void *glyph);
 static void refresh_message_header(void);
 
 static uint8_t tab_image_pixels[TAB_IMAGE_COUNT][TAB_IMAGE_BYTES];
@@ -621,6 +621,8 @@ static void install_tab_assets(const char *route)
     if (pad_atlas_ready)
         pad_atlas_install_records(table, pad_atlas_blob);
 
+    /* BEAT FX is a tab among ours then: it wears their look. */
+    if (rx3_panel_count()) pad_beatfx_look(table);
     rx3_image_install_replacements(table, 0);
     /* The light interface is built from the finished table, so it inherits the
        replacements and the tab assets rather than needing its own copies. */
@@ -865,6 +867,8 @@ static void screen_draw_image(void *render, const void *model,
 {
     uint16_t layer;
     memcpy(&layer, (const uint8_t *)model + 0x10u, sizeof(layer));
+    /* A stock picture reaches the theme like one the player draws itself. */
+    rx3_image_drawn(image_id);
     draw_native_image_local(render, model, (uint8_t)layer, x1, y1, x2, y2, image_id);
 }
 
@@ -1157,12 +1161,24 @@ static void *hooked_image_info(unsigned int image_id)
 static void select_custom_panel(unsigned int panel);
 static void pump_beatfx_reselect(void);
 
+/* The player goes back to STATUS by itself when a deck's pad mode changes
+   (1.19, 0x00131740). Under a panel that would leave the native pads undrawn
+   once it closes: put its state back. A key or a touch may close the panel in
+   between, and then its choice stands. */
+static void hold_panel_state(void)
+{
+    if (!overlay_panel || !original_set_beatfx_selected) return;
+    original_set_beatfx_selected(1);
+    if (!overlay_panel) original_set_beatfx_selected((int)native_beatfx_selected);
+}
+
 static void run_pending_ui(void)
 {
     rx3_screen_pending();
     pump_beatfx_reselect();
     unsigned int requested_panel = rx3_panel_take_open();
     if (requested_panel) select_custom_panel(requested_panel);
+    else hold_panel_state();
     unsigned int refresh_requested = __atomic_exchange_n(&performance_refresh_pending, 0u, __ATOMIC_SEQ_CST);
     unsigned int refresh_once = __atomic_exchange_n(&performance_refresh_once, 0u, __ATOMIC_SEQ_CST);
     /* Module refresh windows must never repeatedly clear native BEAT FX or
@@ -1220,7 +1236,10 @@ static void hooked_draw_image(void *render, void *image)
     uint8_t window = (uint8_t)(window_layer & 0xffu);
     uint32_t image_id;
     memcpy(&image_id, (const uint8_t *)image + 0x44u, sizeof(image_id));
-    if (rx3_screen_draw_image(render, image)) return;
+    /* Over the pads a live panel is up: they are dropped below, whoever would
+       have drawn them. */
+    if (!(overlay_panel && is_performance_pad_subtree(window_layer)) &&
+        rx3_screen_draw_image(render, image)) return;
     rx3_image_drawn(image_id);
 
     /* Capture the native 180x50 model, including its renderer/window
@@ -1321,8 +1340,19 @@ static void hooked_draw_rectangle(void *render, void *rectangle)
     if (!RX3_DIAGNOSTIC_ONLY && overlay_panel &&
         is_performance_pad_subtree(window_layer))
         return;
+    /* The rules of BEAT FX stand where the strips have theirs. The player keeps
+       the object, so its box goes back afterwards. */
+    uint8_t *place = (uint8_t *)rectangle + 0x18u;
+    uint16_t box[4], stock[4];
+    memcpy(stock, place, sizeof(stock));
+    memcpy(box, stock, sizeof(box));
+    int ruled = !RX3_DIAGNOSTIC_ONLY && native_beatfx_selected && rx3_panel_count() &&
+                is_performance_pad_subtree(window_layer) &&
+                pad_beatfx_rule(box, window_layer == XPAD_RIGHT_LAYER);
+    if (ruled) memcpy(place, box, sizeof(box));
     if (!rx3_screen_draw_rectangle(render, rectangle, screen_draw_rectangle))
         screen_draw_rectangle(render, rectangle);
+    if (ruled) memcpy(place, stock, sizeof(stock));
 }
 
 static void hooked_draw_text(void *render, void *text)
@@ -1430,18 +1460,19 @@ static void park_native_performance_touches(int parked)
 }
 
 /* A backdrop refresh repaints only the backdrop. To restore native controls
-   after an overlay, invalidate their owning layer, including all children.
-   NS_GlyphRender_HandleType: 0x11 is Layer; 0x14 is Window (do not cross it). */
-static void *performance_native_layer(void *glyph)
+   after an overlay, invalidate the page that holds them all, just below their
+   window: a window draws only once one of its own children has changed, and
+   under a panel none did. NS_GlyphRender_HandleType: 0x14 is Window. */
+static void *performance_native_page(void *glyph)
 {
-    void *cursor=glyph;
+    void *cursor=glyph,*below=glyph;
     uint16_t expected=0;
     if(glyph)memcpy(&expected,(uint8_t *)glyph+0x10u,2);
     for(unsigned int depth=0;cursor && depth<16u;depth++) {
         uint8_t type=((uint8_t *)cursor)[4];
         uint16_t layer;memcpy(&layer,(uint8_t *)cursor+0x10u,2);
-        if(type==0x11u && layer==expected)return cursor;
-        if(type==0x14u)break;
+        if(type==0x14u)return layer==expected?below:glyph;
+        below=cursor;
         void *parent;memcpy(&parent,(uint8_t *)cursor+8u,sizeof(parent));
         if(parent==cursor)break;
         cursor=parent;
@@ -1475,8 +1506,8 @@ static void refresh_performance_ui(void)
         left_tab_glyph, right_tab_glyph, stock_status_glyph
     };
     if(!overlay_panel) {
-        glyphs[0]=performance_native_layer(glyphs[0]);
-        glyphs[1]=performance_native_layer(glyphs[1]);
+        glyphs[0]=performance_native_page(glyphs[0]);
+        glyphs[1]=performance_native_page(glyphs[1]);
     }
     for (unsigned int i = 0; i < 5u; i++)
         if (glyphs[i])
@@ -1504,15 +1535,19 @@ static void restore_status(void)
    The 1.19 dispatcher can call a dedicated hook too; do not refresh twice. */
 static void leave_performance_panel(void)
 {
+    /* A panel asked for but not up yet would open over the new pad function. */
+    (void)rx3_panel_take_open();
     if (overlay_panel || native_beatfx_selected || beatfx_reselect_pending)
         restore_status();
     else
         rx3_panel_activate(0u);
 }
 
+/* The one way in has asked the modules already: one may keep its panel. */
 static int pad_mode_key_pressed(const void *key_input)
 {
-    return (*(const uint8_t *)((const uint8_t *)key_input + 0x0bu) & 0x0fu) == 0u;
+    return !rx3_input_panel_kept() &&
+           (*(const uint8_t *)((const uint8_t *)key_input + 0x0bu) & 0x0fu) == 0u;
 }
 
 static int hooked_on_key_hot_cue(void *player, const void *input)

@@ -39,9 +39,10 @@ Vérifiez ensuite que le module **Stems** est activé dans **Modules** (il l'est
 | Couper ou rétablir une partie | Touchez **VOCAL**, **INST** ou **DRUMS**. Un bouton gris est coupé. |
 | Voir où joue une partie | Regardez sous son bouton : le morceau entier tel que cette partie le joue, avec la position du deck. |
 | Doser une partie | Maintenez le bouton un instant, puis glissez vers la gauche ou la droite. Le bouton se remplit et affiche le niveau en pour cent. |
-| Utiliser les pads | En mode **SLIP LOOP** : pad **5** VOCAL (vert), **6** INST (rouge), **7** DRUMS (bleu). Le pad 8 garde sa boucle. |
+| Utiliser les pads | Maintenez **SHIFT** et appuyez sur **SLIP LOOP** : STEMS s'ouvre et, sur cette platine, le pad **1** est VOCAL (vert), le **2** INST (rouge), le **3** DRUMS (bleu). |
+| Retrouver vos pads | Appuyez sur un bouton de mode de pad, ou fermez STEMS. **SLIP LOOP** seul ramène ses huit boucles. |
 | Sortir une partie en écho | Avant de rebrancher, réglez **Pads des stems** sur **Couper sur 1 à 3, écho sur 5 à 7** dans l'app (Modules, Stems). Ou réglez **STEM PADS** sur **CUT 1-3 + ECHO 5-7** dans **MENU (UTILITY)**. Les pads **5** à **7** coupent une partie en répétant son dernier temps quatre fois, de plus en plus bas. Les pads **1** à **3** la rétablissent. |
-| Fermer le panneau | Touchez de nouveau **STEMS**, ou appuyez sur un bouton de mode de pad. Vos coupures restent en place. |
+| Fermer le panneau | Touchez de nouveau **STEMS**, ou appuyez sur un bouton de mode de pad. Vos coupures restent en place. Tant que les pads de l'autre platine sont sur STEMS, le panneau reste pour elle. |
 
 - La forme d'onde suit les parties actives : coupez la batterie et ses crêtes disparaissent de la forme d'onde.
 - Charger un nouveau morceau rétablit les trois parties à plein niveau.

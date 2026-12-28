@@ -6,11 +6,12 @@
 ### 🆕 New
 
 - **TOUCH CUE** (off by default): hear what comes later in the playing track (the next drop, the break, the outro) without touching what the room hears. TOUCH CUE turns the overall waveform of a playing deck into a preview. Touch a point: the deck keeps playing for the room, and that point plays in your headphones. Slide your finger to move through the track, lift it to stop. It answers only while NEEDLE LOCK is on in MENU (UTILITY), so a touch never moves the track by mistake. Turn it off in UTILITY like the other features ([guide](docs/guides/en/touch-cue.md)).
-- **Stems**: you can now echo a stem out from the pads (thanks to LycheeAPPF, #52). A new STEM PADS option, in the Toolkit and in UTILITY, offers CUT 1-3 + ECHO 5-7. It moves the stems to pads 1 to 3, and pads 5 to 7 cut a stem with its last beat repeating four times, fading out in time. The default, CUT 5-7, keeps the current pads. The pads tutorial in the Toolkit follows the mode you choose.
+- **Stems**: you can now echo a stem out from the pads (thanks to LycheeAPPF, #52). A new STEM PADS option, in the Toolkit and in UTILITY, offers CUT 1-3 + ECHO 5-7. Pads 5 to 7 then cut a stem with its last beat repeating four times, fading out in time. The default, CUT 1-3, has no echo. The pads tutorial in the Toolkit follows the mode you choose.
 - User guides explain Stems, Mixing in key, Samples, Logo, BROWSE, FX FREQUENCY and Now playing, in English and French, with screenshots of the Toolkit and the deck. The README is in French too.
 
 ### ✨ Improved
 
+- **Stems**: the pads have a way in of their own. SHIFT + SLIP LOOP opens STEMS and gives it that deck's pads: 1 VOCAL, 2 INST, 3 DRUMS. Any pad mode button gives them back. SLIP LOOP alone has its eight loops again on every track.
 - **Stems**: the STEMS tab has a new look, after the stems page of the XDJ-AZ mods. Each part has a thin button in its colour and, under it, the whole track as that part plays it, with the deck's position. A part you cut turns grey and keeps its waveform, so you see what comes back. The order is now VOCAL, INST, DRUMS, on the screen and on the pads. In SLIP LOOP, pad 5 is the vocal and pad 6 the instrumental (pads 1 and 2 with the echo option).
 - **Stems**: the deck's waveform shows what you hear. Play one part alone and the waveform takes its shape and one solid colour: green for the vocal, red for the instrumental, blue for the drums. Cut everything and it turns grey. The small waveforms follow, in BROWSE too. It works with every stems file, including those prepared without waveforms.
 - **Third BROWSE column**: the track list is set out in columns, after the browser of the XDJ-AZ mods: Track with the number of tracks, Artist, the column you choose, and the key, which now always has the last column. The headings show how the list is sorted, and `#` brings back a playlist's own order. Three small bars, green, red and blue, mark the tracks that have stems on the drive.
@@ -18,9 +19,15 @@
 - **FX FREQUENCY**: the bands split like on Pioneer's XDJ-AZ. HIGH now starts at about 3.1 kHz instead of 4.6 kHz. With HELIX and ROLL, a band you turn dark is cut at once, tail included. The other effects keep their tail.
 - **KEY**: the KEY tab looks like the STEMS one, with thin buttons on a plain ground, centred on each deck. Under -1 and +1 you read the key they lead to before you tap, under KEY SYNC too, and a scale shows how far the track has moved. Keys are written as notes, Am, F#m or Bb, instead of 8A. The key column of BROWSE writes them the same way. KEY SYNC says SAME KEY and NO SYNC instead of two words in French.
 - **Heard key**: the KEY panel shows the "~" too when the tempo sits between two keys, as the deck's key line already did.
+- **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
 
 ### 🐛 Fixed
 
+- **RELEASE FX**: on a track with stems, V.BRAKE LONG, B.SPIN LONG and BUILD UP cut a stem instead of running their effect.
+- **BEAT JUMP**: with the 32 beat jumps, pads 7 and 8 have their arrows and their frame again.
+- **Pads after a tab**: closing STEMS, KEY or SAMPLES could leave the pad row blank on one deck until the next touch, about one time in three. It now comes back whole on both.
+- **BEAT FX tab**: coming back to it from another tab could leave half of the previous one on screen.
+- **STEMS**: HOT CUE on one deck no longer closes the tab while the other deck has its pads on it.
 - **BROWSE**: pressing LOAD while the list was being read could stop the player, mostly right after another load or with a track menu open. The third column and the KEY tab had to be on together.
 - **Start-up**: now and then the player came up with every icon and label missing until the next restart. The mod could copy the player's pictures before the player had read them.
 - **Light theme**: switching with SHIFT + SHORTCUT on the main screen no longer loses INFO and the clocks. In UTILITY it redraws the menu instead of drawing the track list over it, and in a list it no longer leaves margins of the other mode round the deck strips.

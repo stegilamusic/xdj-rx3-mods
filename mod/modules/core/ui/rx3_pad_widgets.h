@@ -4,6 +4,9 @@
 #ifndef RX3_PAD_WIDGETS_H
 #define RX3_PAD_WIDGETS_H
 #include "../api/rx3_panel_api.h"
+/* Before the picture tables are published, on the rendering thread. */
+void pad_beatfx_look(uint8_t *table);
+int pad_beatfx_rule(uint16_t box[4], int xpad);
 void pad_row_paint(void *render, const void *model, uint8_t window,
                    unsigned int deck, const struct rx3_pad_row *row);
 void pad_row_clear_press(void);

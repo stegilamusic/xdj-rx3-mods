@@ -284,7 +284,7 @@ static const struct rx3_services *rx3_framework=&services;
 /* The core's pad chain: the bank first, then the player exactly once. */
 static int hooked_on_key_pad(void *self, const void *raw) {
     const uint8_t *event=raw;assert(self==(void *)1);
-    struct rx3_pad_event e={event[8]|(unsigned)event[9]<<8,event[11]&15u,event[10],0,2};
+    struct rx3_pad_event e={event[8]|(unsigned)event[9]<<8,event[11]&15u,event[10],0,2,0};
     if(samples_pad(&e)) return 1;
     stock_calls++; return 42;
 }
@@ -746,6 +746,8 @@ static int rx3_image_is_light(void) { return 0; }
 /* No row here is a strip, so no picture is ever composed. */
 #include "core/services/rx3_images.h"
 const struct rx3_image_service rx3_images={0};
+void rx3_image_retouch(uint8_t *t, unsigned int a, unsigned int b,
+    int (*f)(unsigned int, uint16_t *, unsigned int, unsigned int)) { (void)t; (void)a; (void)b; (void)f; }
 #include "core/ui/rx3_pad_atlas.c"
 
 /* A box is placed in the coordinates of the deck window it is drawn into, so
@@ -871,15 +873,24 @@ int main(void) {
         self.run_c(r"""
 #define RX3_DIAGNOSTIC_ONLY 0
 static unsigned int overlay_panel, native, offered;
+static uint16_t drawn[4];
 static void screen_draw_rectangle(void *r, void *m) { (void)r; (void)m; native++; }
 static int rx3_screen_draw_rectangle(void *r, void *m, void (*draw)(void *, void *)) {
-    (void)r; (void)m; (void)draw; offered++; return 0;
+    (void)r; (void)draw; offered++; memcpy(drawn, (uint8_t *)m + 0x18, sizeof(drawn)); return 0;
 }
+#define XPAD_RIGHT_LAYER 0x1801u
+static unsigned int native_beatfx_selected, panels = 1;
+static unsigned int rx3_panel_count(void) { return panels; }
+static int pad_beatfx_rule(uint16_t box[4], int xpad) { box[0] = (uint16_t)(500 + xpad); return 1; }
 """ + function(core, "is_performance_pad_subtree") + function(core, "hooked_draw_rectangle") + r"""
 static void rectangle(uint16_t layer) {
     uint8_t model[0x54] = {0};
+    uint16_t box[4] = {11, 8, 262, 9};
     memcpy(model + 0x10, &layer, sizeof(layer));
+    memcpy(model + 0x18, box, sizeof(box));
     hooked_draw_rectangle(0, model);
+    /* The object is the player's: whatever is drawn, it keeps its box. */
+    assert(!memcmp(model + 0x18, box, sizeof(box)));
 }
 int main(void) {
     /* Without a panel the pad mode keeps its name and both rules. */
@@ -888,7 +899,16 @@ int main(void) {
        after it would lie across the title. The rest of the screen is drawn. */
     overlay_panel = 1;
     rectangle(0x1701); rectangle(0x1801); assert(native == 2 && offered == 2);
-    rectangle(0x0301); assert(native == 3 && offered == 3);
+    rectangle(0x0301); assert(native == 3 && offered == 3 && drawn[0] == 11);
+    /* The two rules of BEAT FX are drawn where the strips have theirs, and
+       only while BEAT FX is what the row shows. */
+    overlay_panel = 0;
+    rectangle(0x1701); assert(drawn[0] == 11);
+    native_beatfx_selected = 1;
+    rectangle(0x1701); assert(drawn[0] == 500);
+    rectangle(0x1801); assert(drawn[0] == 501);
+    rectangle(0x0301); assert(drawn[0] == 11);
+    panels = 0; rectangle(0x1701); assert(drawn[0] == 11 && native == 8);
     return 0;
 }
 """)
@@ -929,11 +949,16 @@ static int (*original_on_key_hot_cue)(void *,const void *)=native;
 static int (*original_on_key_beat_loop)(void *,const void *)=native;
 static int (*original_on_key_slip_loop)(void *,const void *)=native;
 static int (*original_on_key_beat_jump)(void *,const void *)=native;
+static int rx3_input_panel_kept(void);
+static unsigned asked_panel;
+static unsigned rx3_panel_take_open(void){unsigned id=asked_panel;asked_panel=0;return id;}
 ''' + functions + r'''
 /* The physical dispatcher belongs to the input service; the core binds the
    action it runs. */
 #include "core/services/rx3_input.c"
 static int hooked_on_physical_key(void *p,const void *i){return mode_key_hooked(p,i);}
+static unsigned keep_answer(const struct rx3_mode_event *e){(void)e;return RX3_MODE_KEEP_PANEL;}
+static int dispatched(void *p,const void *i){return hooked_on_key_hot_cue(p,i);}
 int main(void) {
  mode_key_hook.original=(void *)native;rx3_input_bind_mode_keys(leave_performance_panel);
  uint32_t players[2][64]={{0}};uint8_t event[12]={0};event[9]=0x41;
@@ -957,6 +982,16 @@ int main(void) {
  overlay_panel=3;samples_mode=1;event[8]=0x17;must_be_closed=0;
  assert(hooked_on_physical_key(players[0],event)==7 && samples_mode && overlay_panel==3);
  assert(calls==2*5*4*2*3+1);
+ /* A panel asked for but not up yet does not open over the new pads. */
+ overlay_panel=0;asked_panel=2;event[8]=0x14;
+ assert(hooked_on_physical_key(players[0],event)==7 && !asked_panel);
+ /* A module that keeps its panel is heard by the dedicated hook too, which
+    the player calls for HOT CUE from inside the one way in. */
+ mode_key_hook.original=(void *)dispatched;mode_handler=keep_answer;
+ overlay_panel=2;event[8]=0x13;event[10]=1;
+ assert(hooked_on_physical_key(players[0],event)==7 && overlay_panel==2);
+ mode_handler=0;must_be_closed=1;
+ assert(hooked_on_physical_key(players[0],event)==7 && !overlay_panel);
  return 0;
 }
 ''')
@@ -1207,6 +1242,8 @@ int main(void) {
         theme = MODULES / "theme-white/rx3_theme_feature.h"
         self.run_c(r'''
 static unsigned performance_refresh_pending, performance_refresh_once, performance_refresh_reported, overlay_panel;
+static unsigned native_beatfx_selected;
+static void (*original_set_beatfx_selected)(int);
 static uint64_t performance_refresh_until_us, performance_refresh_next_us;
 static int render_probe_enabled, drawing, pending, light_state, switches, passes, invalidations, window_dirty, header_pending, header_visible;
 static unsigned theme_render_active, theme_home_repaint_pending, theme_header_repaint_pending, theme_utility_repaint_pending;
@@ -1236,7 +1273,7 @@ static unsigned theme_refresh_utility(void) { utility_draws++; return 1; }
 static void theme_refresh_text_for_view(void) {}
 static void theme_run_margin_repaint(void) {}
 static void theme_refresh_utility_name(void *manager) { (void)manager; }
-''' + function(core, "run_pending_ui") + r'''
+''' + function(core, "hold_panel_state") + function(core, "run_pending_ui") + r'''
 static void native_render(void *manager) {
     assert(manager==(void *)123);
     int frame_light=light_state;
@@ -1454,20 +1491,20 @@ int main(void) {
 }
 ''')
 
-    def test_native_panel_refresh_targets_layer_instead_of_background(self):
+    def test_native_panel_refresh_targets_the_page_instead_of_the_background(self):
         core = MODULES / "core/rx3_core_hook.c"
-        self.run_c(function(core, "performance_native_layer") + r'''
+        self.run_c(function(core, "performance_native_page") + r'''
 int main(void) {
- uint8_t image[64]={0},group[64]={0},layer[64]={0},window[64]={0};
- uint16_t id=0x1701;void *p=group;
- memcpy(image+8,&p,sizeof(p));p=layer;memcpy(group+8,&p,sizeof(p));
- p=window;memcpy(layer+8,&p,sizeof(p));
- image[4]=10;group[4]=14;layer[4]=17;window[4]=20;
- memcpy(image+16,&id,2);memcpy(group+16,&id,2);memcpy(layer+16,&id,2);
- assert(performance_native_layer(image)==layer);
- id=0x1801;memcpy(layer+16,&id,2);
- assert(performance_native_layer(image)==image);
- assert(!performance_native_layer(0));
+ /* The chain of the player: image, groups, page, window, screen. */
+ uint8_t image[64]={0},group[64]={0},page[64]={0},window[64]={0},screen[64]={0};
+ uint8_t *chain[5]={image,group,page,window,screen};
+ uint16_t id=0x1701,root=1;
+ for(unsigned i=0;i<4;i++){void *p=chain[i+1];memcpy(chain[i]+8,&p,sizeof(p));memcpy(chain[i]+16,&id,2);}
+ image[4]=10;group[4]=14;page[4]=23;window[4]=20;screen[4]=17;memcpy(screen+16,&root,2);
+ assert(performance_native_page(image)==page);
+ id=0x1801;memcpy(window+16,&id,2);
+ assert(performance_native_page(image)==image);
+ assert(!performance_native_page(0));
  return 0;
 }
 ''')
@@ -1496,6 +1533,10 @@ int main(void){
         core = MODULES / 'core/rx3_core_hook.c'
         self.run_c(r'''
 static unsigned overlay_panel=1,performance_refresh_pending=1,performance_refresh_once,performance_refresh_reported,render_probe_enabled,refreshes;
+static unsigned native_beatfx_selected;static int player_state=-1,closing;
+/* The player's own store; with `closing` a key closes the panel meanwhile. */
+static void set_state(int on){player_state=on;if(closing){closing=0;overlay_panel=0;player_state=0;}}
+static void (*original_set_beatfx_selected)(int)=set_state;
 static uint64_t performance_refresh_until_us,performance_refresh_next_us,clock_us=100;
 #define PERFORMANCE_REFRESH_WINDOW_US 1000000u
 #define PERFORMANCE_REFRESH_EVERY_US 100000u
@@ -1507,7 +1548,7 @@ static unsigned rx3_panel_take_open(void){return 0;}
 static void select_custom_panel(unsigned p){overlay_panel=p;}
 static void rx3_message_run_pending(void){}
 static void log_line(const char *s){(void)s;}
-''' + function(core,'run_pending_ui') + r'''
+''' + function(core,'hold_panel_state') + function(core,'run_pending_ui') + r'''
 int main(void){
  run_pending_ui();assert(refreshes==1 && performance_refresh_until_us);
  overlay_panel=0;performance_refresh_pending=1;clock_us+=100000;
@@ -1517,6 +1558,12 @@ int main(void){
  overlay_panel=1;performance_refresh_once=1;
  for(unsigned i=0;i<20;i++){clock_us+=100000;run_pending_ui();}
  assert(refreshes==2 && !performance_refresh_until_us && !performance_refresh_once);
+ /* A pad mode change sent the player back to STATUS under the panel. */
+ player_state=0;run_pending_ui();assert(player_state==1);
+ /* Without a panel its state is its own, and a key that closes the panel in
+    the middle has the last word. */
+ overlay_panel=0;player_state=0;run_pending_ui();assert(!player_state);
+ overlay_panel=1;closing=1;run_pending_ui();assert(!player_state && !overlay_panel);
  return 0;
 }
 ''')

@@ -34,13 +34,13 @@ Activez ensuite le module **Samples** dans **Modules** et installez le mod.
 
 ## Sur le RX3
 
-<p align="center"><img src="../../images/deck-samples.png" width="720" alt="L'onglet SAMPLES ouvert sur le RX3 : une barre bleue règle le volume de la banque, affiché VOL 50."></p>
+<p align="center"><img src="../../images/deck-samples.png" width="720" alt="L'onglet SAMPLES ouvert sur le RX3 : une barre règle le volume de la banque, affiché VOL 50."></p>
 
 | Pour | Faites |
 | --- | --- |
 | Passer les pads en samples | Touchez **SAMPLES** sur l'écran (à la place de STATUS). |
 | Jouer un son | Appuyez sur son pad, sur l'un ou l'autre deck. |
-| Régler le volume de la banque | Faites glisser la barre bleue. Touchez **VOL** pour revenir au niveau de la banque. |
+| Régler le volume de la banque | Faites glisser la barre. Touchez **VOL** pour revenir au niveau de la banque. |
 | Tout arrêter | Appuyez sur **SHIFT** seul, si **SHIFT arrête tous les pads** est activé dans la banque. |
 | Retrouver vos pads | Touchez de nouveau **SAMPLES**, ou appuyez sur HOT CUE, BEAT LOOP, SLIP LOOP ou BEAT JUMP. |
 

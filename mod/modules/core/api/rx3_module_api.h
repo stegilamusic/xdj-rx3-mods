@@ -117,6 +117,8 @@ static inline int rx3_on_key(unsigned int priority, rx3_key_handler handler)
 { RX3_CALL(input, on_key, priority, handler); }
 static inline int rx3_lights(unsigned int refresh, rx3_light_fn light)
 { RX3_CALL(input, on_lights, refresh, light); }
+static inline int rx3_on_mode_key(rx3_mode_handler handler)
+{ RX3_CALL(input, on_mode_key, handler); }
 static inline int rx3_close_panels_on_mode_keys(void)
 { RX3_CALL(input, close_panels_on_mode_keys, ); }
 
@@ -139,6 +141,9 @@ static inline int rx3_use_image_variants(const struct rx3_image_policy *policy)
 static inline int rx3_replace_image(unsigned int image, const uint16_t *dark, const uint16_t *light,
                                     unsigned int width, unsigned int height)
 { RX3_CALL(images, replace, image, dark, light, width, height); }
+static inline int rx3_splice_image(unsigned int image, unsigned int from,
+                                   unsigned int x, unsigned int width)
+{ RX3_CALL(images, splice, image, from, x, width); }
 static inline unsigned int rx3_image_of(const uint16_t *pixels, unsigned int width, unsigned int height)
 { RX3_CALL(images, frame, pixels, width, height); }
 

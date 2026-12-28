@@ -34,13 +34,13 @@ Then switch on the **Samples** module in **Modules** and install the mod.
 
 ## On the RX3
 
-<p align="center"><img src="../../images/deck-samples.png" width="720" alt="The SAMPLES tab open on the RX3: a blue bar sets the bank volume, shown as VOL 50."></p>
+<p align="center"><img src="../../images/deck-samples.png" width="720" alt="The SAMPLES tab open on the RX3: a bar sets the bank volume, shown as VOL 50."></p>
 
 | To | Do |
 | --- | --- |
 | Put the pads on samples | Tap **SAMPLES** on the touchscreen (where STATUS used to be). |
 | Play a sound | Press its performance pad, on either deck. |
-| Set the bank volume | Drag the blue bar. Tap **VOL** to go back to the bank's level. |
+| Set the bank volume | Drag the bar. Tap **VOL** to go back to the bank's level. |
 | Stop everything | Press **SHIFT** alone, if **SHIFT stops every pad** is on in the bank. |
 | Get your pads back | Tap **SAMPLES** again, or press HOT CUE, BEAT LOOP, SLIP LOOP or BEAT JUMP. |
 

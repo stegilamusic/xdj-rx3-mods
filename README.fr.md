@@ -40,7 +40,7 @@ L'application pour ordinateur prépare votre clé USB rekordbox : stems, samples
 Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **DRUMS** et **INST** (tout le reste, basse comprise). Votre ordinateur fait la séparation avant le set.
 
 - Touchez **STEMS** sur l'écran. Touchez une partie pour la couper, touchez-la de nouveau pour la rétablir. Maintenez une partie et faites-la glisser pour doser son niveau.
-- En mode de pad **SLIP LOOP**, le pad **5** est VOCAL (vert), le **6** INST (rouge), le **7** DRUMS (bleu). Le pad 8 garde sa boucle.
+- **SHIFT + SLIP LOOP** ouvre STEMS et lui donne les pads de cette platine : **1** VOCAL (vert), **2** INST (rouge), **3** DRUMS (bleu). N'importe quel bouton de mode de pad les rend, et SLIP LOOP seul garde ses huit boucles.
 - Pour sortir une partie en écho, réglez **Pads des stems** sur **Couper sur 1 à 3, écho sur 5 à 7** dans l'app. Dans **MENU (UTILITY)**, le réglage est **STEM PADS** sur **CUT 1-3 + ECHO 5-7**. Les pads **5** à **7** coupent alors une partie avec un écho d'un temps qui s'éteint en rythme.
 - Les waveforms Blue, RGB et 3Band suivent les parties actives.
 - Un morceau sans stems affiche **NO STEMS** et garde ses pads habituels. Morceaux préparés et morceaux ordinaires peuvent cohabiter sur la clé.
@@ -67,7 +67,7 @@ Vous réglez la plage (1 à 12 demi-tons) et le mode de Key Sync, ainsi que les 
 
 Les pads jouent vos propres sons, chargés depuis la clé.
 
-<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="L'onglet SAMPLES ouvert : une barre bleue règle le volume de la banque, affiché VOL 50."></p>
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="L'onglet SAMPLES ouvert : une barre règle le volume de la banque, affiché VOL 50."></p>
 
 - Jusqu'à huit sons de huit secondes au plus sur les pads de performance.
 - Chaque pad a son mode, son niveau et sa couleur. Les modes : une fois, tant qu'il est maintenu, en boucle ou **Lecture/arrêt**, où un nouvel appui l'arrête avant la fin.

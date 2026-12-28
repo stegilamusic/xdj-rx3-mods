@@ -151,6 +151,14 @@ struct replacement {
     uint16_t *dark, *light;
 };
 static struct replacement replacements[REPLACEMENT_LIMIT];
+/* Stock pictures made of two. `pixels` is set once a table has them. */
+#define SPLICE_LIMIT 4u
+struct splice {
+    const void *owner;
+    unsigned int image, from, x, width;
+    uint16_t *pixels;
+};
+static struct splice splices[SPLICE_LIMIT];
 static uint8_t *dark_table, *light_table;
 static const uint8_t *stock_table;
 static volatile int tables_published, light_selected, fill_suspended;
@@ -214,9 +222,102 @@ static int replace_native(const void *owner, unsigned int image, const uint16_t 
     return 0;
 }
 
+static int splice_native(const void *owner, unsigned int image, unsigned int from,
+                         unsigned int x, unsigned int width)
+{
+    if (!owner || !width || image == from || image >= RX3_STOCK_IMAGE_COUNT ||
+        from >= RX3_STOCK_IMAGE_COUNT ||
+        __atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++)
+        if (splices[i].owner && splices[i].image == image) return 0;
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++) {
+        struct splice *s = &splices[i];
+        if (s->owner) continue;
+        s->image = image; s->from = from; s->x = x; s->width = width;
+        s->owner = owner;
+        return 1;
+    }
+    return 0;
+}
+
+static int spliced(unsigned int image)
+{
+    if (!__atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++)
+        if (splices[i].pixels && splices[i].image == image) return 1;
+    return 0;
+}
+
+/* The pixels of a plain RGB565 record, or null. */
+static const uint16_t *plain_pixels(const uint8_t *table, unsigned int image,
+                                    uint16_t *width, uint16_t *height)
+{
+    const uint8_t *record = table + image * 44u;
+    uint32_t offset;
+    memcpy(width, record + 4u, 2u);
+    memcpy(height, record + 6u, 2u);
+    memcpy(&offset, record + 0x20u, 4u);
+    if ((record[0x18u] != 1u && record[0x18u] != 2u) || record[0x19u] ||
+        !*width || !*height || replaced(image)) return 0;
+    return (const void *)(table + offset);
+}
+
+static void point_record(uint8_t *table, unsigned int image, const uint16_t *pixels)
+{
+    uint32_t offset = (uint32_t)(unsigned long)pixels - (uint32_t)(unsigned long)table;
+    memcpy(table + image * 44u + 0x20u, &offset, 4u);
+}
+
+void rx3_image_retouch(uint8_t *table, unsigned int first, unsigned int last,
+                       int (*paint)(unsigned int, uint16_t *, unsigned int, unsigned int))
+{
+    unsigned int done = 0;
+    for (unsigned int image = first; image <= last && image < RX3_STOCK_IMAGE_COUNT; image++) {
+        uint16_t width, height;
+        const uint16_t *stock = plain_pixels(table, image, &width, &height);
+        size_t bytes = (size_t)width * height * 2u;
+        uint16_t *pixels = stock ? kept_copy(stock, bytes) : 0;
+        if (!pixels) continue;
+        if (!paint(image, pixels, width, height)) {
+            munmap(pixels, bytes);
+            continue;
+        }
+        point_record(table, image, pixels);
+        done++;
+    }
+    rx3_log_number("native images retouched = ", done);
+}
+
+/* Dark table only: the light one starts as its copy, and the theme converts
+   what it finds there. */
+static void install_splices(uint8_t *table)
+{
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++) {
+        struct splice *s = &splices[i];
+        uint16_t width, height, from_width, from_height;
+        if (!s->owner) continue;
+        const uint16_t *base = plain_pixels(table, s->image, &width, &height);
+        const uint16_t *from = plain_pixels(table, s->from, &from_width, &from_height);
+        if (!base || !from || width != from_width || height != from_height || height < 3u ||
+            s->x >= width || s->width > width - s->x) {
+            rx3_log_number("native image not spliced = ", s->image);
+            continue;
+        }
+        uint16_t *pixels = kept_copy(base, (size_t)width * height * 2u);
+        if (!pixels) continue;
+        for (unsigned int row = 1; row + 1u < height; row++)
+            memcpy(pixels + row * width + s->x, from + row * width + s->x, s->width * 2u);
+        point_record(table, s->image, pixels);
+        s->pixels = pixels;
+        rx3_log_number("native image spliced = ", s->image);
+    }
+}
+
 static int release_native(const void *owner)
 {
     if (__atomic_load_n(&tables_published, __ATOMIC_SEQ_CST)) return 0;
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++)
+        if (splices[i].owner == owner) splices[i].owner = 0;
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++)
         if (replacements[i].owner == owner) drop_copies(&replacements[i]);
     return 1;
@@ -227,6 +328,7 @@ static int release_native(const void *owner)
    unpainted. That is a reading of one released build, not a measurement. */
 void rx3_image_install_replacements(uint8_t *table, int light)
 {
+    if (!light) install_splices(table);
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++) {
         const struct replacement *r = &replacements[i];
         if (!r->owner) continue;
@@ -367,15 +469,17 @@ unsigned int rx3_image_contributions(void)
 {
     unsigned int n = policy != 0;
     for (unsigned int i = 0; i < REPLACEMENT_LIMIT; i++) n += replacements[i].owner != 0;
+    for (unsigned int i = 0; i < SPLICE_LIMIT; i++) n += splices[i].owner != 0;
     return n + rx3_image_count();
 }
 
 const struct rx3_images_owned rx3_images_owned={
     register_recolour, rx3_image_register_bitmap, unregister_owner,
-    claim_variants, release_variants, replace_native, release_native
+    claim_variants, release_variants, replace_native, release_native, splice_native
 };
 const struct rx3_image_service rx3_images={
     variants_ready, native_image, publish_variant, select_variant, light_active, replaced,
     0, 0, 0, 0, /* recolour, bitmap, use_variants, replace: the module runtime's */
+    0, spliced, /* and splice */
     image_frame
 };

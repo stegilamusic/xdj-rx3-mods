@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Pin the SLIP LOOP stem pads and the one beat echo out."""
+"""Pin the pads of the STEMS panel and the one beat echo out."""
 
 import pathlib
 import unittest
@@ -15,7 +15,8 @@ typedef struct rx3_stereo Float2;
 static int bpm = 12000, bpm_reads, idles, loading;
 static int deck_bpm(unsigned int deck) { (void)deck; bpm_reads++; return bpm; }
 static const struct rx3_audio_service audio = {.deck_bpm = deck_bpm};
-static const struct rx3_services services = {.audio = &audio};
+static struct rx3_panel_service panels;
+static const struct rx3_services services = {.audio = &audio, .panels = &panels};
 static const struct rx3_services *rx3_framework = &services;
 #include "stems/rx3_stems_decl.h"
 #define TAB_IMAGE_STEMS 0x1601u
@@ -26,8 +27,11 @@ static void stems_echo_report(unsigned int deck) { (void)deck; }
 static unsigned int now_ms(void) { return 0; }
 #include "stems/rx3_stems_panel.h"
 #include "stems/rx3_stems_echo.h"
+#define STEMS_PANEL 2u
+#define STEMS_SLIP_LOOP 2u
 ''' + "".join(transitions.function(FEATURE, name) + "\n"
-              for name in ("block_is_silent", "stems_stream", "stems_pad", "stems_light")) + r'''
+              for name in ("block_is_silent", "stems_stream", "stems_on_slip_loop", "stems_pads_held", "stems_mode_key",
+                           "stems_pad_echoes", "stems_pad_bit", "stems_pad", "stems_light")) + r'''
 #define FRAMES 300000u
 #define BEAT 22050u
 static Short2 vocal[FRAMES], drums[FRAMES], bass[FRAMES];
@@ -35,7 +39,7 @@ static Float2 played[FRAMES];
 static struct stems_deck_context *c = &stems_decks[0];
 static void *const reader = &stems_decks;
 
-/* The echo layout unless a test asks for the default one. */
+/* The panel up with deck 1's pads, and the echo layout unless a test asks for the default one. */
 static void fill(unsigned int count) {
     stems_echo_pads = 1u;
     c->payload_count = count; c->selection = count > 1 ? 0xffu : 0x33u;
@@ -46,6 +50,7 @@ static void fill(unsigned int count) {
     stems_reset_mix(c);
     __atomic_store_n(&stems_callbacks_enabled, 1u, __ATOMIC_SEQ_CST);
     captured_pad_mask[0] = 0;
+    stems_pad_mode[0] = 1u; stems_pad_mode[1] = 0u; stems_panel_up = 1u;
 }
 /* Every role changes every frame, so a wrong read cannot pass as a right one. */
 static void sources(void) {
@@ -77,7 +82,7 @@ static void near(float got, float wanted) {
     }
 }
 static int tap(unsigned int code) {
-    struct rx3_pad_event press = {code, 0, 1, 0, 2}, release = {code, 3, 1, 0, 2};
+    struct rx3_pad_event press = {code, 0, 1, 0, 2, 0}, release = {code, 3, 1, 0, 2, 0};
     int taken = stems_pad(&press);
     assert(stems_pad(&release) == taken);
     return taken;
@@ -88,7 +93,7 @@ static int tap(unsigned int code) {
 class PadTests(unittest.TestCase):
     run_c = transitions.RuntimeTransitionTests.run_c
 
-    def test_top_row_toggles_bottom_row_echoes_last_column_stays_native(self):
+    def test_top_row_toggles_bottom_row_echoes_last_column_is_dead(self):
         self.run_c(HARNESS + r'''
 int main(void) {
     sources(); fill(2);
@@ -98,15 +103,18 @@ int main(void) {
         assert(tap(pad) && (stems_selected(c) & bit));
         assert(!c->echo_request);
     }
-    /* Native on both rows, in any other mode, and for a role not prepared. */
-    assert(!tap(0x411au) && !tap(0x411eu));
-    struct rx3_pad_event other = {0x4117u, 0, 1, 0, 1};
+    /* A pad without a role does nothing, and the player never hears of it. */
+    assert(tap(0x411au) && tap(0x411eu) && stems_selected(c) == 7u && !c->echo_request);
+    struct rx3_pad_event other = {0x4117u, 0, 1, 0, 1, 0};
     assert(!stems_pad(&other) && stems_selected(c) == 7u);
     fill(1);
-    assert(!tap(0x4119u) && !tap(0x411du));
+    assert(tap(0x4119u) && tap(0x411du) && stems_selected(c) == 3u && !c->echo_request);
     assert(tap(0x4117u) && tap(0x4117u));
+    /* The same with no stems on the deck, or a set still loading. */
+    c->status = 0; assert(tap(0x4117u) && stems_selected(c) == 3u); c->status = 2;
+    c->armed = 0; assert(tap(0x411bu) && stems_selected(c) == 3u && !c->echo_request); c->armed = 1;
     /* The gesture is the deck's: a release without our press stays native. */
-    struct rx3_pad_event alone = {0x411bu, 3, 1, 0, 2};
+    struct rx3_pad_event alone = {0x411bu, 3, 1, 0, 2, 0};
     assert(!stems_pad(&alone));
     /* An echo pad cuts its role and asks for one beat, once. */
     fill(2); bpm_reads = 0;
@@ -118,7 +126,7 @@ int main(void) {
 }
 ''')
 
-    def test_default_layout_keeps_the_roles_on_pads_5_to_7_without_echo(self):
+    def test_default_layout_cuts_from_pads_1_to_3_without_echo(self):
         self.run_c(HARNESS + r'''
 static struct rx3_light look(unsigned int control) {
     struct rx3_light light = {RX3_LIGHT_NATIVE, 0u};
@@ -127,21 +135,21 @@ static struct rx3_light look(unsigned int control) {
 }
 int main(void) {
     sources(); fill(2); stems_echo_pads = 0u;
-    /* The top row is the deck's own loops, pressed and lit. */
-    for (unsigned int code = 0x4117u; code <= 0x411au; code++) assert(!tap(code));
-    for (unsigned int control = 0; control < 4u; control++)
-        assert(look(control).state == RX3_LIGHT_NATIVE);
-    /* Pads 5 to 7 toggle, never echo, and never ask the player for its BPM. */
+    /* Pads 1 to 3 toggle, never echo, and never ask the player for its BPM. */
     bpm_reads = 0;
     for (unsigned int bit = 1; bit <= 4; bit <<= 1) {
-        unsigned int pad = bit == 1 ? 0x411cu : bit == 2 ? 0x411bu : 0x411du;
+        unsigned int pad = bit == 1 ? 0x4118u : bit == 2 ? 0x4117u : 0x4119u;
         assert(tap(pad) && !(stems_selected(c) & bit));
         assert(tap(pad) && (stems_selected(c) & bit));
     }
-    assert(!c->echo_request && !bpm_reads && !tap(0x411eu));
-    assert(look(5).state == RX3_LIGHT_ON && look(5).rgb == 0xff0000u);
-    assert(tap(0x411bu) && look(4).state == RX3_LIGHT_DIM && look(4).rgb == 0x00ff00u);
-    assert(look(7).state == RX3_LIGHT_NATIVE);
+    /* The rest is dark and does nothing. */
+    for (unsigned int control = 3; control < 8u; control++) {
+        assert(tap(0x4117u + control) && stems_selected(c) == 7u);
+        assert(look(control).state == RX3_LIGHT_DIM && !look(control).rgb);
+    }
+    assert(!c->echo_request && !bpm_reads);
+    assert(look(1).state == RX3_LIGHT_ON && look(1).rgb == 0xff0000u);
+    assert(tap(0x4117u) && look(0).state == RX3_LIGHT_DIM && look(0).rgb == 0x00ff00u);
     /* The stream is the plain stem mix. */
     static Float2 mixed[8192];
     run(0, 8192, 512);
@@ -152,6 +160,70 @@ int main(void) {
         stems_mix(c, (int)at, played + at, 512);
     }
     assert(!memcmp(mixed, played, sizeof mixed));
+    return 0;
+}
+''')
+
+    def test_shift_and_slip_loop_open_the_panel_and_give_it_the_pads(self):
+        self.run_c(HARNESS + r'''
+static int opens, can_open = 1;
+static int open_panel(unsigned int id) { assert(id == 2u); opens += can_open; return can_open; }
+static unsigned int key(unsigned int deck, unsigned int mode, unsigned int shift, unsigned int pad_mode, unsigned int page) {
+    const struct rx3_mode_event event = {mode, deck, shift, pad_mode, page};
+    return stems_mode_key(&event);
+}
+static int press(unsigned int code, unsigned int pad_mode, unsigned int page) {
+    struct rx3_pad_event down = {code, 0, 1, 0, pad_mode, page}, up = {code, 3, 1, 0, pad_mode, page};
+    int taken = stems_pad(&down);
+    assert(stems_pad(&up) == taken);
+    return taken;
+}
+int main(void) {
+    sources(); fill(2);
+    panels.open = open_panel; stems_activate(0u);
+    /* SLIP LOOP alone is the player's: eight loops, and its lights. */
+    for (unsigned int code = 0x4117u; code <= 0x411eu; code++) assert(!press(code, 2, 0));
+    struct rx3_light light = {RX3_LIGHT_NATIVE, 0u};
+    for (unsigned int i = 0; i < 8u; i++) { stems_light(0, i, &light); assert(light.state == RX3_LIGHT_NATIVE); }
+    assert(!key(0, 2, 0, 0, 0) && !key(0, 2, 0, 2, 0) && !key(0, 2, 0, 2, 1) && stems_selected(c) == 7u && !opens);
+    /* Opened by touch, the panel leaves the pads to the player's mode. */
+    stems_activate(1u); assert(!press(0x4117u, 2, 0) && !press(0x4117u, 0, 0));
+    assert(!key(0, 0, 0, 2, 0) && !key(0, 0, 1, 2, 0)); stems_activate(0u);
+    /* From another mode, or from RELEASE FX, the player turns to the page itself. */
+    assert(key(0, 2, 1, 0, 0) == RX3_MODE_KEEP_PANEL && opens == 1);
+    stems_activate(1u);
+    assert(press(0x4117u, 2, 0) && stems_selected(c) == 5u);
+    assert(key(0, 2, 1, 2, 1) == RX3_MODE_KEEP_PANEL && opens == 1);
+    /* Already there, it must not turn the page. Again changes nothing. */
+    assert(key(0, 2, 1, 2, 0) == (RX3_MODE_TAKEN | RX3_MODE_KEEP_PANEL) && stems_pad_mode[0]);
+    /* SLIP LOOP closes the panel on the loops, and only then turns to RELEASE FX. */
+    assert(key(0, 2, 0, 2, 0) == RX3_MODE_TAKEN && !stems_pad_mode[0]); stems_activate(0u);
+    assert(!press(0x4117u, 2, 0) && !key(0, 2, 0, 2, 0));
+    /* So does any other key, and that one is the player's, SHIFT or not. */
+    for (unsigned int mode = 0; mode < 4u; mode++) for (unsigned int shift = 0; shift < 2u; shift++) {
+        if (mode == 2u) continue;
+        stems_activate(1u); stems_pad_mode[0] = 1u;
+        assert(!key(0, mode, shift, 2, 0) && !stems_pad_mode[0]);
+        stems_pad_mode[0] = 1u;
+        for (unsigned int code = 0x4117u; code <= 0x411eu; code++)
+            assert(!press(code, mode, 0) && !press(code, mode, 1) && !press(code, 2, 1));
+    }
+    /* The panel closed by touch, or for another one, gives the pads back. */
+    stems_activate(1u); stems_pad_mode[0] = stems_pad_mode[1] = 1u;
+    stems_activate(0u); assert(!stems_pad_mode[0] && !stems_pad_mode[1] && !press(0x4117u, 2, 0));
+    /* It stays for the deck that still plays from it. */
+    stems_activate(1u); (void)key(0, 2, 1, 0, 0); (void)key(1, 2, 1, 0, 0);
+    assert(stems_pad_mode[0] && stems_pad_mode[1]);
+    assert(key(1, 0, 0, 2, 0) == RX3_MODE_KEEP_PANEL && stems_pad_mode[0] && !stems_pad_mode[1]);
+    assert(key(1, 3, 0, 0, 0) == RX3_MODE_KEEP_PANEL && !key(0, 3, 0, 2, 0));
+    /* A panel that cannot open takes nothing. */
+    stems_activate(0u); can_open = 0; assert(!key(0, 2, 1, 2, 0) && !stems_pad_mode[0]);
+    /* A pad held while the page changes still gives its release back. */
+    struct rx3_pad_event down = {0x4117u, 0, 1, 0, 2, 0}, up = {0x4117u, 3, 1, 0, 2, 1};
+    stems_pad_mode[0] = 1u; assert(stems_pad(&down)); stems_pad_mode[0] = 0u;
+    assert(stems_pad(&up) && !stems_pad(&up));
+    /* Stopped, the key and the pads are the player's. */
+    can_open = 1; stems_callbacks_enabled = 0u; assert(!key(0, 2, 1, 2, 0) && !stems_pad_mode[0]);
     return 0;
 }
 ''')
@@ -171,7 +243,7 @@ int main(void) {
     assert(look(2).state == RX3_LIGHT_ON && look(2).rgb == 0x78c8ffu);
     assert(look(5).state == RX3_LIGHT_DIM && look(5).rgb == 0xff0000u);
     assert(look(6).state == RX3_LIGHT_DIM && look(6).rgb == 0x78c8ffu);
-    assert(look(3).state == RX3_LIGHT_NATIVE && look(7).state == RX3_LIGHT_NATIVE);
+    assert(look(3).state == RX3_LIGHT_DIM && !look(3).rgb && look(7).state == RX3_LIGHT_DIM && !look(7).rgb);
     /* Ringing: the top pad dims, the echo pad blinks in its colour. */
     assert(tap(0x411bu));
     assert(look(0).state == RX3_LIGHT_DIM && look(4).state == RX3_LIGHT_BLINK);
@@ -180,9 +252,9 @@ int main(void) {
     /* Rung out: nothing left to echo, so the pad goes dark. */
     assert(!stems_echo_running(c, 7u));
     assert(look(4).state == RX3_LIGHT_DIM && !look(4).rgb);
-    /* A role not prepared stays native; loading blinks both rows. */
+    /* A role not prepared is dark; loading blinks both rows. */
     fill(1);
-    assert(look(2).state == RX3_LIGHT_NATIVE && look(6).state == RX3_LIGHT_NATIVE);
+    assert(look(2).state == RX3_LIGHT_DIM && !look(2).rgb && look(6).state == RX3_LIGHT_DIM && !look(6).rgb);
     c->payloads[0].data = 0; loading = 1;
     assert(look(1).state == RX3_LIGHT_BLINK && look(5).state == RX3_LIGHT_BLINK);
     return 0;

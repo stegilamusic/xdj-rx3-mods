@@ -60,7 +60,7 @@ The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **
 <p align="center"><img src="docs/images/deck-stems.png" width="800" alt="The RX3 screen with the STEMS panel open and 3Band waveforms: on deck 1 VOCAL is cut and grey while INST and DRUMS keep playing. On deck 2 all three parts play."></p>
 
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
-- In **SLIP LOOP** pad mode, pad **5** is VOCAL (green), **6** INST (red), **7** DRUMS (blue). Pad 8 keeps its loop.
+- **SHIFT + SLIP LOOP** opens STEMS and gives it that deck's pads: **1** VOCAL (green), **2** INST (red), **3** DRUMS (blue). Any pad mode button gives them back, and SLIP LOOP alone keeps its eight loops.
 - For an echo out, set **STEM PADS** to **CUT 1-3 + ECHO 5-7** in the app or in **MENU (UTILITY)**. Pads **5** to **7** then cut a part with a one-beat echo that fades out in time.
 - The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it turns to one solid colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
@@ -113,7 +113,7 @@ You set the Key Sync range (1 to 12 semitones) and mode, and the Energy Boost ru
 
 The pads play your own sounds, loaded from the drive.
 
-<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="The SAMPLES tab open: a blue bar sets the bank volume, shown as VOL 50."></p>
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="The SAMPLES tab open: a bar sets the bank volume, shown as VOL 50."></p>
 
 - Up to eight of your own sounds on the performance pads, eight seconds each.
 - Each pad has its own mode (once, while held, loop or **Play/stop**, where a second press stops it early), level and colour.

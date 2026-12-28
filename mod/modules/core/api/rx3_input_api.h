@@ -17,14 +17,27 @@
  * byte (0 press, 2 or 3 release). `channel` is the native channel byte
  * unchanged. `deck` is resolved from the channel, else from the player that
  * dispatched it, else RX3_NO_DECK. `pad_mode` is the player's pad mode
- * (2 is SLIP LOOP). */
+ * (2 is SLIP LOOP) and `pad_page` its second page, nonzero in GATE CUE,
+ * BEAT LOOP 2, RELEASE FX and BEAT JUMP 2. */
 struct rx3_pad_event {
-    unsigned int code, operation, channel, deck, pad_mode;
+    unsigned int code, operation, channel, deck, pad_mode, pad_page;
 };
 
 /* Return nonzero to consume the event. Lower priority values run first;
  * the original player handler runs exactly once when nobody consumes. */
 typedef int (*rx3_pad_handler)(const struct rx3_pad_event *);
+
+/* A press of HOT CUE, BEAT LOOP, SLIP LOOP or BEAT JUMP: `mode` 0 to 3, the
+ * numbers of `pad_mode`. `shift` is SHIFT on that deck, which the player does
+ * not look at here. `pad_mode` and `pad_page` are the deck's before the press.
+ * The core closes its open panel on such a key, then the player answers it. */
+struct rx3_mode_event {
+    unsigned int mode, deck, shift, pad_mode, pad_page;
+};
+#define RX3_MODE_TAKEN      1u  /* the player never sees the press */
+#define RX3_MODE_KEEP_PANEL 2u  /* the open panel stays */
+/* Returns the two above, or 0. */
+typedef unsigned int (*rx3_mode_handler)(const struct rx3_mode_event *);
 
 /* SEND_KEY: key code, native operation (0 press, 2 or 3 release) and the
  * reporting channel. SHIFT state is updated before handlers run. Return
@@ -81,6 +94,8 @@ struct rx3_input_service {
        that is starting and releases it when that module stops. */
     int (*on_pad)(unsigned int priority, rx3_pad_handler);
     int (*on_key)(unsigned int priority, rx3_key_handler);
+    /* One module; a second registration fails without replacing it. */
+    int (*on_mode_key)(rx3_mode_handler);
     /* One module per refresh; a second registration fails without replacing it. */
     int (*on_lights)(unsigned int refresh, rx3_light_fn);
     /* Ask the core to close its custom panels when a physical pad-mode key

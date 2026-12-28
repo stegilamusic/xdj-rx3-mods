@@ -65,6 +65,8 @@ static void rx3_log_number(const char *s, unsigned long n) { (void)s; (void)n; }
 static unsigned int now_ms(void) { return 0; }
 static int light;
 int rx3_image_is_light(void) { return light; }
+void rx3_image_retouch(uint8_t *t, unsigned int a, unsigned int b,
+    int (*f)(unsigned int, uint16_t *, unsigned int, unsigned int)) { (void)t; (void)a; (void)b; (void)f; }
 static const uint16_t *shown;
 static unsigned int frame(const uint16_t *pixels, unsigned int w, unsigned int h) {
     assert(w == 630 && h == 80); shown = pixels; return 7u;

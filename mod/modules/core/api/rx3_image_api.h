@@ -60,6 +60,14 @@ struct rx3_image_service {
        then the copy stays for the life of the process. */
     int (*replace)(unsigned int image, const uint16_t *dark, const uint16_t *light,
                    unsigned int width, unsigned int height);
+    /* Only from start(), before the performance tables are built. Stock image
+       `image` takes `width` columns from `x` on of stock image `from`, its own
+       top and bottom rows aside: the number of one picture in the frame of
+       another. Both are the player's, of one size and without a palette;
+       otherwise nothing is spliced. The light variant follows by itself. */
+    int (*splice)(unsigned int image, unsigned int from, unsigned int x, unsigned int width);
+    /* Nonzero once the tables hold the spliced picture, and for good. */
+    int (*spliced)(unsigned int image);
     /* Render thread. The ID that draws a picture its caller composes: opaque
        RGB565, rows end to end, in static memory. Nothing is copied, so the
        pixels stay as they are until that draw has been presented: compose the

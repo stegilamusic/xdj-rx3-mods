@@ -125,6 +125,11 @@ static int on_lights(unsigned int refresh, rx3_light_fn light)
     const void *o = owner();
     return o && rx3_input_owned.register_lights(o, refresh, light) && own(OWNED_INPUT, o);
 }
+static int on_mode_key(rx3_mode_handler handler)
+{
+    const void *o = owner();
+    return o && rx3_input_owned.register_mode(o, handler) && own(OWNED_INPUT, o);
+}
 static int close_panels_on_mode_keys(void)
 {
     const void *o = owner();
@@ -151,6 +156,11 @@ static int replace(unsigned int image, const uint16_t *dark, const uint16_t *lig
     const void *o = owner();
     return o && rx3_images_owned.replace_native(o, image, dark, light, width, height) &&
            own(OWNED_NATIVE, o);
+}
+static int splice(unsigned int image, unsigned int from, unsigned int x, unsigned int width)
+{
+    const void *o = owner();
+    return o && rx3_images_owned.splice_native(o, image, from, x, width) && own(OWNED_NATIVE, o);
 }
 static int use_variants(const struct rx3_image_policy *policy)
 {
@@ -222,10 +232,11 @@ static void bind_services(void)
 {
     input = rx3_input;
     input.on_pad = on_pad; input.on_key = on_key; input.on_lights = on_lights;
+    input.on_mode_key = on_mode_key;
     input.close_panels_on_mode_keys = close_panels_on_mode_keys;
     images = rx3_images;
     images.recolour = recolour; images.bitmap = bitmap; images.use_variants = use_variants;
-    images.replace = replace;
+    images.replace = replace; images.splice = splice;
     audio = rx3_audio;
     audio.on_deck_stream = on_deck_stream; audio.on_master = on_master;
     audio.on_beat_fx = on_beat_fx;

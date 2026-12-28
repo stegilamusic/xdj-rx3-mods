@@ -19,6 +19,7 @@
 #include "rx3_pad_layout.h"
 #include "rx3_pad_atlas.h"
 #include "rx3_pad_strip.h"
+#include "rx3_beatfx_look.h"
 #include "rx3_pad_widgets.h"
 
 /* What is under the finger, and whether it is still under it. */
@@ -48,10 +49,17 @@ static uint32_t pad_colour_rgb888(unsigned int rgb)
     return (r << 16) | (g << 8) | b;
 }
 
+/* A row that names no colour is neutral: the face of the strips' buttons, and
+   the grey the player lights a cell with. */
+static uint32_t pad_neutral_face(int lit)
+{
+    if (lit) return rx3_image_is_light() ? 0xa5a5a5u : 0x636363u;
+    return rx3_strip_palettes[rx3_image_is_light() ? 1 : 0].slot;
+}
 static uint32_t pad_widget_colour(const struct rx3_pad_row *row,
                                  unsigned int deck, unsigned int widget)
 {
-    return pad_colour_rgb888(row->colour ? row->colour(deck,widget) : 0x03fcu);
+    return row->colour ? pad_colour_rgb888(row->colour(deck,widget)) : pad_neutral_face(0);
 }
 
 static unsigned int pad_row_live_count(const struct rx3_pad_row *row,
@@ -203,11 +211,12 @@ static void pad_fill(void *render, const void *model, uint8_t window,
 }
 
 /* Shared performance-control finish. RGB888 neutrals, semantic role accents.
-   Keep the native 39 px hit band and atlas typography. */
-#define PAD_FRAME_DARK 0x41474du
-#define PAD_FRAME_LIGHT 0x8c949cu
-#define PAD_TRACK_DARK 0x30363cu
-#define PAD_TRACK_LIGHT 0xa5adb5u
+   The frame is the one of the X-PAD cells. Keep the native 39 px hit band and
+   atlas typography. */
+#define PAD_FRAME_DARK 0x7b7b7bu
+#define PAD_FRAME_LIGHT 0x8c8c8cu
+#define PAD_TRACK_DARK 0x4a4a4au
+#define PAD_TRACK_LIGHT 0xb4b4b4u
 #define PAD_INSET 8
 #define PAD_TRACK_HEIGHT 6
 #define PAD_THUMB_WIDTH 6
@@ -238,7 +247,7 @@ static void pad_draw_slider(void *render, const void *model, uint8_t window,
     if (value > maximum) value = maximum;
     uint32_t accent = pad_widget_colour(row,deck,widget);
     uint32_t gauge=(pad_face_ink(accent)==RX3_PAD_INK_PRESSED) == !rx3_image_is_light()
-        ? 0xffffffu : 0x292829u;
+        ? 0xffffffu : 0x292929u;
     unsigned int text_ink=value ? pad_face_ink(accent) : RX3_PAD_INK_PRESSED;
     const uint16_t *caption = row->caption ? row->caption(deck,widget,0) : 0;
     int labelled = caption && caption[0];
@@ -441,13 +450,25 @@ int pad_row_covers(const struct rx3_pad_row *row, int y)
     return y >= RX3_PAD_TOUCH_TOP && y <= RX3_PAD_TOUCH_BOTTOM;
 }
 
+/* The player's own BEAT FX pane, as the strips look. */
+void pad_beatfx_look(uint8_t *table)
+{
+    rx3_image_retouch(table, RX3_BEATFX_BANK_TITLE, RX3_BEATFX_BANK_TITLE, rx3_beatfx_retouch);
+    rx3_image_retouch(table, RX3_BEATFX_XPAD_FIRST, RX3_BEATFX_XPAD_GROUND, rx3_beatfx_retouch);
+    rx3_image_retouch(table, RX3_BEATFX_CELL_FIRST, RX3_BEATFX_XPAD_TITLE, rx3_beatfx_retouch);
+}
+
+int pad_beatfx_rule(uint16_t box[4], int xpad)
+{
+    return rx3_beatfx_rule(box, xpad);
+}
+
 /* One deck's half of the row. */
 void pad_row_paint(void *render, const void *model, uint8_t window,
                           unsigned int deck, const struct rx3_pad_row *row)
 {
     struct rx3_pad_cell cells[RX3_PAD_CELL_MAX], parts[3];
-    int count, i, part, parts_count;
-    int left, right;
+    int count, i, part, parts_count, left;
 
     if (row->strip && pad_strip_paint(render, model, window, deck, row))
         return;
@@ -455,13 +476,11 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
     if (count <= 0)
         return;
 
-    /* The ground the controls sit on, wider than they are at each end. It is
-       what carries the room's colour; a control only ever paints its own box. */
-    left = cells[0].x1 - RX3_PAD_GROUND_BLEED;
-    right = cells[count - 1].x2 + RX3_PAD_GROUND_BLEED;
-    pad_fill(render, model, window, deck, left, RX3_PAD_GROUND_TOP,
-             right, RX3_PAD_GROUND_BOTTOM,
-             pad_atlas_ground_colour(RX3_PAD_INK_INACTIVE));
+    /* The whole pane, in the ground of the strips: a control only ever paints
+       its own box. */
+    left = (int)deck * RX3_PAD_DECK_STRIDE + (deck ? 0 : 10);
+    pad_fill(render, model, window, deck, left, 0, left + RX3_STRIP_WIDTH - 1, RX3_STRIP_HEIGHT - 1,
+             rx3_strip_palettes[rx3_image_is_light() ? 1 : 0].ground);
 
     for (i = 0; i < count; i++) {
         unsigned int kind = pad_widget_kind(row,deck,(unsigned int)i);
@@ -504,6 +523,11 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
             uint32_t edge=accent;
             /* Pale Camelot colours need a darker contour on a light canvas. */
             if (rx3_image_is_light() && neutral) edge=(accent & 0xfefefeu) >> 1;
+            if (!row->colour && !semantic) {
+                face=pad_neutral_face(ink!=RX3_PAD_INK_INACTIVE);
+                edge=rx3_strip_palettes[rx3_image_is_light() ? 1 : 0].head;
+                caption_ink=RX3_PAD_INK_PRESSED;
+            }
             unsigned int border=outlined ? (pressed ? 3u : 2u) : 1u;
             pad_fill(render,model,window,deck,parts[part].x1,RX3_PAD_CTRL_TOP,
                      parts[part].x2,RX3_PAD_CTRL_BOTTOM,
@@ -511,7 +535,7 @@ void pad_row_paint(void *render, const void *model, uint8_t window,
                          ? edge : pad_frame_colour());
             pad_fill(render,model,window,deck,parts[part].x1+(int)border,RX3_PAD_CTRL_TOP+(int)border,
                      parts[part].x2-(int)border,RX3_PAD_CTRL_BOTTOM-(int)border,face);
-            if(!outlined && (semantic || (!step_action && ink!=RX3_PAD_INK_INACTIVE)))
+            if(!outlined && (semantic || (row->colour && !step_action && ink!=RX3_PAD_INK_INACTIVE)))
                 pad_fill(render,model,window,deck,parts[part].x1+PAD_INSET,RX3_PAD_CTRL_BOTTOM-3,
                          parts[part].x2-PAD_INSET,RX3_PAD_CTRL_BOTTOM-1,step_action ? edge : accent);
             pad_draw_caption(render, model, window, deck, parts[part],

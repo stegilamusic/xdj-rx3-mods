@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Stem controls
 
-The STEMS tab offers VOCAL and INST for a track prepared with the vocal, and VOCAL, INST and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. In Slip Loop mode, pad 5 is VOCAL (green), pad 6 INST (red) and pad 7 DRUMS (blue); pad 8 keeps its native loop.
+The STEMS tab offers VOCAL and INST for a track prepared with the vocal, and VOCAL, INST and DRUMS for a track prepared with the vocal and drums. INST is never a file: it is rebuilt from the original mix minus the prepared stems, so it carries the bass. SHIFT + SLIP LOOP opens the same tab and gives it that deck's pads: pad 1 is VOCAL (green), pad 2 INST (red) and pad 3 DRUMS (blue). SLIP LOOP alone is the player's, with its eight loops and RELEASE FX.
+
+The pads are the tab's only while it is on screen, so they never do what the display does not show. Any pad-mode key, a tap on STEMS or another tab gives them back; the tab stays when the other deck still plays from it. Opened by touch, it leaves the pads alone. Underneath, the player is on the first page of its SLIP LOOP, which brings the pad lights and the page STATUS shows afterwards.
 
 The tab is a strip in the place of the HOT CUE cells, after the stems page of the XDJ-AZ mods: a ruled title, one outlined toggle per role and, under each, a lane. A lane is the whole track as that role plays it, in the role's colour, with the deck's position across it. It comes from the package's waveforms, or from the prepared sound when the package has none; INST is no file, so its lane is then what those roles leave of the deck's own waveform. A muted role keeps its lane in grey. The module supplies the colours, the peaks and the position (`rx3_stems_strip.h`); the core lays the strip out and composes it as one picture (`core/ui/rx3_pad_strip.h`).
 
 With the BROWSE columns module, a track whose package is on the drive carries a mark at the end of its row: a green, a red and a blue bar. The mark says the file is there, not that it is valid.
 
-The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3 + ECHO 5-7: pad 1 is VOCAL, pad 2 INST and pad 3 DRUMS, and pads 5 to 7 echo the same parts out. Pads 4 and 8 keep their native loops, and a part the track does not have leaves both of its pads native.
+The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3 + ECHO 5-7: pads 5 to 7 also cut the same parts, with an echo out. Pads 4 and 8, and those of a part the track does not have, are dark and do nothing.
 
 The Toolkit exports one self-describing `.rx3stem` package per track, with
 all prepared PCM roles, an internal manifest and optional embedded waveforms.

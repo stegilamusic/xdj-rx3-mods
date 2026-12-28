@@ -62,7 +62,7 @@ Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e *
 - Tocca **STEMS** sullo schermo. Tocca una parte per tagliarla, toccala di nuovo per riportarla. Tienila premuta e trascina per regolarne il livello.
 - Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
 - Se suoni una parte sola, la forma d'onda del deck prende la sua forma e un colore a tinta unita: verde per la voce, rosso per la strumentale, blu per la batteria.
-- Con i pad in **SLIP LOOP**, il **5** è VOCAL, il **6** INST e il **7** DRUMS. Il pad 8 tiene il suo loop.
+- **SHIFT + SLIP LOOP** apre STEMS e le dà i pad di quel deck: **1** VOCAL (verde), **2** INST (rosso), **3** DRUMS (blu). Un qualsiasi tasto PAD MODE li restituisce, e SLIP LOOP da solo tiene i suoi otto loop.
 - Per far uscire una parte in eco, imposta **STEM PADS** su **CUT 1-3 + ECHO 5-7** in **MENU (UTILITY)**. I pad da **5** a **7** tagliano la parte con un eco di un beat che sfuma a tempo.
 - Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.
 
@@ -108,7 +108,7 @@ L'RX3 parte con il tema chiaro. **SHIFT + SHORTCUT** passa da scuro a chiaro in 
 
 ### Samples
 
-<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="Il pannello SAMPLES aperto: una barra blu regola il volume del banco, indicato come VOL 50."></p>
+<p align="center"><img src="docs/images/deck-samples.png" width="640" alt="Il pannello SAMPLES aperto: una barra regola il volume del banco, indicato come VOL 50."></p>
 
 - Fino a otto suoni tuoi sui pad, di otto secondi ciascuno.
 - Ogni pad ha modo (una volta, finché premi, loop o play/stop), livello e colore propri.

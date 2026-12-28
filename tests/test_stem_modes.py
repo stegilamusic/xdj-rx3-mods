@@ -252,7 +252,7 @@ class LoaderBoundaryTests(unittest.TestCase):
 
 @unittest.skipUnless(COMPILER, "a native C compiler is required")
 class PadTests(unittest.TestCase):
-    """Both rows of SLIP LOOP pads and the touch controls read one table."""
+    """Both rows of stem pads and the touch controls read one table."""
 
     def test_order_colours_and_native_last_column(self):
         with tempfile.TemporaryDirectory() as directory:

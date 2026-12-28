@@ -67,6 +67,9 @@ static rx3_light_fn slip_light, pad_light, mixer_light;
 static volatile unsigned int blink_origin, blink_valid;
 static struct shared_hook pad_hook, key_hook, slip_led_hook, pad_led_hook, mixer_led_hook, mode_key_hook;
 static void (*mode_key_action)(void);
+static unsigned int panel_kept;
+static const void *mode_owner;
+static rx3_mode_handler mode_handler;
 static uint8_t shift_held[KEY_CHANNELS];
 static unsigned int key_trace_limit, key_traced;
 /* The firmware's LED writers. */
@@ -118,6 +121,12 @@ static void relinquish(struct shared_hook *hook)
     hook->original = 0;
 }
 
+/* One flag a mode, flipped when its button is pressed again. */
+static unsigned int pad_page_of(const uint8_t *innards, unsigned int mode)
+{
+    return mode < 4u ? innards[0x79u + mode] : 0u;
+}
+
 static int pad_hooked(void *player, const void *input)
 {
     enter(&pad_hook);
@@ -130,6 +139,7 @@ static int pad_hooked(void *player, const void *input)
     unsigned int number = e.channel >= 1u && e.channel <= 2u ? e.channel : innards[0x26u];
     e.deck = number >= 1u && number <= 2u ? number - 1u : RX3_NO_DECK;
     e.pad_mode = *(const uint32_t *)(innards + 0x74u);
+    e.pad_page = pad_page_of(innards, e.pad_mode);
     int result = 0;
     for (unsigned int i = 0; i < pad_client_count && !result; i++) {
         rx3_pad_handler handler = __atomic_load_n(&pad_clients[i].handler, __ATOMIC_SEQ_CST);
@@ -301,16 +311,30 @@ static void mixer_led_hooked(void *mixer, void *state)
     leave(&mixer_led_hook);
 }
 
-/* 1.19 inlines SLIP LOOP in onPhysicalKey. Never consume a native mode event
-   or add a page to its cycle: the core only closes its own panels. */
+/* 1.19 inlines SLIP LOOP in onPhysicalKey, the one way in for all four keys.
+   The core only closes its own panels here; a module may answer the press. */
 static int mode_key_hooked(void *player, const void *input)
 {
     enter(&mode_key_hook);
     const uint8_t *event = input;
     unsigned int code = event[8] | ((unsigned int)event[9] << 8u);
-    void (*action)(void) = __atomic_load_n(&mode_key_action, __ATOMIC_SEQ_CST);
-    if (action && code >= 0x4113u && code <= 0x4116u && !(event[11] & 0x0fu)) action();
-    int result = ((on_key_pad_fn)mode_key_hook.original)(player, input);
+    unsigned int answer = 0;
+    if (code >= 0x4113u && code <= 0x4116u && !(event[11] & 0x0fu)) {
+        void (*action)(void) = __atomic_load_n(&mode_key_action, __ATOMIC_SEQ_CST);
+        rx3_mode_handler handler = __atomic_load_n(&mode_handler, __ATOMIC_SEQ_CST);
+        const uint8_t *innards = player;
+        unsigned int number = event[10] >= 1u && event[10] <= 2u ? event[10] : innards[0x26u];
+        if (handler && number >= 1u && number <= 2u) {
+            struct rx3_mode_event e = {code - 0x4113u, number - 1u, shift_held[number],
+                                       *(const uint32_t *)(innards + 0x74u), 0};
+            e.pad_page = pad_page_of(innards, e.pad_mode);
+            answer = handler(&e);
+        }
+        if (action && !(answer & RX3_MODE_KEEP_PANEL)) action();
+    }
+    __atomic_store_n(&panel_kept, answer & RX3_MODE_KEEP_PANEL, __ATOMIC_SEQ_CST);
+    int result = answer & RX3_MODE_TAKEN ? 1 : ((on_key_pad_fn)mode_key_hook.original)(player, input);
+    __atomic_store_n(&panel_kept, 0u, __ATOMIC_SEQ_CST);
     leave(&mode_key_hook);
     return result;
 }
@@ -393,6 +417,17 @@ static int claim_mode_keys(const void *owner)
     return 1;
 }
 
+/* SHIFT is known from SEND_KEY, so that hook comes along. */
+static int register_mode(const void *owner, rx3_mode_handler handler)
+{
+    if (!owner || !handler || mode_owner ||
+        !acquire(&mode_key_hook, PHYSICAL_KEY, physical_guard, (void *)mode_key_hooked, 0) ||
+        !acquire(&key_hook, SEND_KEY, send_key_guard, (void *)key_hooked, 0)) return 0;
+    mode_owner = owner;
+    __atomic_store_n(&mode_handler, handler, __ATOMIC_SEQ_CST);
+    return 1;
+}
+
 static void unregister_owner(const void *owner)
 {
     if (!owner) return;
@@ -405,6 +440,11 @@ static void unregister_owner(const void *owner)
         if (key_clients[i].owner == owner) __atomic_store_n(&key_clients[i].handler, 0, __ATOMIC_SEQ_CST);
         if (key_clients[i].handler) keys++;
     }
+    if (mode_owner == owner) {
+        __atomic_store_n(&mode_handler, 0, __ATOMIC_SEQ_CST);
+        mode_owner = 0;
+    }
+    if (mode_owner) { keys++; modes++; }
     if (slip_led_owner == owner) {
         __atomic_store_n(&slip_light, 0, __ATOMIC_SEQ_CST);
         slip_led_owner = 0;
@@ -440,6 +480,7 @@ static int shift_is_held(unsigned int channel)
     return 0;
 }
 
+int rx3_input_panel_kept(void) { return __atomic_load_n(&panel_kept, __ATOMIC_SEQ_CST) != 0u; }
 void rx3_input_bind_mode_keys(void (*action)(void))
 {
     __atomic_store_n(&mode_key_action, action, __ATOMIC_SEQ_CST);
@@ -451,9 +492,9 @@ void rx3_input_trace_keys(unsigned int limit)
 }
 
 const struct rx3_input_owned rx3_input_owned = {
-    register_pad, register_key, register_lights, claim_mode_keys, unregister_owner
+    register_pad, register_key, register_lights, claim_mode_keys, register_mode, unregister_owner
 };
 const struct rx3_input_service rx3_input = {
     shift_is_held, blink_on, blink_restart,
-    0, 0, 0, 0 /* on_pad, on_key, on_lights, close_panels_on_mode_keys: the module runtime's */
+    0, 0, 0, 0, 0 /* on_pad, on_key, on_mode_key, on_lights, close_panels_on_mode_keys: the module runtime's */
 };

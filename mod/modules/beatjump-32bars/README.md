@@ -7,9 +7,9 @@ Open **Beat Jump** on any track and pads 7 and 8 now read `32`. The pad lights a
 
 On by default. It needs *No more wait between beatjumps*, which the app ticks for you — thirty-two beats is a long way to ask the player to fetch in a hurry.
 
-## One cosmetic compromise
+## Its arrows
 
-The player has no left or right `32` of its own, so the pads borrow the plain `32` from the Beat Loop page. It reads correctly, it just is not an arrow.
+The player has no left or right `32` of its own. The toolkit makes them from the player's own pictures at start: the `8` between its arrow and its frame, with the number of Beat Loop's `32`. If it cannot, the pads show that plain `32`: they never read `8` while they jump thirty-two.
 
 The jog display is untouched: it is driven by a separate controller with its own fixed set of glyphs, and there is no `32` in it.
 

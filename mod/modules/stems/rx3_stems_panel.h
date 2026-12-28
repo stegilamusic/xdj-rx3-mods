@@ -12,9 +12,9 @@ static const uint16_t stems_text_failed[] = {'S','T','E','M','S',' ','E','R','R'
 /* Last committed full-volume adjustment, in the core's millisecond clock. */
 static unsigned int stems_slider_until[2][4];
 
-/* Both rows of SLIP LOOP pads and the touch controls, left to right: VOCAL,
-   INST, DRUMS. Pads 4 and 8 have no role and keep their native loops. A legacy
-   bass payload has no bit here: it plays at the INST level. */
+/* Both rows of pads and the touch controls, left to right: VOCAL,
+   INST, DRUMS. Pads 4 and 8 have no role. A legacy bass payload has no bit
+   here: it plays at the INST level. */
 static const unsigned int stems_display_order[4] = {2u,1u,4u,0u};
 struct stems_rgb { uint8_t red, green, blue; };
 static const struct stems_rgb stems_pad_colour[4] = {
@@ -174,6 +174,14 @@ static void stems_slider_set(unsigned int deck, unsigned int widget,
     __atomic_store_n(&stems_slider_until[deck][widget],
                      committed && value >= 100u ? now_ms() + 2000u : 0u, __ATOMIC_SEQ_CST);
 }
+/* The pads are the panel's while it is up, and the player's again without it:
+   they never do what the screen does not show. */
+static void stems_activate(unsigned int active)
+{
+    __atomic_store_n(&stems_panel_up, active, __ATOMIC_SEQ_CST);
+    for (unsigned int deck = 0; deck < 2u && !active; deck++)
+        __atomic_store_n(&stems_pad_mode[deck], 0u, __ATOMIC_SEQ_CST);
+}
 #include "rx3_stems_strip.h"
 static const struct rx3_pad_widget stems_widgets[4] = {
     {RX3_PAD_TOGGLE_SLIDER,1}, {RX3_PAD_TOGGLE_SLIDER,1},
@@ -184,7 +192,7 @@ static const struct rx3_pad_row stems_row = {
     .tabs={.selected="stems-tab-selected", .none="stems-tab-none",
            .alone_selected="single-stems-selected", .alone_none="single-stems-none"},
     .count=4u, .widgets=stems_widgets, .live_count=stems_live_count,
-    .caption=stems_caption, .is_on=stems_is_on, .fire=stems_fire,
+    .caption=stems_caption, .is_on=stems_is_on, .fire=stems_fire, .activate=stems_activate,
     .slider_max=stems_slider_max, .slider_get=stems_slider_get, .slider_set=stems_slider_set,
     .needs_refresh=stems_panel_needs_refresh, .kind=stems_widget_kind, .colour=stems_widget_colour,
     .slider_visible=stems_slider_visible, .strip=&stems_strip

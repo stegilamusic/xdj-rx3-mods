@@ -16,8 +16,11 @@ struct rx3_images_owned {
     int (*replace_native)(const void *owner, unsigned int image,
                           const uint16_t *dark, const uint16_t *light,
                           unsigned int width, unsigned int height);
-    /* 0 once a published table points at the copies: they stay. */
+    /* Drops the owner's splices too, unless a published table has them. 0 once
+       a published table points at the copies: they stay. */
     int (*release_native)(const void *owner);
+    int (*splice_native)(const void *owner, unsigned int image, unsigned int from,
+                         unsigned int x, unsigned int width);
 };
 extern const struct rx3_images_owned rx3_images_owned;
 /* The player's image-table pointer and its stock size. The private extended
@@ -29,7 +32,7 @@ extern const struct rx3_images_owned rx3_images_owned;
 #define RX3_FIRST_FONT_POINTER ((unsigned long)0x02493848)
 #define RX3_STOCK_IMAGE_COUNT RX3_NATIVE_IMAGE_COUNT
 unsigned int rx3_image_count(void);
-/* Recolours, bitmaps, replacements and a variant policy together. */
+/* Recolours, bitmaps, replacements, splices and a variant policy together. */
 unsigned int rx3_image_contributions(void);
 /* Internal immutable bitmap variant; pixels are copied, native format and
    colour-key semantics come from the source image. */
@@ -41,6 +44,10 @@ unsigned int rx3_image_register_bitmap(const void *owner,unsigned int source,
 void *rx3_image_resolve(unsigned int id, void *(*lookup)(unsigned int), const void *base);
 /* The table builder's side of the service, on the rendering thread. */
 void rx3_image_install_replacements(uint8_t *table, int light);
+/* Before that: stock pictures `first` to `last` on private copies `paint` has
+   gone over, for the life of the process. A 0 from it leaves the stock one. */
+void rx3_image_retouch(uint8_t *table, unsigned int first, unsigned int last,
+                       int (*paint)(unsigned int image, uint16_t *pixels, unsigned int width, unsigned int height));
 int rx3_image_variants_wanted(void);
 void rx3_image_publish_tables(uint8_t *dark, uint8_t *light, const uint8_t *stock);
 void rx3_image_suspend_fill(int suspended);

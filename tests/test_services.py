@@ -63,6 +63,11 @@ int main(void) {
     assert(pad(player, event) == 7 && first_calls == 1 && second_calls == 1 && player_calls == 1);
     /* The channel names the deck; without one the dispatching player does. */
     assert(last.code == 0x411b && last.operation == 3 && last.deck == 1 && last.pad_mode == 2);
+    /* Each pad mode has a flag of its own for its second page. */
+    assert(!last.pad_page);
+    player[0x7a] = 1; pad(player, event); assert(!last.pad_page);
+    player[0x7b] = 1; pad(player, event); assert(last.pad_page);
+    player[0x7b] = 0; first_calls = second_calls = player_calls = 1;
     event[10] = 1; pad(player, event); assert(last.deck == 0 && last.channel == 1);
     /* A consumed event goes no further, and the player never sees it. */
     first_takes = 1; player_calls = 0;
@@ -85,6 +90,55 @@ int main(void) {
     return 0;
 }
 ''', ['core/services/rx3_input.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
+
+    def test_a_pad_mode_key_can_be_answered_by_one_module(self):
+        self.run_units(HOOKS + r'''
+#include "core/services/rx3_input.h"
+static unsigned calls, native_calls, closes, answer, keys;
+static struct rx3_mode_event seen;
+static int native(void *p, const void *e) { (void)p; (void)e; native_calls++; return 7; }
+static int player_key(void *t, unsigned k, unsigned o, unsigned c, unsigned x, unsigned y, unsigned z) {
+    (void)t; (void)k; (void)o; (void)c; (void)x; (void)y; (void)z; return 9;
+}
+static void *original_for(unsigned long a) { return a == 0x00306b78u ? (void *)native : (void *)player_key; }
+static unsigned answers(const struct rx3_mode_event *e) { calls++; seen = *e; return answer; }
+static void close_panel(void) { closes++; }
+static int watch(const struct rx3_key_event *e) { (void)e; keys++; return 0; }
+static const char a = 0, b = 0;
+int main(void) {
+    rx3_input_bind_mode_keys(close_panel);
+    assert(rx3_input_owned.claim_mode_keys(&b));
+    assert(rx3_input_owned.register_mode(&a, answers) && !rx3_input_owned.register_mode(&b, answers));
+    int (*mode)(void *, const void *) = hooked(0x00306b78u);
+    int (*key)(void *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned) = hooked(0x0037ad64u);
+    uint8_t player[0x80] = {0}, event[12] = {0};
+    player[0x26] = 2; player[0x74] = 2; player[0x7b] = 1;
+    event[8] = 0x15; event[9] = 0x41;
+    /* The deck is the player's when no channel names it, and SHIFT is that deck's own. */
+    key(0, RX3_KEY_SHIFT, 0, 1, 0, 0, 0);
+    assert(mode(player, event) == 7 && calls == 1 && closes == 1 && native_calls == 1);
+    assert(seen.mode == 2 && seen.deck == 1 && !seen.shift && seen.pad_mode == 2 && seen.pad_page == 1);
+    event[10] = 1; assert(mode(player, event) == 7 && !seen.deck && seen.shift);
+    key(0, RX3_KEY_SHIFT, 3, 1, 0, 0, 0);
+    assert(mode(player, event) == 7 && !seen.shift && calls == 3 && closes == 3);
+    /* Each answer on its own. */
+    answer = RX3_MODE_TAKEN; assert(mode(player, event) == 1 && native_calls == 3 && closes == 4);
+    answer = RX3_MODE_KEEP_PANEL; assert(mode(player, event) == 7 && native_calls == 4 && closes == 4);
+    /* A release, and any other key, are the player's. */
+    answer = RX3_MODE_TAKEN | RX3_MODE_KEEP_PANEL; calls = 0;
+    event[11] = 2; assert(mode(player, event) == 7);
+    event[11] = 0; event[8] = 0x17; assert(mode(player, event) == 7 && !calls);
+    /* Each hook stays for whoever else is on it. */
+    assert(rx3_input_owned.register_key(&b, 10, watch));
+    rx3_input_owned.unregister_owner(&a); assert(!detached);
+    event[8] = 0x15; assert(mode(player, event) == 7 && !calls && closes == 5);
+    assert(rx3_input_owned.register_mode(&a, answers));
+    rx3_input_owned.unregister_owner(&b); assert(!detached);
+    assert(mode(player, event) == 1 && calls == 1);
+    rx3_input_owned.unregister_owner(&a); assert(detached == 2);
+    return 0;
+}
+''', ['core/services/rx3_input.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function'])
 
     def test_declared_lights_reach_only_the_leds_they_name(self):
         self.run_units(HOOKS + r"""
@@ -378,6 +432,97 @@ int main(void) {
     return 0;
 }
 ''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function'])
+
+    def test_a_stock_picture_takes_its_number_from_another(self):
+        self.run_units(HOOKS + r'''
+#include "core/services/rx3_images.h"
+static void *original_for(unsigned long a) { (void)a; return (void *)1; }
+static const char jumps = 0;
+/* Offsets are 32 bits on the deck, so the pixels sit beside their table. */
+static struct { uint8_t table[RX3_NATIVE_IMAGE_COUNT * 44u]; uint16_t pixels[4][24], copies[4][24]; } s;
+static unsigned copied;
+void *near_mmap(void *a, size_t n, int p, int f, int d, off_t o) {
+    (void)a; (void)p; (void)f; (void)d; (void)o; assert(n <= sizeof(s.copies[0]) && copied < 4);
+    return s.copies[copied++];
+}
+static void picture(unsigned image, unsigned at, uint16_t height, uint8_t format, uint16_t value) {
+    uint8_t *record = s.table + image * 44u;
+    uint16_t width = 6;
+    uint32_t offset = (uint32_t)((uint8_t *)s.pixels[at] - s.table);
+    memcpy(record + 4, &width, 2); memcpy(record + 6, &height, 2); memcpy(record + 0x20, &offset, 4);
+    record[0x18] = format;
+    for (unsigned i = 0; i < 24; i++) s.pixels[at][i] = (uint16_t)(value + i);
+}
+int main(void) {
+    picture(0x20, 0, 4, 2, 100); picture(0x21, 1, 4, 2, 200); picture(0x22, 2, 3, 2, 300); picture(0x23, 3, 4, 2, 400);
+    assert(!rx3_images_owned.splice_native(&jumps, 0x20, 0x20, 2, 2));
+    assert(!rx3_images_owned.splice_native(&jumps, RX3_NATIVE_IMAGE_COUNT, 0x21, 2, 2));
+    assert(rx3_images_owned.splice_native(&jumps, 0x20, 0x21, 2, 2));
+    assert(!rx3_images_owned.splice_native(&jumps, 0x20, 0x21, 2, 2));
+    /* Nothing is promised before a table holds it, and an owner may leave. */
+    assert(!rx3_images.spliced(0x20) && rx3_image_contributions() == 1);
+    assert(rx3_images_owned.release_native(&jumps) && !rx3_image_contributions());
+    /* Another height, or a column past the edge: the picture stays as it is. */
+    assert(rx3_images_owned.splice_native(&jumps, 0x21, 0x22, 2, 2));
+    assert(rx3_images_owned.splice_native(&jumps, 0x23, 0x20, 5, 2));
+    assert(rx3_images_owned.splice_native(&jumps, 0x20, 0x21, 2, 2));
+    rx3_image_install_replacements(s.table, 0);
+    rx3_image_publish_tables(s.table, 0, 0);
+    assert(rx3_images.spliced(0x20) && !rx3_images.spliced(0x21) && !rx3_images.spliced(0x23) && copied == 1);
+    /* The player's own pixels are read, never written. */
+    for (unsigned i = 0; i < 24; i++) assert(s.pixels[0][i] == 100 + i && s.pixels[1][i] == 200 + i);
+    struct rx3_native_image native;
+    /* The theme converts it like any picture: a splice is not a replacement. */
+    assert(!rx3_images.replaced(0x20) && rx3_images.native_image(0x20, &native));
+    assert(native.width == 6 && native.height == 4 && native.format == 2);
+    assert(native.pixels == s.copies[0]);
+    for (unsigned y = 0; y < 4; y++) for (unsigned x = 0; x < 6; x++)
+        assert(native.pixels[y * 6 + x] == (y && y < 3 && x >= 2 && x < 4 ? 200u : 100u) + y * 6 + x);
+    /* Published: they stay, and nothing else comes in. */
+    assert(!rx3_images_owned.release_native(&jumps) && rx3_images.spliced(0x20));
+    assert(!rx3_images_owned.splice_native(&jumps, 0x24, 0x21, 2, 2));
+    return 0;
+}
+''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function', '-Dmmap=near_mmap'])
+
+    def test_a_stock_picture_is_gone_over_on_a_copy(self):
+        self.run_units(HOOKS + r'''
+#include "core/services/rx3_images.h"
+static void *original_for(unsigned long a) { (void)a; return (void *)1; }
+static struct { uint8_t table[RX3_NATIVE_IMAGE_COUNT * 44u]; uint16_t pixels[3][24], copies[4][24]; } s;
+static unsigned copied, seen;
+void *near_mmap(void *a, size_t n, int p, int f, int d, off_t o) {
+    (void)a; (void)p; (void)f; (void)d; (void)o; assert(n <= sizeof(s.copies[0]) && copied < 4);
+    return s.copies[copied++];
+}
+int near_munmap(void *a, size_t n) { (void)a; (void)n; copied--; return 0; }
+static void picture(unsigned image, unsigned at, uint8_t format) {
+    uint8_t *record = s.table + image * 44u;
+    uint16_t width = 6, height = 4;
+    uint32_t offset = (uint32_t)((uint8_t *)s.pixels[at] - s.table);
+    memcpy(record + 4, &width, 2); memcpy(record + 6, &height, 2); memcpy(record + 0x20, &offset, 4);
+    record[0x18] = format;
+    for (unsigned i = 0; i < 24; i++) s.pixels[at][i] = (uint16_t)(at * 100 + i);
+}
+static int paint(unsigned image, uint16_t *pixels, unsigned width, unsigned height) {
+    seen++; assert(width == 6 && height == 4 && pixels != s.pixels[image - 0x20]);
+    pixels[3] = 999; return image != 0x21;
+}
+static const uint16_t *shown(unsigned image) {
+    uint32_t offset; memcpy(&offset, s.table + image * 44u + 0x20, 4); return (const uint16_t *)(s.table + offset);
+}
+int main(void) {
+    picture(0x20, 0, 2); picture(0x21, 1, 2); picture(0x22, 2, 9);
+    rx3_image_retouch(s.table, 0x20, 0x22, paint);
+    /* 0x21 was refused, and 0x22 is not plain pixels: both stay the player's. */
+    assert(seen == 2 && copied == 1);
+    assert(shown(0x20) == s.copies[0] && shown(0x20)[3] == 999 && shown(0x20)[4] == 4);
+    assert(shown(0x21) == s.pixels[1] && shown(0x22) == s.pixels[2]);
+    for (unsigned at = 0; at < 3; at++) for (unsigned i = 0; i < 24; i++) assert(s.pixels[at][i] == at * 100 + i);
+    return 0;
+}
+''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function',
+                                    '-Dmmap=near_mmap', '-Dmunmap=near_munmap'])
 
 
 if __name__ == '__main__':

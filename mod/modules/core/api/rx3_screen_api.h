@@ -12,7 +12,8 @@
 struct rx3_screen_client {
     /* Once per native draw, before the core's own pending UI work. */
     void (*pending)(void);
-    /* Nonzero when the client drew this native image itself. */
+    /* Nonzero when the client drew this native image itself. The pads a live
+       panel stands in for are not asked about. */
     int (*draw_image)(void *render, const void *image);
     /* Nonzero drops this native text draw. */
     int (*hide_text)(const void *text);

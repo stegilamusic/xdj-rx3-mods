@@ -40,6 +40,8 @@ static const struct rx3_loader_service loader = {loader_claim, loader_submit, lo
 /* The owner-less entries: the core keeps what start() registers through them. */
 static int on_pad(unsigned p, rx3_pad_handler h) { assert(h && p); if (!step()) return 0; pads++; pad = h; return 1; }
 static int on_key(unsigned p, rx3_key_handler h) { assert(h && p); if (!step()) return 0; keys++; key = h; return 1; }
+static unsigned mode_keys;
+static int on_mode(rx3_mode_handler h) { assert(h); if (!step()) return 0; mode_keys++; return 1; }
 static int on_lights(unsigned r, rx3_light_fn f) { assert(f && r <= 1); if (!step()) return 0; leds++; lights[r] = f; return 1; }
 static int close_modes(void) { if (!step()) return 0; modes++; return 1; }
 static int on_stream(rx3_deck_stream_fn f) { assert(f); if (!step()) return 0; streams++; stream = f; return 1; }
@@ -62,7 +64,7 @@ static const struct rx3_memory_service memory_mock={mock_reserve,mock_move,mock_
 static const struct rx3_panel_service panels = {.register_row = register_row};
 static const struct rx3_input_service input = {.shift_held = shift_held,
     .blink_on = blink_on, .blink_restart = blink_restart,
-    .on_pad = on_pad, .on_key = on_key, .on_lights = on_lights, .close_panels_on_mode_keys = close_modes};
+    .on_pad = on_pad, .on_key = on_key, .on_mode_key = on_mode, .on_lights = on_lights, .close_panels_on_mode_keys = close_modes};
 static int deck_bpm(unsigned d) { (void)d; return 12000; }
 static const struct rx3_audio_service audio = {.deck_bpm = deck_bpm,
     .on_deck_stream = on_stream, .on_master = on_master};
@@ -120,7 +122,7 @@ int main(void) {
     assert(modes == 1 && masters == 1 && pads == 1 && keys == 1 && leds == 1 && rows == 1);
     assert(row && row->panel_id == 3 && row->activate);
     /* The pads belong to the player until the panel is shown. */
-    struct rx3_pad_event press = {0x4117, 0, 1, 0, 0};
+    struct rx3_pad_event press = {0x4117, 0, 1, 0, 0, 0};
     assert(!pad(&press));
     struct rx3_light light = {RX3_LIGHT_NATIVE, 0};
     lights[RX3_LIGHTS_PADS](0, 0, &light); assert(light.state == RX3_LIGHT_NATIVE);
@@ -171,7 +173,7 @@ int main(void) {
     setenv("RX3_SAMPLES_DIR", folder, 1);
     assert((*rx3_samples_module.services=&services,rx3_samples_module.start()));
     row->activate(1);
-    struct rx3_pad_event press = {0x4117, 0, 1, 0, 0};
+    struct rx3_pad_event press = {0x4117, 0, 1, 0, 0, 0};
     assert(pad(&press));
     struct rx3_stereo bus[4] = {{0, 0}};
     master(bus, 4);
@@ -193,7 +195,7 @@ int main(void) {
     setenv("RX3_STEMS_DIR", "/nonexistent-stems", 1);
     assert(rx3_stems_module.configured());
     assert((*rx3_stems_module.services=&services,rx3_stems_module.start()));
-    assert(streams == 1 && pads == 1 && leds == 1 && rows == 1);
+    assert(streams == 1 && pads == 1 && mode_keys == 1 && leds == 1 && rows == 1);
     assert(row && row->panel_id == 2);
     /* No stem files: the deck stays stock, its pads stay native. */
     rx3_stems_module.track_will_load(0, (void *)1, "/usb/Contents/track.wav");
@@ -204,7 +206,7 @@ int main(void) {
     /* No package: nothing to copy, and no waveform until one is loaded. */
     assert(!stems_wave_read(0, 0, 0, column, 1) && !stems_wave_read(2, 0, 0, column, 1));
     for (unsigned code = 0x4117; code <= 0x411e; code++) {
-        struct rx3_pad_event press = {code, 0, 1, 0, 2};
+        struct rx3_pad_event press = {code, 0, 1, 0, 2, 0};
         assert(!pad(&press));
     }
     struct rx3_stereo out[2] = {{1, -1}, {1, -1}};
@@ -212,7 +214,7 @@ int main(void) {
     assert(out[0].left == 1 && out[1].right == -1);
     core_stop(rx3_stems_module.stop);
     assert(loader_releases == 1);
-    for (unsigned at = 1; at <= 5; at++) {
+    for (unsigned at = 1; at <= 6; at++) {
         calls = 0; fail_at = at;
         assert(!(*rx3_stems_module.services=&services,rx3_stems_module.start()));
         core_stop(rx3_stems_module.stop);
