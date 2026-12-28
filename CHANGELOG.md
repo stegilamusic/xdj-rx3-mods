@@ -22,7 +22,7 @@
 - **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
 - **BEAT LOOP 2 and BEAT JUMP 2**: their titles are grey with thin lines, like every other pad page, instead of bold white.
 - **KEY, STEMS, STATUS and BEAT FX tabs**: a real grid of two by two. A vertical line now stands between the tabs, and every line stays in place, in the same grey, whichever tab is open. The labels are all the same size, SAMPLES included. KEY and STEMS were taller and narrower than the two below.
-- **DECK 1 and DECK 2 boxes**: a thin grey frame now closes round both, lighter on the deck in use. The player framed one deck only, three pixels off the box on two sides, with a corner missing. The blue line under the name is grey. If you gave your drive another colour in rekordbox, the line keeps it. The second line, over the track titles, is gone.
+- **DECK 1 and DECK 2 boxes**: a thin grey frame now closes round both, lighter on the deck in use. The player framed one deck only, three pixels off the box on two sides, with a corner missing. The blue line under the name is grey. If you gave your drive another colour in rekordbox, the line keeps it. The second line, over the track titles, is gone, and the block with the title reaches the frame.
 - **STEMS, KEY, SAMPLES and BEAT FX titles**: same grey, same letter weight and same lines as HOT CUE and the other pad pages. In LIGHT they were paler.
 
 ### 🐛 Fixed

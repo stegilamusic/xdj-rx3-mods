@@ -11,11 +11,11 @@ SOURCE = harness.MODULES / 'core/ui/rx3_deck_box.c'
 # The player's memory and its window calls, at addresses a computer can use.
 PLAYER = r'''
 #include "core/api/rx3_platform.h"
-struct window { int x, y, width, height; uint32_t colour; uint16_t pixels[210]; int moves, fills; };
-static struct window made[8];
-static void *kept_windows[8];
+struct window { int x, y, width, height; uint32_t colour; uint16_t pixels[620 * 3]; int moves, fills; };
+static struct window made[8], lines[2];
+static void *kept_windows[8], *kept_lines[2];
 static uint32_t kept_shown[2];
-static uint32_t literals[2];
+static uint32_t literals[3];
 static uint32_t code[3][2] = {{0xe92d4070u, 0xe24dd008u}, {0xe59f3140u, 0xe92d4030u}, {0xe92d4030u, 0xe24dd014u}};
 static int light, logged, refuse;
 static unsigned long hooked[3];
@@ -46,6 +46,7 @@ def built():
         text = text.replace(cast, f'window_{name.lower()}')
     for name, place in (('DECK_FRAME_SHOWN_LITERAL', '&literals[0]'), ('DECK_FRAME_WINDOWS_LITERAL', '&literals[1]'),
                         ('DECK_FRAME_SHOWN', 'kept_shown'), ('DECK_FRAME_WINDOWS', 'kept_windows'),
+                        ('STRIP_KEPT_LITERAL', '&literals[2]'), ('STRIP_LINE_WINDOWS', 'kept_lines'),
                         ('DECK_WINDOW_MOVE', 'code[0]'), ('DECK_WINDOW_COLOUR', 'code[1]'),
                         ('DECK_WINDOW_FILL', 'code[2]')):
         text, count = re.subn(rf'#define {name}\s+\(\(unsigned long\)0x[0-9a-f]+\)',
@@ -103,7 +104,7 @@ class DeckBoxTests(unittest.TestCase):
     def test_both_boxes_have_a_whole_frame(self):
         self.run_units(built() + SCREEN + r'''
 int main(void) {
-    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS; literals[2] = (uint32_t)STRIP_KEPT;
     assert(rx3_deck_box_install() && !logged);
     player_makes(0); player_makes(1);
     original_deck_frame(0, 0); original_deck_frame(1, 1);
@@ -134,7 +135,7 @@ int main(void) {
     /* Before the frame is ours, the line is the player's too. */
     assert(!rx3_deck_box_line(0x1101, line[0], &colour) && colour == 0xff100700u);
     refuse = 1; assert(!rx3_deck_box_install() && logged == 2);
-    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS; literals[2] = (uint32_t)STRIP_KEPT;
     assert(!rx3_deck_box_install() && logged == 4);
     refuse = 0; assert(rx3_deck_box_install());
     for (int deck = 0; deck < 2; deck++) {
@@ -154,20 +155,45 @@ int main(void) {
 ''', [], FLAGS)
 
     def test_no_line_over_the_track_titles(self):
-        self.run_units(built() + r'''
+        self.run_units(built() + SCREEN + r'''
+static uint16_t line_at(int deck, int x, int y) { struct window *w = &lines[deck]; return w->pixels[y * 620 + x - w->x]; }
+/* What the player does with a new line: the colour it asked for, over all of it. */
+static void player_line(int deck) {
+    uint32_t colour = 0x00100700u;
+    struct window *w = &lines[deck];
+    memset(w, 0, sizeof(*w)); w->x = 10 + 640 * deck; w->y = 581; w->width = 620; w->height = 3;
+    original_strip_colour[0](0, &colour); w->colour = colour; kept_lines[deck] = w;
+    window_fill(w, 0, 0, 620u | 3u << 16);
+}
+/* The block under it: ground at 10 and 629, the cell of DECK 1 from 11, the title from 106. */
+static void continues(int deck) {
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 620; x++)
+        assert(line_at(deck, 10 + 640 * deck + x, y) == 1 + (x == 0 || x == 619 ? 0 : x < 96 ? 3 : 4));
+}
 int main(void) {
     literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
-    assert(rx3_deck_box_install() && hooks == 3 && !logged);
+    /* Kept elsewhere: the player's lines are left alone. */
+    assert(!rx3_deck_box_install() && hooks == 1 && logged == 1 && !original_strip_colour[0]);
+    literals[2] = (uint32_t)STRIP_KEPT; hooks = 0;
+    assert(rx3_deck_box_install() && hooks == 3 && logged == 1);
     assert(hooked[0] == 0x00285c88u && hooked[1] == 0x002afea8u);
-    /* On the main screen, then over a list. */
-    for (int i = 0; i < 2; i++) {
-        /* No colour given to the drive, the eight of rekordbox, and none it knows: the ground. */
-        for (unsigned int drive = 0; drive < 11; drive++) {
-            uint32_t colour = 0x00100700u;
-            original_strip_colour[i](drive, &colour); assert(!colour);
-        }
-        original_strip_colour[i](0, 0);
+    /* Over a list, the ground, whatever colour the drive has in rekordbox. */
+    for (unsigned int drive = 0; drive < 11; drive++) {
+        uint32_t colour = 0x00100700u;
+        original_strip_colour[1](drive, &colour); assert(!colour);
     }
+    original_strip_colour[0](0, 0); original_strip_colour[1](0, 0);
+    /* On the main screen it continues the block up to the frame. */
+    player_makes(0); player_makes(1); player_line(0); player_line(1);
+    original_deck_frame(0, 0); original_deck_frame(1, 1);
+    continues(0); continues(1); framed(0, 1 + 12); framed(1, 1 + 25);
+    /* Painted once, and again when the player makes a line again. */
+    int painted = lines[0].fills;
+    original_deck_frame(0, 1); original_deck_frame(0, 0); assert(lines[0].fills == painted);
+    player_line(0); original_deck_frame(0, 0); continues(0);
+    /* A line that is not there yet waits for the next update. */
+    player_line(1); kept_lines[1] = 0; original_deck_frame(1, 1);
+    kept_lines[1] = &lines[1]; original_deck_frame(1, 1); continues(1);
     assert(rx3_deck_box_remove() && !original_strip_colour[0] && !original_strip_colour[1]);
     return 0;
 }

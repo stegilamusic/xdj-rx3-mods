@@ -12,7 +12,8 @@
  * The line under the name has the colour the drive was given in rekordbox. Its
  * default, blue, becomes the grey of the frame. The other seven were chosen by
  * the DJ and stay. The player repeats that colour in a line on top of each
- * strip, which is left out: it takes the ground's colour.
+ * strip. That line is left out: on the main screen it continues the block with
+ * the title up to the frame, and under a list it takes the ground's colour.
  */
 #include "../services/rx3_hooks.h"
 #include "../services/rx3_images.h"
@@ -64,9 +65,23 @@
    else calls them. */
 #define STRIP_COLOUR_HOME ((unsigned long)0x00285c88)
 #define STRIP_COLOUR_LIST ((unsigned long)0x002afea8)
-/* The ground, which the fill adapter takes to its light value in LIGHT. A
-   transparent line would show what the last screen left there. */
+/* The windows of the main screen's two lines, 620x3, and the word of the
+   player's code that points to what it keeps for the strips. */
+#define STRIP_KEPT         ((unsigned long)0x02683758)
+#define STRIP_KEPT_LITERAL ((unsigned long)0x002860a0)
+#define STRIP_LINE_WINDOWS ((unsigned long)0x02683b70)
+/* The block under the line: a pixel of ground, the cell with DECK 1 or DECK 2,
+   the title, a pixel of ground. */
+#define STRIP_CELL_X     1
+#define STRIP_TITLE_X    96
+#define STRIP_TITLE_END  619
+#define STRIP_LINE_WIDTH 620
+#define STRIP_LINE_THICK 3u
+/* The fill adapter takes these to their light values in LIGHT. A transparent
+   line would show what the last screen left there. */
 #define STRIP_GROUND 0u
+#define STRIP_CELL   0x00030603u
+#define STRIP_TITLE  0x00040804u
 
 typedef void (*deck_frame_fn)(int, int);
 static deck_frame_fn original_deck_frame;
@@ -78,7 +93,19 @@ static strip_colour_fn original_strip_colour[2];
 static struct installed_hook strip_colour_hook[2];
 static const uint8_t strip_colour_guard[8] = {0x00, 0x00, 0x51, 0xe3, 0x1e, 0xff, 0x2f, 0x01};
 
-static void strip_line_colour(unsigned int drive, uint32_t *colour)
+/* A bit for each deck whose line was made since it was last painted here. */
+static unsigned int strip_unpainted;
+
+/* The player fills the whole line with this. The cell is painted over it on the
+   next update of the DECK boxes, which comes with every update of the screen. */
+static void home_strip_colour(unsigned int drive, uint32_t *colour)
+{
+    (void)drive;
+    if (colour) *colour = STRIP_TITLE;
+    strip_unpainted = 3u;
+}
+
+static void list_strip_colour(unsigned int drive, uint32_t *colour)
 {
     (void)drive;
     if (colour) *colour = STRIP_GROUND;
@@ -107,9 +134,22 @@ static void deck_frame_side(void *window, int x, int y, int across, uint32_t col
     }
 }
 
+static void strip_line_updated(unsigned int index)
+{
+    if (!(strip_unpainted & 1u << index)) return;
+    void *window = ((void *const *)STRIP_LINE_WINDOWS)[index];
+    if (!window) return;
+    strip_unpainted &= ~(1u << index);
+    deck_frame_part(window, 0, 0, STRIP_CELL_X, STRIP_LINE_THICK, STRIP_GROUND);
+    deck_frame_part(window, STRIP_CELL_X, 0, STRIP_TITLE_X - STRIP_CELL_X, STRIP_LINE_THICK, STRIP_CELL);
+    deck_frame_part(window, STRIP_TITLE_END, 0, STRIP_LINE_WIDTH - STRIP_TITLE_END, STRIP_LINE_THICK,
+                    STRIP_GROUND);
+}
+
 static void deck_frame_updated(int deck, int in_use)
 {
     unsigned int index = deck != 0;
+    strip_line_updated(index);
     /* Bottom, right, left and top: a pair of windows each, one per deck. */
     void *const *windows = (void *const *)DECK_FRAME_WINDOWS + index;
     volatile uint32_t *shown = (volatile uint32_t *)DECK_FRAME_SHOWN + index;
@@ -137,10 +177,11 @@ int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour)
 static int strip_line_install(void)
 {
     static const unsigned long address[2] = {STRIP_COLOUR_HOME, STRIP_COLOUR_LIST};
-    int installed = 1;
-    for (unsigned int i = 0; i < 2u; i++)
-        if (!install_hook(&strip_colour_hook[i], address[i], strip_colour_guard,
-                          (void *)strip_line_colour, (void **)&original_strip_colour[i])) installed = 0;
+    static const strip_colour_fn replacement[2] = {home_strip_colour, list_strip_colour};
+    int installed = *(const uint32_t *)STRIP_KEPT_LITERAL == (uint32_t)STRIP_KEPT;
+    for (unsigned int i = 0; installed && i < 2u; i++)
+        installed = install_hook(&strip_colour_hook[i], address[i], strip_colour_guard,
+                                 (void *)replacement[i], (void **)&original_strip_colour[i]) != 0;
     if (!installed) log_line("warning: the line over the track titles stays");
     return installed;
 }
