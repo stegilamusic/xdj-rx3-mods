@@ -29,7 +29,7 @@ Il firmware di riferimento è l'**1.20**.
 - I pulsanti KEY sono come quelli di STEMS, con la tonalità di arrivo scritta sotto e le note classiche (Am, F#m, Bb), mai 8A o 12A. Le note anche nella colonna KEY dell'elenco brani.
 - Una sola sezione STEMS, quella con le onde: la apre SHIFT + SLIP LOOP, che le dà i pad di quella piastra. SLIP LOOP da solo tiene i suoi loop e RELEASE FX i suoi effetti.
 - BEAT FX e SAMPLES come STEMS e KEY: fondo in tinta unita, niente puntini, pulsanti in colori neutri e mai blu.
-- Tutte le pagine dei pad hanno lo stesso titolo grigio con le righe sottili, anche BEAT LOOP 2 e BEAT JUMP 2.
+- Tutte le pagine dei pad hanno lo stesso titolo grigio con le righe sottili, anche BEAT LOOP 2 e BEAT JUMP 2. STEMS, KEY, SAMPLES e BEAT FX usano lo stesso grigio e lo stesso spessore.
 
 ## Da fare o da verificare
 

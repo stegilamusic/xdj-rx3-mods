@@ -177,8 +177,15 @@ int main(void) {
         const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
         static const uint32_t colours[] = {GREEN, RED, BLUE};
         assert(at(0, 0) == rx3_canvas_pack(p->ground));
-        /* The rule crosses the strip and opens for the title. */
-        assert(at(view.origin, RX3_STRIP_RULE_Y) == rx3_canvas_pack(p->rule));
+        /* The rule crosses the strip and opens for the title, where HOT CUE has
+           it: the same two columns for every short name. */
+        for (int x = 0; x < RX3_STRIP_SPAN; x++) {
+            uint16_t here = at(view.origin + x, RX3_STRIP_RULE_Y);
+            if (x < 262 || x >= 356) assert(here == rx3_canvas_pack(p->rule));
+            else if (x < 272 || x >= 346) assert(here == rx3_canvas_pack(p->ground));
+        }
+        /* In the player's own grey, which the light theme makes of 7b7d7b. */
+        assert(rx3_canvas_pack(p->title) == (light ? 0x630c : 0x7bef));
         assert(inside(view.origin + 270, view.origin + 350, RX3_STRIP_TITLE_Y, RX3_STRIP_TITLE_Y + 9, p->title) > 10);
         assert(cells[0].x1 == view.origin && cells[2].x2 == view.origin + RX3_STRIP_SPAN - 1);
         for (int i = 0; i < 3; i++) {

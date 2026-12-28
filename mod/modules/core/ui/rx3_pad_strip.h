@@ -28,8 +28,13 @@
 #define RX3_STRIP_SPAN      619
 #define RX3_STRIP_GAP         9
 #define RX3_STRIP_TITLE_Y     5
-#define RX3_STRIP_RULE_Y      9
+#define RX3_STRIP_RULE_Y      8
 #define RX3_STRIP_TITLE_GAP  10
+/* Between two letters of a title, in sixteenths of a pixel. */
+#define RX3_STRIP_TITLE_TRACKING 12u
+/* The player rules every pad mode up to these columns, however short its name. */
+#define RX3_STRIP_RULE_LEFT  262
+#define RX3_STRIP_RULE_RIGHT 356
 #define RX3_STRIP_KEY_Y      23
 #define RX3_STRIP_LANE_Y     53
 #define RX3_STRIP_CELL_H     20
@@ -49,7 +54,7 @@ struct rx3_strip_palette {
 };
 static const struct rx3_strip_palette rx3_strip_palettes[2] = {
     {0x000000u, 0x232323u, 0x7d7d7du, 0x232323u, 0x8a8a8au, 0x404040u, 0xffffffu, 0xc8c8c8u, 0x5f5f5fu},
-    {0xdcdcdcu, 0xefefefu, 0x707070u, 0xefefefu, 0x606060u, 0xb4b4b4u, 0x000000u, 0x404040u, 0xa5a5a5u},
+    {0xdcdcdcu, 0xefefefu, 0x606060u, 0xefefefu, 0x606060u, 0xb4b4b4u, 0x000000u, 0x404040u, 0xa5a5a5u},
 };
 
 struct rx3_strip_cell {
@@ -227,19 +232,31 @@ static void rx3_strip_lane(uint16_t *out, const struct rx3_strip_palette *palett
         rx3_strip_fill(out, box.x1 + playhead, RX3_STRIP_LANE_Y, 1, RX3_STRIP_CELL_H, palette->head);
 }
 
+/* A title's place in a strip: its left edge, in sixteenths of a pixel, and the
+   columns between its two rules, the last one outside. A long name takes more. */
+static unsigned int rx3_strip_title_place(const uint16_t *title, int gap[2])
+{
+    unsigned int width = rx3_label_width(&rx3_title_face, title, RX3_STRIP_TITLE_TRACKING);
+    unsigned int left = (RX3_STRIP_SPAN << 3) - (width >> 1);
+    gap[0] = (int)(left >> 4) - RX3_STRIP_TITLE_GAP;
+    gap[1] = (int)((left + width) >> 4) + RX3_STRIP_TITLE_GAP;
+    if (gap[0] > RX3_STRIP_RULE_LEFT) gap[0] = RX3_STRIP_RULE_LEFT;
+    if (gap[1] < RX3_STRIP_RULE_RIGHT) gap[1] = RX3_STRIP_RULE_RIGHT;
+    return left;
+}
+
 static void rx3_strip_render(const struct rx3_strip_view *view, uint16_t *out)
 {
     const struct rx3_strip_palette *palette = &rx3_strip_palettes[view->light ? 1 : 0];
-    unsigned int title = rx3_label_width(&rx3_title_face, view->title, 16u);
-    unsigned int centre = ((unsigned int)view->origin << 4) + (RX3_STRIP_SPAN << 3);
 
     rx3_strip_fill(out, 0, 0, RX3_STRIP_WIDTH, RX3_STRIP_HEIGHT, palette->ground);
     rx3_strip_fill(out, view->origin, RX3_STRIP_RULE_Y, RX3_STRIP_SPAN, 1, palette->rule);
-    if (title) {
-        unsigned int left = centre - (title >> 1);
-        rx3_strip_fill(out, (int)(left >> 4) - RX3_STRIP_TITLE_GAP, RX3_STRIP_RULE_Y,
-                       (int)(title >> 4) + 2 * RX3_STRIP_TITLE_GAP, 1, palette->ground);
-        rx3_strip_text(out, &rx3_title_face, view->title, left, RX3_STRIP_TITLE_Y, 16u, palette->title);
+    if (view->title && *view->title) {
+        int gap[2];
+        unsigned int left = rx3_strip_title_place(view->title, gap) + ((unsigned int)view->origin << 4);
+        rx3_strip_fill(out, view->origin + gap[0], RX3_STRIP_RULE_Y, gap[1] - gap[0], 1, palette->ground);
+        rx3_strip_text(out, &rx3_title_face, view->title, left, RX3_STRIP_TITLE_Y,
+                       RX3_STRIP_TITLE_TRACKING, palette->title);
     }
     for (int i = 0; i < view->count && i < RX3_STRIP_PART_MAX; i++) {
         rx3_strip_key(out, palette, &view->cells[i]);

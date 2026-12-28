@@ -52,19 +52,14 @@
 static const uint16_t rx3_beatfx_bank_name[] = {'B','E','A','T',' ','F','X',' ','B','A','N','K',0};
 static const uint16_t rx3_beatfx_xpad_name[] = {'X','-','P','A','D',0};
 
-/* The left edge of a title in its pane, in sixteenths of a pixel. */
-static unsigned int rx3_beatfx_title_left(const uint16_t *name)
-{
-    return (RX3_BEATFX_ORIGIN << 4) + (RX3_STRIP_SPAN << 3) -
-           (rx3_label_width(&rx3_title_face, name, 16u) >> 1);
-}
-
 static void rx3_beatfx_title(const struct rx3_canvas *canvas, const uint16_t *name, int x)
 {
     const struct rx3_strip_palette *palette = &rx3_strip_palettes[0];
+    int gap[2];
+    unsigned int left = rx3_strip_title_place(name, gap) + (RX3_BEATFX_ORIGIN << 4) - ((unsigned int)x << 4);
     rx3_canvas_fill(canvas, 0, 0, canvas->width, canvas->height, palette->ground);
-    rx3_label_draw(canvas, &rx3_title_face, name, rx3_beatfx_title_left(name) - ((unsigned int)x << 4),
-                   RX3_STRIP_TITLE_Y - RX3_BEATFX_TITLE_Y, 16u, palette->title);
+    rx3_label_draw(canvas, &rx3_title_face, name, left, RX3_STRIP_TITLE_Y - RX3_BEATFX_TITLE_Y,
+                   RX3_STRIP_TITLE_TRACKING, palette->title);
     /* Letters only: the pane's ground and rules are behind them. */
     for (int i = 0; i < canvas->width * canvas->height; i++)
         if (canvas->pixels[i] == rx3_canvas_pack(palette->ground)) canvas->pixels[i] = RX3_BEATFX_KEY;
@@ -74,12 +69,11 @@ static void rx3_beatfx_title(const struct rx3_canvas *canvas, const uint16_t *na
    outside it: moved to where a strip has its own. 0 if it is something else. */
 static int rx3_beatfx_rule(uint16_t box[4], int xpad)
 {
-    const uint16_t *name = xpad ? rx3_beatfx_xpad_name : rx3_beatfx_bank_name;
-    int left = (int)(rx3_beatfx_title_left(name) >> 4) - RX3_STRIP_TITLE_GAP;
-    int width = (int)(rx3_label_width(&rx3_title_face, name, 16u) >> 4) + 2 * RX3_STRIP_TITLE_GAP;
+    int gap[2];
+    rx3_strip_title_place(xpad ? rx3_beatfx_xpad_name : rx3_beatfx_bank_name, gap);
     if (box[1] != RX3_BEATFX_RULE_Y || box[3] != RX3_BEATFX_RULE_Y + 1) return 0;
-    if (box[2] == RX3_BEATFX_RULE_X1) box[2] = (uint16_t)left;
-    else if (box[0] == RX3_BEATFX_RULE_X2) box[0] = (uint16_t)(left + width);
+    if (box[2] == RX3_BEATFX_RULE_X1) box[2] = (uint16_t)(RX3_BEATFX_ORIGIN + gap[0]);
+    else if (box[0] == RX3_BEATFX_RULE_X2) box[0] = (uint16_t)(RX3_BEATFX_ORIGIN + gap[1]);
     else return 0;
     box[1] = RX3_STRIP_RULE_Y;
     box[3] = RX3_STRIP_RULE_Y + 1;

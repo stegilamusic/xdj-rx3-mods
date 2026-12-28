@@ -8,6 +8,8 @@ of 11 px and its title of 9. Both are the atlas's own white-on-black glyphs,
 scaled down: no other font is involved, so a strip and a button never show two
 typefaces. The atlas has capitals only. The small letters of a key name, as in
 F#m or Bb, are drawn here, each as the few strokes a sans-serif letter is made of.
+The title has fuller stems: the player letters HOT CUE and the other pad modes in
+a heavier cut, and STEMS stands in the same place.
 
 The result is a C header rather than a file on the drive. It is under 6 KB, it
 holds 4-bit coverage instead of colours, and the strip blends it over whatever
@@ -31,10 +33,11 @@ HEADER = HERE / "ui/rx3_label_font.h"
 ATLAS_CAPITALS = 16
 ABOVE, BELOW = 1, 3
 OVERSAMPLE = 16
-# name, capital height, stroke weight, characters from the atlas, small letters
+# name, capital height, stroke weight, atlas pixels added to a stem, characters
+# from the atlas, small letters
 FACES = (
-    ("label", 11, 1.0, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.:/%()#~", "bm"),
-    ("title", 9, 1.35, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-", ""),
+    ("label", 11, 1.0, 0, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.:/%()#~", "bm"),
+    ("title", 9, 1.4, 1, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-", ""),
 )
 # The width of a stroke, in the units below: what the scaled capitals have.
 SMALL_STROKE = 13
@@ -107,9 +110,9 @@ def quantise(glyph, weight):
     return width, [values[row * width:(row + 1) * width] for row in range(rows)]
 
 
-def capital(atlas, character, capitals, weight, below=BELOW):
+def capital(atlas, character, capitals, weight, below=BELOW, stem=0):
     """An atlas capital scaled to `capitals` pixels: (character, width, advance, rows)."""
-    from PIL import Image
+    from PIL import Image, ImageChops
 
     scale = capitals / ATLAS_CAPITALS
     rows = ABOVE + capitals + below
@@ -118,8 +121,10 @@ def capital(atlas, character, capitals, weight, below=BELOW):
     # Room for the box below to reach outside the cell.
     padded = Image.new("L", (source.width + 16, source.height + 16), 0)
     padded.paste(source, (8, 8))
-    width = int(source.width * scale + 0.999) + 1
-    left = 8 + atlas.ink_left - 1 / scale
+    for _ in range(stem):
+        padded = ImageChops.lighter(padded, ImageChops.offset(padded, 1, 0))
+    width = int((source.width + stem) * scale + 0.999) + 1
+    left = 8 + atlas.ink_left + stem / 2 - 1 / scale
     above = 8 + top - ABOVE / scale
     glyph = padded.resize(
         (width, rows), Image.LANCZOS,
@@ -171,10 +176,10 @@ def stroked(character, capitals, stroke, below=BELOW):
 def faces():
     """Every face as (name, rows, capitals, space, [(character, width, advance, rows of 0..15)])."""
     atlas = shipped_atlas()
-    for name, capitals, weight, characters, small in FACES:
+    for name, capitals, weight, stem, characters, small in FACES:
         yield (name, ABOVE + capitals + BELOW, capitals,
                round(atlas.space_advance * capitals / ATLAS_CAPITALS * 16),
-               [capital(atlas, character, capitals, weight) for character in characters]
+               [capital(atlas, character, capitals, weight, stem=stem) for character in characters]
                + [stroked(character, capitals, SMALL_STROKE) for character in small])
 
 
