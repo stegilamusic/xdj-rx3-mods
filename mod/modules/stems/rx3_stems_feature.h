@@ -58,7 +58,9 @@ static unsigned int stems_mode_key(const struct rx3_mode_event *event)
         rx3_pad_page_key(&stems_page, rx3_framework->panels, event) : 0u;
 }
 
-/* Pads 1 to 3 cut a role; with ECHO OUT, pads 5 to 7 cut it with an echo. */
+/* Pads 1 to 3 cut a role; with ECHO OUT, pads 5 to 7 cut it with an echo. Either
+   pad brings back a role that is off: with every role out the deck plays on
+   unheard, and the pad that did it is the first one a hand goes back to. */
 static int stems_pad_echoes(unsigned int pad) { return pad >= 4u; }
 static unsigned int stems_pad_bit(unsigned int deck, unsigned int pad)
 {
@@ -75,7 +77,7 @@ static int stems_pad(const struct rx3_pad_event *event)
     unsigned int deck = event->deck, pad = (unsigned int)pressed, bit = stems_pad_bit(deck, pad);
     struct stems_deck_context *context = &stems_decks[deck];
     if (!bit || context->status != 2u || !context->reader || !context->armed) return 1;
-    if (!stems_pad_echoes(pad)) {
+    if (!stems_pad_echoes(pad) || !(stems_selected(context) & bit)) {
         stems_toggle(context, bit);
     } else {
         int bpm = rx3_framework->audio->deck_bpm(deck);

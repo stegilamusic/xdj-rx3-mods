@@ -118,8 +118,11 @@ int main(void) {
     fill(2); bpm_reads = 0;
     assert(tap(0x411cu) && !(stems_selected(c) & 1u));
     assert(c->echo_request == 1u && c->echo_frames == BEAT && bpm_reads == 1);
-    /* Nothing is left to echo: the gesture is still taken. */
-    assert(tap(0x411cu) && c->echo_request == 1u && bpm_reads == 2);
+    /* Nothing is left to echo: the same pad brings the role back, without another echo. */
+    assert(tap(0x411cu) && (stems_selected(c) & 1u) && c->echo_request == 1u && bpm_reads == 1);
+    /* So it does for a role cut by the pad above or by touch. */
+    fill(2); assert(tap(0x4118u) && !(stems_selected(c) & 1u));
+    assert(tap(0x411cu) && stems_selected(c) == 7u && !c->echo_request);
     return 0;
 }
 ''')

@@ -61,15 +61,42 @@ static void stems_blink_idle(void)
         rx3_framework->input->blink_restart();
 }
 
-/* Watcher thread while the STEMS tab is open, since a pad handler may not
-   write. What the last echo press read: the tempo fader's effect on it can only
-   be seen on a deck. */
+/* Watcher thread, since a pad handler may not write. What the last echo press
+   read: the tempo fader's effect on it can only be seen on a deck. */
 static void stems_echo_report(unsigned int deck)
 {
     unsigned int report = __atomic_exchange_n(&stems_decks[deck].echo_report, 0u, __ATOMIC_SEQ_CST);
     if (!report) return;
     log_number("stem echo deck = ", deck + 1u);
     log_number("stem echo bpm x100 = ", report - 1u);
+}
+
+/* Which roles a deck plays, when that changed: a deck with every role out plays
+   on unheard, and nothing else in the log tells it from a fault. */
+static void stems_levels_report(unsigned int deck)
+{
+    static uint32_t seen[2];
+    const struct stems_deck_context *context = &stems_decks[deck];
+    uint32_t levels = __atomic_load_n(&context->levels, __ATOMIC_SEQ_CST);
+    if (!__atomic_load_n(&context->payloads[0].data, __ATOMIC_SEQ_CST) || seen[deck] == levels) return;
+    seen[deck] = levels;
+    char line[] = "deck 0 stems: INST 000 VOCAL 000 DRUMS 000";
+    static const unsigned char at[3] = {19u, 29u, 39u};
+    line[5] = (char)('1' + deck);
+    for (unsigned int i = 0; i < 3u; i++) {
+        unsigned int level = (levels >> (i * 7u)) & 127u;
+        for (unsigned int digit = 3u; digit--; level /= 10u)
+            line[at[i] + digit] = (char)('0' + level % 10u);
+    }
+    log_line(line);
+}
+
+static void stems_report(void)
+{
+    for (unsigned int deck = 0; deck < 2u; deck++) {
+        stems_echo_report(deck);
+        stems_levels_report(deck);
+    }
 }
 
 static void release_payload(struct stem_payload *payload)
@@ -188,6 +215,6 @@ static void stems_stop(void)
 
 RX3_MODULE(rx3_stems_module,
     .name = "stems", .configured = stems_configured,
-    .start = stems_start, .stop = stems_stop,
+    .start = stems_start, .stop = stems_stop, .report = stems_report,
     .track_did_load = stems_feature_track_did_load,
     .track_will_load = stems_feature_track_will_load);

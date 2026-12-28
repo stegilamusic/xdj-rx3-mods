@@ -37,7 +37,7 @@ Il firmware di riferimento è l'**1.20**.
 
 ## Da fare o da verificare
 
-- Provata su un XDJ-RX3 vero, firmware 1.20, il 28 dicembre 2026 con la versione f5bf407: oltre 25 minuti senza errori nei log, KEY mai fuori tempo, un file di stems caricato. Da rifare con i pad di KEY e l'echo out, visti solo nell'emulatore. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
+- Provata su un XDJ-RX3 vero, firmware 1.20, il 28 dicembre 2026 con la versione f5bf407: oltre 25 minuti senza errori nei log, KEY mai fuori tempo, un file di stems caricato. Con la 4361786 (pad di KEY, echo out, tema chiaro), lo stesso giorno, a un certo punto l'audio è sparito mentre i due deck suonavano ancora. La causa non è certa: nell'emulatore non si ripete. Da allora la mod ferma i valori impossibili prima del mixer (`rx3_dsp_repair`) e `mod.txt` dice dove si ferma il suono (`services/rx3_output.c`, tabella in `mod/modules/logging/README.md`): se ricapita, leggere quello. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - L'app per computer (`make app`) di questa versione non è stata aperta a mano.

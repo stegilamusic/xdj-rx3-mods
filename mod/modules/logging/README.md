@@ -19,6 +19,15 @@ It produces `RX3_RUNTIME/session.txt` at the root of the stick. Read it from you
 | `STOP: ...` | Something was not as expected, so **nothing was touched**. |
 | `FAILED: ...` | Something went wrong partway, and the previous state was put back. |
 
+`RX3_RUNTIME/mod.txt` sits next to it and follows the player while it plays. If the sound goes away, three lines written every five seconds tell where:
+
+| Line | What it means |
+| --- | --- |
+| `loudest since x1000 = ...` | The loudest the deck above it got, with 1000 as full scale. 0 is a deck that made no sound. |
+| `deck 1 stems: INST 100 VOCAL 000 DRUMS 100` | The stems that are on, in percent, written when they change. |
+| `output x1000: master ..., second ..., third ...` | What the player hands to its three outputs. Decks loud and `master 0` means the sound stops in the mixer. All of them loud and a silent room means it stops after the player's software. `late` counts the blocks that came too late, `impossible` and `repaired` the values that are not sound. |
+| `output: the sound card is not playing` | The output itself has stopped. The line under it is the system's own state for it. |
+
 The previous run is kept alongside as `session-previous.txt`, because the usual way to check whether a fix worked is to insert the stick again — which would otherwise overwrite the very log you wanted to read.
 
 > [!WARNING]

@@ -41,7 +41,7 @@ Then make sure the **Stems** module is on in **Modules** (it is by default) and 
 | Ride a part's level | Hold the button for a moment, then slide left or right. The button fills to the level and shows it in percent. |
 | Use the pads | Hold **SHIFT** and press **SLIP LOOP**: STEMS opens, and on that deck pad **1** is VOCAL (green), **2** INST (red), **3** DRUMS (blue). |
 | Get your pads back | Press any pad mode button, or close STEMS. **SLIP LOOP** alone brings its eight loops. |
-| Echo a part out | Press the pad under it, **5** to **7**. The part is cut and its last beat repeats four times, quieter each time. Pads **1** to **3** bring it back. If you want pads 1 to 3 alone, set **STEM PADS** to **CUT 1-3** in the app (Modules, Stems) or in **MENU (UTILITY)**, then replug the drive. |
+| Echo a part out | Press the pad under it, **5** to **7**. The part is cut and its last beat repeats four times, quieter each time. The same pad, or the one above it, brings it back. If you want pads 1 to 3 alone, set **STEM PADS** to **CUT 1-3** in the app (Modules, Stems) or in **MENU (UTILITY)**, then replug the drive. |
 | Close the panel | Tap **STEMS** again, or press a pad mode button. Your cuts stay as they are. While the other deck still has its pads on STEMS, the panel stays for it. |
 
 - The waveform follows the parts you have on: cut the drums and their peaks leave the waveform.

@@ -6,7 +6,7 @@
 ### 🆕 New
 
 - **TOUCH CUE** (off by default): hear what comes later in the playing track (the next drop, the break, the outro) without touching what the room hears. TOUCH CUE turns the overall waveform of a playing deck into a preview. Touch a point: the deck keeps playing for the room, and that point plays in your headphones. Slide your finger to move through the track, lift it to stop. It answers only while NEEDLE LOCK is on in MENU (UTILITY), so a touch never moves the track by mistake. Turn it off in UTILITY like the other features ([guide](docs/guides/en/touch-cue.md)).
-- **Stems**: you can now echo a stem out from the pads (thanks to LycheeAPPF, #52). The pad under each stem, 5 to 7, cuts it with its last beat repeating four times, fading out in time. The pad above brings it back. If you want pads 1 to 3 alone, set STEM PADS to CUT 1-3, in the Toolkit or in UTILITY. The pads tutorial in the Toolkit follows the mode you choose.
+- **Stems**: you can now echo a stem out from the pads (thanks to LycheeAPPF, #52). The pad under each stem, 5 to 7, cuts it with its last beat repeating four times, fading out in time. Either pad brings it back. If you want pads 1 to 3 alone, set STEM PADS to CUT 1-3, in the Toolkit or in UTILITY. The pads tutorial in the Toolkit follows the mode you choose.
 - **KEY by pads**: SHIFT + BEAT JUMP opens KEY and gives it that deck's pads. Pad 1 is -1, pad 2 goes back to the original key, pad 3 is +1 and pad 4 is KEY SYNC. The brightest of the first three tells where the deck stands. Any pad mode button gives the pads back, and BEAT JUMP alone keeps its jumps.
 - User guides explain Stems, Mixing in key, Samples, Logo, BROWSE, FX FREQUENCY and Now playing, in English and French, with screenshots of the Toolkit and the deck. The README is in French too.
 
@@ -28,6 +28,8 @@
 
 ### 🐛 Fixed
 
+- **Sound**: one impossible value coming out of a stem, an echo or a key change could leave the player's mixer mute until a restart, with both decks still running. The mod now stops such a value before the mixer.
+- **Troubleshooting report**: `mod.txt` now says what reaches the outputs, what each deck plays and which stems are on, so a report can tell where the sound stopped. It also covers a whole set: it used to fill up after about 20 minutes.
 - **Light theme**: the notices over the track lists were white on white, such as the one for a track loaded on a playing deck. They now read in black, and in red where the player writes in red.
 - **Light theme**: "Not Loaded.", "END" and the other red words had a dark edge round every letter. They are plain red now.
 - **BEAT FX tab**: the digits before "msec", "%" and "beat" stood on a ground of their own, plain to see in LIGHT. They now share the one of the whole box.

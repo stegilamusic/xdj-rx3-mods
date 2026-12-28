@@ -117,7 +117,6 @@ static int stems_panel_needs_refresh(void)
         if(stems_decks[deck].overcue)
             __atomic_store_n(&stems_decks[deck].status,rx3_overcue_status(deck),__ATOMIC_SEQ_CST);
 #endif
-        stems_echo_report(deck);
         unsigned int status = __atomic_load_n(&stems_decks[deck].status, __ATOMIC_SEQ_CST);
         unsigned int selection = __atomic_load_n(&stems_decks[deck].selection, __ATOMIC_SEQ_CST);
         unsigned int levels = __atomic_load_n(&stems_decks[deck].levels, __ATOMIC_SEQ_CST);

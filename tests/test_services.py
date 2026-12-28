@@ -420,6 +420,136 @@ int main(void) {
 }
 ''', ['core/services/rx3_audio.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
 
+    def test_no_impossible_sample_leaves_a_module_stage(self):
+        # One of them in the player's filters mutes the mixer until a restart.
+        self.run_units(HOOKS + r'''
+#include "core/services/rx3_audio.h"
+#include "core/api/rx3_dsp.h"
+static float bad;
+static unsigned long native_stream(void *s, unsigned long p, struct rx3_stereo *o, unsigned long n) {
+    (void)s; (void)p; for (unsigned long i = 0; i < n; i++) o[i] = (struct rx3_stereo){0.5f, -0.5f}; return n;
+}
+static struct rx3_stereo seen[4];
+static void native_talkover(void *s, void *t, struct rx3_stereo *o, int n) {
+    (void)s; (void)t; memcpy(seen, o, (size_t)n * sizeof *o);
+}
+static void native_operate(void *m, struct rx3_stereo *o, int n, int p) {
+    (void)m; (void)p; memcpy(seen, o, (size_t)n * sizeof *o);
+}
+static void native_capture(void *m, const struct rx3_stereo *o, int n) { (void)m; memcpy(seen, o, (size_t)n * sizeof *o); }
+static void *original_for(unsigned long a) {
+    if (a == 0x0008a52cu) return (void *)native_operate;
+    if (a == 0x0008af50u) return (void *)native_capture;
+    return a == 0x000c292cu ? (void *)native_stream : (void *)native_talkover;
+}
+static void deck_client(unsigned d, const void *r, int p, struct rx3_stereo *o, unsigned n) {
+    (void)d; (void)r; (void)p; (void)n; o[2].right = bad;
+}
+static void any_client(struct rx3_stereo *o, unsigned n) { (void)n; o[1].left = bad; }
+static const struct rx3_beat_fx_client fx = {any_client, any_client, any_client};
+static const char owner = 0;
+int main(void) {
+    const float faults[] = {__builtin_nanf(""), -__builtin_nanf(""), __builtin_inff(), -__builtin_inff(), 1e30f, -16.0f};
+    assert(rx3_audio_owned.claim_deck_stream(&owner, deck_client));
+    assert(rx3_audio_owned.claim_master(&owner, any_client));
+    assert(rx3_audio_owned.claim_beat_fx(&owner, &fx));
+    unsigned long (*stream)(void *, unsigned long, struct rx3_stereo *, unsigned long) = hooked(0x000c292cu);
+    void (*talkover)(void *, void *, struct rx3_stereo *, int) = hooked(0x0009c750u);
+    void (*capture)(void *, const struct rx3_stereo *, int) = hooked(0x0008af50u);
+    void (*operate)(void *, struct rx3_stereo *, int, int) = hooked(0x0008a52cu);
+    int reader = 0; uint8_t stretch[16] = {0}; void *pointer = &reader; memcpy(stretch + 4, &pointer, sizeof(pointer));
+    rx3_audio_track_loaded(0, &reader);
+    uint32_t manager[20] = {0};
+    for (unsigned i = 0; i < sizeof faults / sizeof *faults; i++) {
+        struct rx3_stereo out[4], whole[4];
+        bad = faults[i];
+        stream(stretch, 0, out, 4);
+        /* The bad sample goes, its neighbours stay as they were. */
+        native_stream(0, 0, whole, 4); whole[2].right = 0; assert(!memcmp(out, whole, sizeof out));
+        native_stream(0, 0, whole, 4); whole[1].left = 0;
+        native_stream(0, 0, out, 4); talkover(0, 0, out, 4); assert(!memcmp(seen, whole, sizeof seen));
+        native_stream(0, 0, out, 4); capture(manager, out, 4); assert(!memcmp(seen, whole, sizeof seen));
+        operate(manager, out, 4, 1); assert(!memcmp(seen, whole, sizeof seen) && !memcmp(out, whole, sizeof out));
+        assert(rx3_audio_repaired() == 5u && !rx3_audio_repaired());
+    }
+    /* Loud is not impossible. */
+    bad = 15.9f; struct rx3_stereo out[4]; stream(stretch, 0, out, 4);
+    assert(out[2].right == bad && !rx3_audio_repaired());
+    return 0;
+}
+''', ['core/services/rx3_audio.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
+
+    def test_the_log_says_whether_sound_leaves_the_player(self):
+        self.run_units(r'''
+extern int printf(const char *, ...);
+static int sound_open(const char *, int); static ssize_t sound_read(int, void *, size_t);
+#define open sound_open
+#define read sound_read
+#define close(fd) ((void)(fd))
+static char lines[16][400]; static unsigned count;
+void log_line(const char *s) { strncpy(lines[count++], s, 399); }
+''' + HOOKS + r'''
+#include "core/services/rx3_log.h"
+void rx3_log_numbers(const struct rx3_log_field *f, unsigned n) {
+    char *at = lines[count++]; at[0] = 0;
+    for (unsigned i = 0; i < n; i++) { strcat(at, f[i].label); char d[12], *p = d + 11; *p = 0;
+        unsigned long v = f[i].value; do *--p = (char)('0' + v % 10); while (v /= 10); strcat(at, p); }
+}
+unsigned int rx3_audio_repaired(void) { return 7; }
+#include "core/services/rx3_output.c"
+static float left[64], right[64], cue[64]; static uint64_t now = 1000; static unsigned spent = 200;
+static void native(void *s, const float **i, int in, float **o, int out, int n) {
+    (void)s; (void)i; (void)in; (void)out; (void)n; assert(o[0] == left); now += spent;
+}
+static void *original_for(unsigned long a) { assert(a == 0x00044534u); return (void *)native; }
+static uint64_t clock_us(void) { return now; }
+static const char *card, *status; static int fd_of;
+static int sound_open(const char *path, int flags) {
+    (void)flags;
+    if (!card || memcmp(path, "/proc/asound/card1/", 19)) return -1;
+    return fd_of = strstr(path, "/id") ? 3 : strstr(path, "/pcm0p/sub0/status") ? 4 : -1;
+}
+static ssize_t sound_read(int fd, void *to, size_t n) {
+    const char *from = fd == 3 ? card : status; size_t l = strlen(from); assert(l < n); memcpy(to, from, l); return (ssize_t)l;
+}
+int main(void) {
+    rx3_output_install(clock_us); rx3_output_report(); assert(!count);   /* nothing ran */
+    void (*call)(void *, const float **, int, float **, int, int) = hooked(0x00044534u);
+    float *out[6] = {left, right, cue, 0, 0, 0};
+    for (int i = 0; i < 10; i++) { left[i] = i == 3 ? -0.5f : 0.1f; cue[i] = 0.25f; call(0, 0, 0, out, 6, 64); now += 1251; }
+    rx3_output_report();
+    assert(count == 1 && !strcmp(lines[0], "output x1000: master 500, second 250, third 0; longest block us 200, "
+        "longest wait us 1451, late 0, impossible 0, repaired 7"));
+    /* Values start again; a late block and a mixer that gives no number are told. */
+    memset(left, 0, sizeof left); left[5] = __builtin_nanf(""); now += 3000;
+    call(0, 0, 0, out, 6, 64); rx3_output_report();
+    assert(count == 2 && strstr(lines[1], "master 0, second 250") && strstr(lines[1], "late 1, impossible 1"));
+    /* The card: said when it stops or its position stands still, not while it runs. */
+    card = "cs4344audiorev8\n"; status = "state: RUNNING\nhw_ptr      : 640\nappl_ptr    : 704\n";
+    call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 3);
+    call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 6 && strstr(lines[4], "not playing"));
+    assert(!strcmp(lines[5], "state: RUNNING hw_ptr      : 640 appl_ptr    : 704 "));
+    status = "state: RUNNING\nhw_ptr      : 960\n"; call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 7);
+    status = "state: XRUN\nhw_ptr      : 1280\n"; call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 10);
+    return 0;
+}
+''', [], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
+
+    def test_a_log_line_carries_several_values(self):
+        self.run_units(r'''
+#include "core/services/rx3_log.h"
+int main(void) {
+    char path[] = "/tmp/rx3-log-test-XXXXXX", text[600] = {0};
+    int fd = mkstemp(path); assert(fd >= 0); setenv("RX3_LOG_FILE", path, 1); rx3_log_configure();
+    const struct rx3_log_field two[] = {{"a ", 0}, {", b ", 4294967295ul}};
+    rx3_log_numbers(two, 2); rx3_log_number("one = ", 1690);
+    static char wide[500]; memset(wide, 'x', 499); rx3_log_number(wide, 5);
+    ssize_t got = read(fd, text, sizeof text - 1); assert(got > 0); unlink(path);
+    assert(!strncmp(text, "a 0, b 4294967295\none = 1690\nxxx", 32));
+    return 0;
+}
+''', ['core/services/rx3_log.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
+
     def test_native_replacements_are_retained_once_published(self):
         self.run_units(HOOKS + r'''
 #include "core/services/rx3_images.h"

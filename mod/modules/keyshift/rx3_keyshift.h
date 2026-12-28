@@ -24,6 +24,9 @@ static volatile unsigned long pitch_over_budget[2];
 static volatile unsigned long linear_observed_frames;
 static volatile unsigned long pitch_in_peak[2];
 static volatile unsigned long pitch_out_peak[2];
+/* The loudest block since the last report: a deck that shows 0 made no sound at all. */
+static unsigned long pitch_out_top[2];
+static unsigned int pitch_repaired[2];
 static volatile unsigned long pitch_state_ratio[2];
 static volatile unsigned long pitch_state_engaged[2];
 static volatile unsigned long operate_calls;
@@ -218,6 +221,8 @@ static void apply_pitch(unsigned int deck, struct rx3_keyshift_deck *context,
 
     if (RX3_PITCH_DIAGNOSTIC) {
         pitch_out_peak[deck] = scaled_peak(output, frames);
+        if (pitch_out_peak[deck] > __atomic_load_n(&pitch_out_top[deck], __ATOMIC_SEQ_CST))
+            __atomic_store_n(&pitch_out_top[deck], pitch_out_peak[deck], __ATOMIC_SEQ_CST);
         pitch_state_ratio[deck] = scaled_signed(context->shifter.ratio);
         unsigned long spent = (unsigned long)(monotonic_enough_us() - entered_us);
         unsigned long budget = frames * 1000000u / pitch_sample_rate;
@@ -268,6 +273,7 @@ static long hooked_timestretch_manager(void *manager, uint32_t position,
         unsigned int deck = *(const uint32_t *)manager;
         if (deck < 2u) {
             struct rx3_keyshift_deck *context = &keyshift_decks[deck];
+            pitch_repaired[deck] += rx3_dsp_repair(output, frames);
             int silent = block_is_silent(output, frames);
             if (keyshift_transport_reset(context, position, frames, silent)) {
                 int semitones = rx3_keyshift_semitones(deck);
@@ -305,6 +311,9 @@ static void rx3_keyshift_report(void)
         log_number("  over budget = ", pitch_over_budget[deck]);
         log_number("  in peak x1000 = ", pitch_in_peak[deck]);
         log_number("  out peak x1000 = ", pitch_out_peak[deck]);
+        log_number("  loudest since x1000 = ", __atomic_exchange_n(&pitch_out_top[deck], 0u, __ATOMIC_SEQ_CST));
+        if (pitch_repaired[deck])
+            log_number("  impossible samples removed = ", pitch_repaired[deck]);
         log_number("  ratio x1000 +1000 = ", pitch_state_ratio[deck]);
         log_number("  native engine = ", pitch_state_engaged[deck]);
     }

@@ -3,6 +3,7 @@
  * callbacks run on the player's audio threads: this file adds no allocation,
  * I/O or waiting to those paths. Claims and releases run serially. */
 #include "../api/rx3_audio_api.h"
+#include "../api/rx3_dsp.h"
 #include "rx3_audio.h"
 #include "rx3_hooks.h"
 #include "rx3_log.h"
@@ -51,6 +52,18 @@ static struct rx3_stereo capture_copy[RX3_BEAT_FX_CAPTURE_FRAMES];
 static void *volatile deck_readers[2];
 /* Audio thread only, like the pre-capture copy. */
 static unsigned int beat_fx_type_now;
+/* Impossible samples kept from the player's own stages since the last report. */
+static unsigned int repaired;
+
+static void repair(struct rx3_stereo *block, unsigned int frames)
+{
+    unsigned int found = rx3_dsp_repair(block, frames);
+    if (found) __atomic_add_fetch(&repaired, found, __ATOMIC_SEQ_CST);
+}
+unsigned int rx3_audio_repaired(void)
+{
+    return __atomic_exchange_n(&repaired, 0u, __ATOMIC_SEQ_CST);
+}
 
 static unsigned int beat_fx_type_of(const void *manager)
 {
@@ -74,8 +87,10 @@ static unsigned long stream_hooked(void *stretch, unsigned long position,
     rx3_deck_stream_fn client = __atomic_load_n(&deck_stage.client, __ATOMIC_SEQ_CST);
     const void *reader = *(void **)((uint8_t *)stretch + 4u);
     int deck = rx3_audio_deck_for_reader(reader);
-    if (client && output && frames && deck >= 0)
+    if (client && output && frames && deck >= 0) {
         client((unsigned int)deck, reader, (int)position, output, (unsigned int)frames);
+        repair(output, (unsigned int)frames);
+    }
     __atomic_sub_fetch(&deck_stage.active, 1u, __ATOMIC_SEQ_CST);
     return result;
 }
@@ -84,7 +99,10 @@ static void master_hooked(void *self, void *state, struct rx3_stereo *output, in
 {
     __atomic_add_fetch(&master_stage.active, 1u, __ATOMIC_SEQ_CST);
     rx3_master_fn client = __atomic_load_n(&master_stage.client, __ATOMIC_SEQ_CST);
-    if (client && output && frames > 0) client(output, (unsigned int)frames);
+    if (client && output && frames > 0) {
+        client(output, (unsigned int)frames);
+        repair(output, (unsigned int)frames);
+    }
     ((talkover_fn)master_stage.original)(self, state, output, frames);
     __atomic_sub_fetch(&master_stage.active, 1u, __ATOMIC_SEQ_CST);
 }
@@ -96,9 +114,13 @@ static void beat_fx_hooked(void *manager, struct rx3_stereo *block, int frames, 
     if (client && block && frames > 0) {
         beat_fx_type_now = beat_fx_type_of(manager);
         client->send(block, (unsigned int)frames);
+        repair(block, (unsigned int)frames);
     }
     ((operate_fn)beat_fx_stage.original)(manager, block, frames, position);
-    if (client && block && frames > 0) client->ret(block, (unsigned int)frames);
+    if (client && block && frames > 0) {
+        client->ret(block, (unsigned int)frames);
+        repair(block, (unsigned int)frames);
+    }
     __atomic_sub_fetch(&beat_fx_stage.active, 1u, __ATOMIC_SEQ_CST);
 }
 
@@ -110,6 +132,7 @@ static void capture_hooked(void *manager, const struct rx3_stereo *block, int fr
         memcpy(capture_copy, block, (unsigned int)frames * sizeof(capture_copy[0]));
         beat_fx_type_now = beat_fx_type_of(manager);
         client->capture(capture_copy, (unsigned int)frames);
+        repair(capture_copy, (unsigned int)frames);
         block = capture_copy;
     }
     ((capture_fn)capture_stage.original)(manager, block, frames);

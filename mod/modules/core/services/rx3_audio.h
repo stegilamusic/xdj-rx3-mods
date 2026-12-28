@@ -18,4 +18,6 @@ extern const struct rx3_audio_owned rx3_audio_owned;
 void rx3_audio_track_loading(unsigned int deck);
 void rx3_audio_track_loaded(unsigned int deck, void *reader);
 int rx3_audio_deck_for_reader(const void *reader);
+/* Impossible samples removed after the modules' stages since the last call. */
+unsigned int rx3_audio_repaired(void);
 #endif

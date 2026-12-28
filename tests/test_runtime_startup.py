@@ -148,6 +148,8 @@ static unsigned rx3_panel_count(void){return !!(selection&(2|4|16|64));}
 static int rx3_image_variants_wanted(void){return !!(selection&8);}
 static unsigned boxes;
 static int rx3_deck_box_install(void){boxes++;return 0;}
+static unsigned measured;
+static void rx3_output_install(uint64_t (*c)(void)){measured+=c==monotonic_enough_us;}
 static void rx3_modules_stop(void){stops++;}
 static void uninstall_performance_hooks(void){cleanup++;}
 static void publish_ready(void){ready=1;}
@@ -177,8 +179,9 @@ int main(void) {
     run(4|32,1,0);assert(!ready && stops && cleanup);
     run(1|16,3,0);assert(!ready && stops && cleanup);
     /* The audio-device hook comes last and is part of the same all-or-nothing. */
-    run(2,0,0);unsigned all=hook_calls;assert(ready);
-    run(2,all,0);assert(!ready && stops && cleanup);
+    /* The output is measured once it is in, and only then. */
+    measured=0;run(2,0,0);unsigned all=hook_calls;assert(ready && measured==1);
+    run(2,all,0);assert(!ready && stops && cleanup && measured==1);
     /* A module that fails leaves nothing installed and nothing ready. */
     run(4|32,0,1);assert(!ready && stops && !hook_calls && !cleanup);
     run(32,0,1);assert(!ready && stops);

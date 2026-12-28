@@ -89,6 +89,7 @@ enum {
 #include "services/rx3_text.h"
 #include "services/rx3_input.h"
 #include "services/rx3_audio.h"
+#include "services/rx3_output.h"
 #include "services/rx3_screen.h"
 
 #include "diagnostics/rx3_probe_format.h"
@@ -724,8 +725,10 @@ static void *watch_patch_state(void *unused)
                  pad_row_moved(row))
             __atomic_store_n(&performance_refresh_once, 1u, __ATOMIC_SEQ_CST);
         ticks++;
-        if (ticks % 100u == 0u)
+        if (ticks % 100u == 0u) {
             rx3_modules_report();
+            rx3_output_report();
+        }
         if(ticks%100u==0u) {
             struct rx3_browse_metrics m;
             rx3_browse_get_metrics(&m);
@@ -1895,6 +1898,7 @@ static int hooked_load(void *reader, const void *track_info)
 static void uninstall_performance_hooks(void)
 {
     park_native_performance_touches(0);
+    rx3_output_remove();
     if (uninstall_hook(&beatfx_xpad_ctor_hook)) original_beatfx_xpad_ctor = 0;
     else log_line("cleanup retained hook: beatfx_xpad_ctor");
     if (uninstall_hook(&beat_jump_hook)) original_on_key_beat_jump = 0;
@@ -2108,8 +2112,8 @@ __attribute__((constructor)) static void initialize(void)
         original_audio_start = (audio_start_fn)install_hook(
             &audio_start_hook, AUDIO_START, audio_start_guard, (void *)hooked_audio_start, (void **)&original_audio_start);
         if (!original_audio_start) goto reject_performance_hooks;
+        rx3_output_install(monotonic_enough_us);
     }
-
 
     state_thread_running = 1;
     if (!pthread_create(&state_thread, 0, watch_patch_state, 0))

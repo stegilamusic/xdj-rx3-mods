@@ -7,8 +7,10 @@ extern size_t strlen(const char *);
    initialize(), so a hook that logs never touches the environment. */
 static const char *log_file_path = "/tmp/rx3-core.log";
 /* The log lives on the drive a DJ is playing from. Past this it stops, once,
-   with a line saying so, rather than filling the medium during a set. */
-#define LOG_LIMIT_BYTES 0x20000
+   with a line saying so, rather than filling the medium during a set. A report
+   every five seconds takes two hours to get here: what goes wrong late in a set
+   has to be in it. */
+#define LOG_LIMIT_BYTES 0x100000
 static char log_limit_reached;
 
 void log_line(const char *message)
@@ -42,26 +44,31 @@ void rx3_log_configure(void)
     if (path && path[0]) log_file_path = path;
 }
 
-void rx3_log_number(const char *label, unsigned long value)
+void rx3_log_numbers(const struct rx3_log_field *fields, unsigned int count)
 {
-    char buffer[96];
+    char buffer[320];
     size_t n = 0;
-    while (label[n] && n < sizeof(buffer) - 24) {
-        buffer[n] = label[n];
-        n++;
-    }
-    char digits[24];
-    int d = 0;
-    if (!value) {
-        digits[d++] = '0';
-    } else {
-        while (value && d < (int)sizeof(digits)) {
+    for (unsigned int i = 0; i < count; i++) {
+        const char *label = fields[i].label;
+        unsigned long value = fields[i].value;
+        while (*label && n < sizeof(buffer) - 24)
+            buffer[n++] = *label++;
+        if (n >= sizeof(buffer) - 24) break;
+        char digits[24];
+        int d = 0;
+        do {
             digits[d++] = (char)('0' + (value % 10u));
             value /= 10u;
-        }
+        } while (value);
+        while (d > 0)
+            buffer[n++] = digits[--d];
     }
-    while (d > 0)
-        buffer[n++] = digits[--d];
     buffer[n] = '\0';
     log_line(buffer);
+}
+
+void rx3_log_number(const char *label, unsigned long value)
+{
+    const struct rx3_log_field field = {label, value};
+    rx3_log_numbers(&field, 1u);
 }

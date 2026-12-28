@@ -63,7 +63,7 @@ Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e *
 - Una parte tagliata diventa grigia ma conserva la sua onda, così vedi cosa torna.
 - Se suoni una parte sola, la forma d'onda del deck prende la sua forma e un colore a tinta unita: verde per la voce, rosso per la strumentale, blu per la batteria.
 - **SHIFT + SLIP LOOP** apre STEMS e le dà i pad di quel deck: **1** VOCAL (verde), **2** INST (rosso), **3** DRUMS (blu). Un qualsiasi tasto PAD MODE li restituisce, e SLIP LOOP da solo tiene i suoi otto loop.
-- **Echo out**: il pad sotto ogni parte, da **5** a **7**, la toglie con un eco di un beat che sfuma a tempo. Il pad sopra la riporta. Se vuoi solo i pad da 1 a 3, imposta **STEM PADS** su **CUT 1-3** in **MENU (UTILITY)**.
+- **Echo out**: il pad sotto ogni parte, da **5** a **7**, la toglie con un eco di un beat che sfuma a tempo. Per riportarla premi di nuovo lo stesso pad, o quello sopra. Se vuoi solo i pad da 1 a 3, imposta **STEM PADS** su **CUT 1-3** in **MENU (UTILITY)**.
 - Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.
 
 <p align="center"><img src="docs/images/deck-stems-alone.png" width="640" alt="Il deck 1 suona solo la voce e la sua onda è verde. Il deck 2 suona solo la batteria e la sua onda è blu. Le parti tagliate sono grigie."></p>
