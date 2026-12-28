@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  *
- * DECK 1 and DECK 2, the two boxes on the left of the main screen.
+ * DECK 1 and DECK 2: the two boxes on the left of the main screen, and the
+ * line on top of the two strips with the track titles.
  *
  * The player frames only the deck in use, with four windows one pixel thick.
  * The right and bottom ones stand three pixels off the box, one corner stays
@@ -8,9 +9,9 @@
  * windows close round the box on both decks: the frame grey of the tabs, and
  * the player's light grey on the deck in use.
  *
- * The line under the name has the colour the drive was given in rekordbox. Its
- * default, blue, becomes the grey of the frame. The other seven were chosen by
- * the DJ and stay.
+ * The line under the name has the colour the drive was given in rekordbox, and
+ * so has the line on top of a strip. Its default, blue, becomes the grey of the
+ * frame. The other seven were chosen by the DJ and stay.
  */
 #include "../services/rx3_hooks.h"
 #include "../services/rx3_images.h"
@@ -57,10 +58,41 @@
 #define DECK_LINE_BLUE  0xff100700u
 #define DECK_LINE_GREY  0xff0c190cu
 
+/* getColorRGB(drive colour, window colour), once in each of the two files that
+   draw the strips: the main screen's, then the small ones under a list. Nothing
+   else calls them. */
+#define STRIP_COLOUR_HOME ((unsigned long)0x00285c88)
+#define STRIP_COLOUR_LIST ((unsigned long)0x002afea8)
+/* Its two blues: no colour set for the drive, and blue chosen. */
+#define STRIP_LINE_DEFAULT 0x000c0c02u
+#define STRIP_LINE_BLUE    0x00100700u
+
 typedef void (*deck_frame_fn)(int, int);
 static deck_frame_fn original_deck_frame;
 static struct installed_hook deck_frame_hook;
 static const uint8_t deck_frame_guard[8] = {0xf0, 0x41, 0x2d, 0xe9, 0x00, 0x70, 0x90, 0xe2};
+
+typedef void (*strip_colour_fn)(unsigned int, uint32_t *);
+static strip_colour_fn original_strip_colour[2];
+static struct installed_hook strip_colour_hook[2];
+static const uint8_t strip_colour_guard[8] = {0x00, 0x00, 0x51, 0xe3, 0x1e, 0xff, 0x2f, 0x01};
+
+static void strip_line_colour(strip_colour_fn original, unsigned int drive, uint32_t *colour)
+{
+    original(drive, colour);
+    if (colour && (*colour == STRIP_LINE_DEFAULT || *colour == STRIP_LINE_BLUE))
+        *colour = DECK_FRAME_GREY;
+}
+
+static void home_strip_colour(unsigned int drive, uint32_t *colour)
+{
+    strip_line_colour(original_strip_colour[0], drive, colour);
+}
+
+static void list_strip_colour(unsigned int drive, uint32_t *colour)
+{
+    strip_line_colour(original_strip_colour[1], drive, colour);
+}
 
 static void deck_frame_part(void *window, int x, int y, unsigned int width, unsigned int height,
                             uint32_t colour)
@@ -112,8 +144,21 @@ int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour)
     return 1;
 }
 
+static int strip_line_install(void)
+{
+    static const unsigned long address[2] = {STRIP_COLOUR_HOME, STRIP_COLOUR_LIST};
+    static const strip_colour_fn replacement[2] = {home_strip_colour, list_strip_colour};
+    int installed = 1;
+    for (unsigned int i = 0; i < 2u; i++)
+        if (!install_hook(&strip_colour_hook[i], address[i], strip_colour_guard,
+                          (void *)replacement[i], (void **)&original_strip_colour[i])) installed = 0;
+    if (!installed) log_line("warning: the line over the track titles keeps the player's blue");
+    return installed;
+}
+
 int rx3_deck_box_install(void)
 {
+    int lines = strip_line_install();
     static const uint32_t move_guard[2] = {0xe92d4070u, 0xe24dd008u};
     static const uint32_t colour_guard[2] = {0xe59f3140u, 0xe92d4030u};
     static const uint32_t fill_guard[2] = {0xe92d4030u, 0xe24dd014u};
@@ -127,11 +172,15 @@ int rx3_deck_box_install(void)
         log_line("warning: the DECK boxes keep the player's frame");
         return 0;
     }
-    return 1;
+    return lines;
 }
 
 int rx3_deck_box_remove(void)
 {
+    for (unsigned int i = 0; i < 2u; i++) {
+        if (!uninstall_hook(&strip_colour_hook[i])) return 0;
+        original_strip_colour[i] = 0;
+    }
     if (!uninstall_hook(&deck_frame_hook)) return 0;
     original_deck_frame = 0;
     return 1;

@@ -180,59 +180,53 @@ static void theme_forget_counter_cautions(void)
     ids[1] = 0xffffffffu;
 }
 
+/* What ui_LIST_BROWSE_Clear does with the window of the lists. */
+static void theme_hide_list_window(void)
+{
+    if (memcmp((const void *)THEME_OBJECT_BY_ID, theme_object_by_id_guard, 8) ||
+        memcmp((const void *)THEME_REFRESH_OBJECT, theme_refresh_object_guard, 8)) return;
+    void *window = ((void *(*)(void *, unsigned int))THEME_OBJECT_BY_ID)(0, THEME_LIST_WINDOW_ID);
+    if (!window || ((const uint8_t *)window)[4] != THEME_WINDOW_TYPE) return;
+    void **vtable = *(void ***)window;
+    if (!((int (*)(void *))vtable[THEME_OBJECT_SHOWN_SLOT])(window)) return;
+    ((int (*)(void *, int))vtable[THEME_OBJECT_SHOW_SLOT])(window, 0);
+    ((void (*)(void *, unsigned int))THEME_REFRESH_OBJECT)(0, THEME_LIST_WINDOW_ID);
+}
+
+/* With SHORTCUT open, its ground in the new mode. */
+static void theme_repaint_shortcut_ground(void)
+{
+    if (memcmp((const void *)THEME_SHORTCUT_CLEAR, theme_shortcut_clear_guard, 8) ||
+        memcmp((const void *)THEME_SHORTCUT_GROUND, theme_shortcut_ground_guard, 8) ||
+        *(const uint32_t *)THEME_SHORTCUT_WINDOW_LITERAL != (uint32_t)THEME_SHORTCUT_WINDOW ||
+        !*(const uint32_t *)THEME_SHORTCUT_WINDOW) return;
+    ((void (*)(void))THEME_SHORTCUT_CLEAR)();
+    ((void (*)(void))THEME_SHORTCUT_GROUND)();
+}
+
 /* Called at the render-pass boundary, before the native queue is consumed.
    Changing the table from a per-glyph callback mixes two themes in one pass.
    The key and Utility callbacks only publish requests. */
-/* The margins beside and under the deck strips (x 0-9, 630-649, 1270-1279
-   at y 709-788) belong to tall narrow HOME windows that the screen reload
-   recreates on reused surfaces. The player repaints their top part only, so
-   the bottom keeps the previous mode's pixels. A list has windows of its own
-   there, one pixel lower, that nothing repaints at all. Fill that part with
-   the stock black; the fill adapter turns it into the light panel colour in
-   LIGHT. */
-static unsigned int theme_margin_repaint_passes;
+static unsigned int theme_settle_passes;
 /* The header drawn with the switch went into the windows the reload then
    replaced: INFO and the clocks beside it are drawn once more after it. */
 static unsigned int theme_header_repaint_pending;
 
-static void theme_repaint_margins(void)
-{
-    if (memcmp((const void *)THEME_HW_FILL_RECT, theme_hw_fill_rect_guard, 8) ||
-        *(const volatile uint32_t *)THEME_LAYER0_LITERAL != THEME_LAYER0) return;
-    unsigned long window = *(volatile uint32_t *)(THEME_LAYER0 + THEME_LAYER_WINDOWS);
-    for (unsigned int n = 0; window && n < THEME_WINDOW_WALK_LIMIT; n++) {
-        int y = *(volatile int *)(window + THEME_WINDOW_Y);
-        unsigned int width = *(volatile uint16_t *)(window + THEME_WINDOW_WIDTH);
-        unsigned int height = *(volatile uint16_t *)(window + THEME_WINDOW_HEIGHT);
-        /* The left and middle margins end at y 789, the right one at 790. */
-        if (width && width <= THEME_MARGIN_MAX_WIDTH && y <= THEME_MARGIN_LIST_TOP &&
-            y + (int)height >= THEME_MARGIN_BOTTOM) {
-            int top = y < THEME_MARGIN_TOP ? THEME_MARGIN_TOP : y;
-            volatile uint32_t *colour = (volatile uint32_t *)(window + THEME_WINDOW_COLOUR);
-            uint32_t saved = *colour;
-            *colour = 0u;
-            ((int (*)(unsigned long, int, int, unsigned int))THEME_HW_FILL_RECT)(
-                window, 0, top - y,
-                width | ((unsigned int)(THEME_MARGIN_BOTTOM - top) << 16));
-            *colour = saved;
-        }
-        window = *(volatile uint32_t *)(window + THEME_WINDOW_NEXT);
-    }
-}
-
 /* A few passes after a switch, once the reload has drawn and the windows are
    the new ones. */
-static void theme_run_margin_repaint(void)
+static void theme_run_settled(void)
 {
-    if (!theme_margin_repaint_passes || --theme_margin_repaint_passes)
+    if (!theme_settle_passes || --theme_settle_passes)
         return;
     /* Keyed windows show the screen surface where they are transparent,
        such as the bottom row and the gaps round the deck strips of a list:
        clear it in the new mode first. */
     if (!memcmp((const void *)THEME_CLEAR_SCREEN, theme_clear_screen_guard, 8))
         ((int (*)(void))THEME_CLEAR_SCREEN)();
-    theme_repaint_margins();
-    if (theme_view() == 1) theme_header_repaint_pending = 1u;
+    if (theme_view() == 1) {
+        theme_header_repaint_pending = 1u;
+        theme_hide_list_window();
+    }
     ((int (*)(void))THEME_DIRTY_WINDOWS)();
 }
 
@@ -283,15 +277,18 @@ static void theme_run_pending_toggle(void)
         theme_light_shown = light;
         rx3_framework->text->invalidate();
         theme_forget_counter_cautions();
-        theme_margin_repaint_passes = THEME_MARGIN_REPAINT_PASSES;
+        if (!memcmp((const void *)THEME_SIMPLE_COUNTER_CLEAR,
+                    theme_simple_counter_clear_guard, 8))
+            ((void (*)(void))THEME_SIMPLE_COUNTER_CLEAR)();
+        theme_repaint_shortcut_ground();
+        theme_settle_passes = THEME_SETTLE_PASSES;
         /* The main screen's ground is painted when the screen is entered and
            never again. Enter it once more, as leaving SHORTCUT does, so the
            ground and the waveform pane edge follow the new mode. */
         if (theme_view() == 1 &&
             !memcmp((const void *)THEME_SHOW_SCREEN, theme_show_screen_guard, 8)) {
-            if (!memcmp((const void *)THEME_SIMPLE_COUNTER_CLEAR,
-                        theme_simple_counter_clear_guard, 8))
-                ((void (*)(void))THEME_SIMPLE_COUNTER_CLEAR)();
+            if (!memcmp((const void *)THEME_COUNTER_CLEAR, theme_counter_clear_guard, 8))
+                ((void (*)(void))THEME_COUNTER_CLEAR)();
             ((int (*)(unsigned int))THEME_SHOW_SCREEN)(0u);
         }
         theme_pane_apply(light);
@@ -444,7 +441,7 @@ static void hooked_theme_render_pass(void *manager)
     theme_render_active = 1;
     int previous_theme = theme_light_active();
     theme_run_pending_toggle();
-    theme_run_margin_repaint();
+    theme_run_settled();
     theme_refresh_text_for_view();
     int converted = theme_run_conversions();
     /* A DARK prewarm publishes only into the dormant LIGHT table. It changes

@@ -30,7 +30,7 @@ Il firmware di riferimento è l'**1.20**.
 - Una sola sezione STEMS, quella con le onde: la apre SHIFT + SLIP LOOP, che le dà i pad di quella piastra. SLIP LOOP da solo tiene i suoi loop e RELEASE FX i suoi effetti.
 - BEAT FX e SAMPLES come STEMS e KEY: fondo in tinta unita, niente puntini, pulsanti in colori neutri e mai blu.
 - Tutte le pagine dei pad hanno lo stesso titolo grigio con le righe sottili, anche BEAT LOOP 2 e BEAT JUMP 2. STEMS, KEY, SAMPLES e BEAT FX usano lo stesso grigio e lo stesso spessore.
-- I riquadri DECK 1 e DECK 2 hanno sempre un bordo grigio chiuso su quattro lati, più chiaro sul deck in uso, e la linea sotto il nome è grigia, non blu. Resta solo un colore scelto apposta in rekordbox per la chiavetta.
+- I riquadri DECK 1 e DECK 2 hanno sempre un bordo grigio chiuso su quattro lati, più chiaro sul deck in uso, e la linea sotto il nome è grigia, non blu. Grigia anche la riga sopra i titoli dei brani, in HOME e nelle strisce sotto l'elenco. Resta solo un colore scelto apposta in rekordbox per la chiavetta.
 
 ## Da fare o da verificare
 

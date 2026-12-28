@@ -1254,6 +1254,91 @@ int main(void) {
 }
 ''')
 
+    def test_a_theme_switch_leaves_no_window_of_the_other_theme(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        self.run_c(r'''
+#define memcmp(a, b, n) differs
+#define THEME_CONVERT_RESERVE_KB 1u
+#define THEME_SETTLE_PASSES 3u
+/* The type is byte 4 of the record, inside the pointer on a 64-bit computer. */
+#define THEME_WINDOW_TYPE (((const uint8_t *)&list_window)[4])
+#define THEME_LIST_WINDOW_ID 0x0b12u
+#define THEME_OBJECT_SHOWN_SLOT 4u
+#define THEME_OBJECT_SHOW_SLOT 5u
+static int differs, view, light, list_shown, shown_on_entry, theme_toggle_pending, theme_light_armed, theme_global_dark;
+static unsigned theme_light_shown, theme_settle_passes, theme_home_repaint_pending, theme_refresh_pending;
+static unsigned theme_utility_repaint_pending, theme_header_repaint_pending, theme_memory_kb = 9;
+static uint64_t theme_start_light_not_before_us, theme_arena_wait_deadline_us;
+static void *theme_arena = &theme_arena;
+static char seen[64]; static unsigned count;
+static void did(char what) { assert(count < sizeof(seen) - 1); seen[count++] = what; seen[count] = 0; }
+static void expect(const char *what) { assert(!strcmp(seen, what)); count = 0; seen[0] = 0; }
+static uint32_t shortcut_window, shortcut_literal;
+static void list_strips_clear(void) { did('s'); }
+static void home_strips_clear(void) { did('h'); }
+static int show_screen(unsigned int id) { assert(id == 0 && light == 1); did('H'); list_shown = shown_on_entry; return 1; }
+static int clear_screen(void) { did('c'); return 1; }
+static int dirty_windows(void) { did('d'); return 1; }
+static void shortcut_clear(void) { did('x'); shortcut_window = 0; }
+static void shortcut_ground(void) { did('g'); assert(!shortcut_window && light); shortcut_window = 7; }
+static int is_shown(void *w) { (void)w; return list_shown; }
+static int show(void *w, int on) { (void)w; assert(!on); did('-'); list_shown = on; return 1; }
+static void *table[6] = {0, 0, 0, 0, (void *)is_shown, (void *)show};
+static struct { void **vtable; } list_window = {table};
+static void *object_by_id(void *root, unsigned int id) { assert(!root && id == 0x0b12u); return &list_window; }
+static void refresh_object(void *root, unsigned int id) { assert(!root && id == 0x0b12u); did('r'); }
+static const uint8_t theme_simple_counter_clear_guard[8], theme_counter_clear_guard[8], theme_show_screen_guard[8],
+    theme_clear_screen_guard[8], theme_shortcut_clear_guard[8], theme_shortcut_ground_guard[8],
+    theme_object_by_id_guard[8], theme_refresh_object_guard[8];
+#define THEME_SIMPLE_COUNTER_CLEAR list_strips_clear
+#define THEME_COUNTER_CLEAR home_strips_clear
+#define THEME_SHOW_SCREEN show_screen
+#define THEME_CLEAR_SCREEN clear_screen
+#define THEME_DIRTY_WINDOWS dirty_windows
+#define THEME_SHORTCUT_CLEAR shortcut_clear
+#define THEME_SHORTCUT_GROUND shortcut_ground
+#define THEME_SHORTCUT_WINDOW ((uintptr_t)&shortcut_window)
+#define THEME_SHORTCUT_WINDOW_LITERAL (&shortcut_literal)
+#define THEME_OBJECT_BY_ID object_by_id
+#define THEME_REFRESH_OBJECT refresh_object
+static int theme_view(void) { return view; }
+static int theme_light_active(void) { return light; }
+static int theme_start_ready(void) { return 1; }
+static int theme_requests_pending(void) { return 0; }
+static uint64_t monotonic_enough_us(void) { return 1; }
+static void log_line(const char *s) { (void)s; }
+static void theme_forget_counter_cautions(void) {}
+static void theme_pane_apply(int on) { (void)on; }
+static void select_variant(int on) { light = on; }
+static void nothing(void) {}
+static const struct { const struct { void (*select_variant)(int); } *images; const struct { void (*invalidate)(void); } *text;
+    const struct { void (*refresh)(void); } *panels; } *rx3_framework;
+''' + "".join(function(theme, name) for name in (
+            "theme_hide_list_window", "theme_repaint_shortcut_ground", "theme_run_settled",
+            "theme_run_pending_toggle")).replace("rx3_framework->images->select_variant", "select_variant")
+            .replace("rx3_framework->text->invalidate", "nothing")
+            .replace("rx3_framework->panels->refresh", "nothing") + r'''
+static void passes(void) { for (int i = 0; i < 5; i++) { theme_run_pending_toggle(); theme_run_settled(); } }
+static void turn_light(int where) { view = where; light = 0; theme_toggle_pending = 2; passes(); assert(light); }
+int main(void) {
+    shortcut_literal = (uint32_t)(uintptr_t)&shortcut_window;
+    /* The strips are cleared before the screen is entered again, or they keep
+       the other theme; the window of the lists is hidden once that is done. */
+    shown_on_entry = 1; turn_light(1); expect("shHc-rd");
+    assert(!list_shown && theme_header_repaint_pending);
+    /* Already hidden: nothing to hide. */
+    shown_on_entry = 0; turn_light(1); expect("shHcd");
+    /* In a list the window is the list itself: it stays. */
+    list_shown = 1; turn_light(3); expect("scd"); assert(list_shown);
+    /* SHORTCUT, over a list or the main screen, has a ground of its own. */
+    shortcut_window = 5; turn_light(4); expect("sxgcd"); assert(shortcut_window == 7);
+    shortcut_literal++; turn_light(4); expect("scd");
+    /* A player with other code is left alone. */
+    differs = 1; turn_light(1); expect("d");
+    return 0;
+}
+''')
+
     def test_theme_request_during_a_draw_waits_for_the_next_render_pass(self):
         core = MODULES / "core/rx3_core_hook.c"
         theme = MODULES / "theme-white/rx3_theme_feature.h"
@@ -1288,7 +1373,7 @@ static void theme_run_pending_toggle(void) {
 }
 static unsigned theme_refresh_utility(void) { utility_draws++; return 1; }
 static void theme_refresh_text_for_view(void) {}
-static void theme_run_margin_repaint(void) {}
+static void theme_run_settled(void) {}
 static void theme_refresh_utility_name(void *manager) { (void)manager; }
 ''' + function(core, "hold_panel_state") + function(core, "run_pending_ui") + r'''
 static void native_render(void *manager) {

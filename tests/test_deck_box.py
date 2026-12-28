@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""DECK 1 and DECK 2 on the main screen: one frame that closes round each box, and no blue line."""
+"""DECK 1 and DECK 2: one frame that closes round each box, and no blue line there or over the track titles."""
 import re
 import unittest
 
@@ -18,6 +18,8 @@ static uint32_t kept_shown[2];
 static uint32_t literals[2];
 static uint32_t code[3][2] = {{0xe92d4070u, 0xe24dd008u}, {0xe59f3140u, 0xe92d4030u}, {0xe92d4030u, 0xe24dd014u}};
 static int light, logged, refuse;
+static unsigned long hooked[3];
+static int hooks;
 int rx3_image_is_light(void) { return light; }
 void log_line(const char *s) { (void)s; logged++; }
 static void window_move(void *w, int x, int y) { struct window *v = w; v->moves += v->x != x || v->y != y; v->x = x; v->y = y; }
@@ -52,7 +54,7 @@ def built():
     hooks = r'''
 struct installed_hook { int on; };
 static void *install_hook(struct installed_hook *h, unsigned long a, const uint8_t g[8], void *r, void **o) {
-    (void)a; (void)g; if (refuse) return 0; h->on = 1; *o = r; return r; }
+    (void)g; if (refuse) return 0; hooked[hooks++ % 3] = a; h->on = 1; *o = r; return r; }
 static int uninstall_hook(struct installed_hook *h) { h->on = 0; return 1; }
 '''
     return PLAYER + hooks + text
@@ -131,9 +133,9 @@ int main(void) {
     uint32_t colour = 0xff100700u;
     /* Before the frame is ours, the line is the player's too. */
     assert(!rx3_deck_box_line(0x1101, line[0], &colour) && colour == 0xff100700u);
-    refuse = 1; assert(!rx3_deck_box_install() && logged == 1);
+    refuse = 1; assert(!rx3_deck_box_install() && logged == 2);
     literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
-    assert(!rx3_deck_box_install() && logged == 2);
+    assert(!rx3_deck_box_install() && logged == 4);
     refuse = 0; assert(rx3_deck_box_install());
     for (int deck = 0; deck < 2; deck++) {
         colour = 0xff100700u;
@@ -147,6 +149,31 @@ int main(void) {
     assert(!rx3_deck_box_line(0x1601, line[0], &colour));
     for (int i = 0; i < 3; i++) assert(!rx3_deck_box_line(0x1101, other[i], &colour));
     assert(colour == 0xff100700u);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_the_line_over_the_track_titles_turns_grey(self):
+        self.run_units(built() + r'''
+static uint32_t drive;
+static void player_colour(unsigned int index, uint32_t *colour) { assert(index == 5); *colour = drive; }
+int main(void) {
+    static const uint32_t chosen[7] = {0x00101a00u, 0x00001d00u, 0x00001211u, 0x00140914u, 0x0011000cu, 0x00000012u, 0x00011e11u};
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS;
+    assert(rx3_deck_box_install() && hooks == 3 && !logged);
+    assert(hooked[0] == 0x00285c88u && hooked[1] == 0x002afea8u);
+    /* On the main screen, then over a list. */
+    strip_colour_fn line[2] = {original_strip_colour[0], original_strip_colour[1]};
+    assert(line[0] != line[1]);
+    for (int i = 0; i < 2; i++) {
+        original_strip_colour[i] = player_colour;
+        uint32_t colour = 1;
+        /* No colour given to the drive, and blue. */
+        drive = 0x000c0c02u; line[i](5, &colour); assert(colour == 0x000c190cu);
+        drive = 0x00100700u; line[i](5, &colour); assert(colour == 0x000c190cu);
+        for (int c = 0; c < 7; c++) { drive = chosen[c]; line[i](5, &colour); assert(colour == chosen[c]); }
+    }
+    assert(rx3_deck_box_remove() && !original_strip_colour[0] && !original_strip_colour[1]);
     return 0;
 }
 ''', [], FLAGS)
