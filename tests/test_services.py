@@ -497,9 +497,9 @@ void rx3_log_numbers(const struct rx3_log_field *f, unsigned n) {
 }
 unsigned int rx3_audio_repaired(void) { return 7; }
 #include "core/services/rx3_output.c"
-static float left[64], right[64], cue[64]; static uint64_t now = 1000; static unsigned spent = 200;
+static float master[128], phones[128], booth[128]; static uint64_t now = 1000; static unsigned spent = 200;
 static void native(void *s, const float **i, int in, float **o, int out, int n) {
-    (void)s; (void)i; (void)in; (void)out; (void)n; assert(o[0] == left); now += spent;
+    (void)s; (void)i; (void)in; (void)out; (void)n; assert(o[0] == master); now += spent;
 }
 static void *original_for(unsigned long a) { assert(a == 0x00044534u); return (void *)native; }
 static uint64_t clock_us(void) { return now; }
@@ -515,22 +515,27 @@ static ssize_t sound_read(int fd, void *to, size_t n) {
 int main(void) {
     rx3_output_install(clock_us); rx3_output_report(); assert(!count);   /* nothing ran */
     void (*call)(void *, const float **, int, float **, int, int) = hooked(0x00044534u);
-    float *out[6] = {left, right, cue, 0, 0, 0};
-    for (int i = 0; i < 10; i++) { left[i] = i == 3 ? -0.5f : 0.1f; cue[i] = 0.25f; call(0, 0, 0, out, 6, 64); now += 1251; }
+    float *out[3] = {master, phones, booth};
+    /* A device to a channel, both sides in it: the loudest sample is the very last. */
+    for (int i = 0; i < 128; i++) { master[i] = i == 127 ? -0.5f : 0.1f; phones[i] = 0.75f; booth[i] = 0.25f; }
+    for (int i = 0; i < 10; i++) { call(0, 0, 0, out, 3, 64); now += 1251; }
     rx3_output_report();
-    assert(count == 1 && !strcmp(lines[0], "output x1000: master 500, second 250, third 0; longest block us 200, "
+    assert(count == 1 && !strcmp(lines[0], "output x1000: master 500, headphones 750, booth 250; longest block us 200, "
         "longest wait us 1451, late 0, impossible 0, repaired 7"));
     /* Values start again; a late block and a mixer that gives no number are told. */
-    memset(left, 0, sizeof left); left[5] = __builtin_nanf(""); now += 3000;
-    call(0, 0, 0, out, 6, 64); rx3_output_report();
-    assert(count == 2 && strstr(lines[1], "master 0, second 250") && strstr(lines[1], "late 1, impossible 1"));
+    memset(master, 0, sizeof master); master[5] = __builtin_nanf(""); now += 3000;
+    call(0, 0, 0, out, 3, 64); rx3_output_report();
+    assert(count == 2 && strstr(lines[1], "master 0, headphones 750") && strstr(lines[1], "late 1, impossible 1"));
+    /* An output the player has not opened is not read. */
+    out[1] = 0; call(0, 0, 0, out, 1, 64); call(0, 0, 0, out, 3, 64); rx3_output_report();
+    assert(count == 3 && strstr(lines[2], "headphones 0, booth 250")); count = 2; out[1] = phones;
     /* The card: said when it stops or its position stands still, not while it runs. */
     card = "cs4344audiorev8\n"; status = "state: RUNNING\nhw_ptr      : 640\nappl_ptr    : 704\n";
-    call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 3);
-    call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 6 && strstr(lines[4], "not playing"));
+    call(0, 0, 0, out, 3, 64); rx3_output_report(); assert(count == 3);
+    call(0, 0, 0, out, 3, 64); rx3_output_report(); assert(count == 6 && strstr(lines[4], "not playing"));
     assert(!strcmp(lines[5], "state: RUNNING hw_ptr      : 640 appl_ptr    : 704 "));
-    status = "state: RUNNING\nhw_ptr      : 960\n"; call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 7);
-    status = "state: XRUN\nhw_ptr      : 1280\n"; call(0, 0, 0, out, 6, 64); rx3_output_report(); assert(count == 10);
+    status = "state: RUNNING\nhw_ptr      : 960\n"; call(0, 0, 0, out, 3, 64); rx3_output_report(); assert(count == 7);
+    status = "state: XRUN\nhw_ptr      : 1280\n"; call(0, 0, 0, out, 3, 64); rx3_output_report(); assert(count == 10);
     return 0;
 }
 ''', [], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])

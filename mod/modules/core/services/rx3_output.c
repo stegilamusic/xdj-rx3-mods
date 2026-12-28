@@ -11,11 +11,12 @@
 #include "rx3_output.h"
 
 /* djengine::DjEngineIF::audioDeviceIOCallback: decks, mixer and effects for one
-   block. On return the output channels hold what juce::ALSAThread::run writes,
-   a pair to a device: master, then the two others it opens. */
+   block. On return each output channel holds what goes to one device, left and
+   right in turn, two floats to a frame. DeviceRouteMngr numbers them: master,
+   headphones, booth. */
 #define OUTPUT_CALLBACK ((unsigned long)0x00044534)
 static const uint8_t output_guard[8] = {0xf0,0x47,0x2d,0xe9,0x03,0x90,0xa0,0xe1};
-#define PAIRS 3
+#define DEVICES 3
 #define SAMPLE_RATE 44100u
 
 typedef void (*output_fn)(void *, const float **, int, float **, int, int);
@@ -25,7 +26,7 @@ static uint64_t (*output_clock)(void);
 
 /* Since the last report. The audio thread raises them, the watcher takes them.
    wrong counts the channel blocks with an impossible sample in them. */
-static unsigned int blocks, wrong, late, longest_block, longest_wait, peak[PAIRS];
+static unsigned int blocks, wrong, late, longest_block, longest_wait, peak[DEVICES];
 static uint64_t last_entry;
 
 static void raise_to(unsigned int *top, unsigned int value)
@@ -37,13 +38,13 @@ static unsigned int take(unsigned int *value) { return __atomic_exchange_n(value
 
 static void output_measure(float *const *output, int channels, int frames)
 {
-    for (int channel = 0; channel < channels && channel < PAIRS * 2; channel++) {
-        if (!output[channel]) continue;
-        uint32_t word = rx3_dsp_top(output[channel], (unsigned int)frames);
+    for (int device = 0; device < channels && device < DEVICES; device++) {
+        if (!output[device]) continue;
+        uint32_t word = rx3_dsp_top(output[device], (unsigned int)frames * 2u);
         float top;
         memcpy(&top, &word, sizeof(top));
         if (word >= RX3_DSP_IMPOSSIBLE) __atomic_add_fetch(&wrong, 1u, __ATOMIC_SEQ_CST);
-        else raise_to(&peak[channel / 2], (unsigned int)(top * 1000.0f));
+        else raise_to(&peak[device], (unsigned int)(top * 1000.0f));
     }
 }
 
@@ -115,7 +116,7 @@ void rx3_output_report(void)
 {
     if (!original_output || !take(&blocks)) return;
     const struct rx3_log_field fields[] = {
-        {"output x1000: master ", take(&peak[0])}, {", second ", take(&peak[1])}, {", third ", take(&peak[2])},
+        {"output x1000: master ", take(&peak[0])}, {", headphones ", take(&peak[1])}, {", booth ", take(&peak[2])},
         {"; longest block us ", take(&longest_block)}, {", longest wait us ", take(&longest_wait)},
         {", late ", take(&late)}, {", impossible ", take(&wrong)}, {", repaired ", rx3_audio_repaired()},
     };

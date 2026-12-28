@@ -31,7 +31,7 @@
 
 - **Stems**: cutting a part, or bringing it back, made a small click. The change was meant to take six milliseconds and took a quarter of one, because the player reads each moment of the track 25 times over. It now takes its six milliseconds, and so does every move of a level.
 - **Sound**: one impossible value coming out of a stem, an echo or a key change could leave the player's mixer mute until a restart, with both decks still running. The mod now stops such a value before the mixer.
-- **Troubleshooting report**: `mod.txt` now says what reaches the outputs, what each deck plays and which stems are on, so a report can tell where the sound stopped. It also covers a whole set: it used to fill up after about 20 minutes.
+- **Troubleshooting report**: `mod.txt` now says what reaches the master, the headphones and the booth, what each deck plays and which stems are on, so a report can tell where the sound stopped. It also covers a whole set: it used to fill up after about 20 minutes.
 - **Light theme**: the notices over the track lists were white on white, such as the one for a track loaded on a playing deck. They now read in black, and in red where the player writes in red.
 - **Light theme**: "Not Loaded.", "END" and the other red words had a dark edge round every letter. They are plain red now.
 - **BEAT FX tab**: the digits before "msec", "%" and "beat" stood on a ground of their own, plain to see in LIGHT. They now share the one of the whole box, the 7 too.
