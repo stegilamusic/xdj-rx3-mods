@@ -220,8 +220,19 @@ static const struct rx3_pad_tint *stems_strip_tint(unsigned int deck, unsigned i
     return bit && (status == 1u || status == 2u) ? &stems_tints[bit >> 1] : 0;
 }
 
+/* The EQ cell says what the knobs are. */
+static const uint16_t stems_text_eq_classic[] = {'C','L','A','S','S','I','C',0};
+static const uint16_t stems_text_eq_stems[] = {'S','T','E','M','S',0};
+static const uint16_t *stems_strip_note(unsigned int deck, unsigned int widget, unsigned int part)
+{
+    (void)part;
+    if (!stems_is_eq(deck, widget)) return 0;
+    return stems_eq_wanted(deck) ? stems_text_eq_stems : stems_text_eq_classic;
+}
+
 static const struct rx3_pad_strip stems_strip = {
     .title = stems_text_title, .tint = stems_strip_tint, .revision = stems_strip_revision,
-    .peaks = stems_strip_peaks, .playhead = stems_strip_playhead
+    .peaks = stems_strip_peaks, .playhead = stems_strip_playhead,
+    .note = stems_strip_note
 };
 #endif

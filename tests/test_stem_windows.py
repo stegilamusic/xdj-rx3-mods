@@ -63,7 +63,8 @@ static void levels(const unsigned wanted[4], float level[4]) {
     level[3] = c->payload_count == 3u ? level[0] : level[3];  /* legacy bass follows INST */
     for (unsigned i = 0; i < 512u; i++) window[i] = (struct rx3_stereo){0.5f, 0.5f};
     stems_mix(c, 0, window, 512u);                             /* past the fade */
-    assert(c->transition_cursor >= 256u);
+    stems_mix(c, 512, window, 1u);
+    assert(!c->fading);
 }
 '''
 

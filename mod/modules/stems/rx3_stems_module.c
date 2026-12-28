@@ -71,34 +71,6 @@ static void stems_echo_report(unsigned int deck)
     log_number("stem echo bpm x100 = ", report - 1u);
 }
 
-/* Which roles a deck plays, when that changed: a deck with every role out plays
-   on unheard, and nothing else in the log tells it from a fault. */
-static void stems_levels_report(unsigned int deck)
-{
-    static uint32_t seen[2];
-    const struct stems_deck_context *context = &stems_decks[deck];
-    uint32_t levels = __atomic_load_n(&context->levels, __ATOMIC_SEQ_CST);
-    if (!__atomic_load_n(&context->payloads[0].data, __ATOMIC_SEQ_CST) || seen[deck] == levels) return;
-    seen[deck] = levels;
-    char line[] = "deck 0 stems: INST 000 VOCAL 000 DRUMS 000";
-    static const unsigned char at[3] = {19u, 29u, 39u};
-    line[5] = (char)('1' + deck);
-    for (unsigned int i = 0; i < 3u; i++) {
-        unsigned int level = (levels >> (i * 7u)) & 127u;
-        for (unsigned int digit = 3u; digit--; level /= 10u)
-            line[at[i] + digit] = (char)('0' + level % 10u);
-    }
-    log_line(line);
-}
-
-static void stems_report(void)
-{
-    for (unsigned int deck = 0; deck < 2u; deck++) {
-        stems_echo_report(deck);
-        stems_levels_report(deck);
-    }
-}
-
 static void release_payload(struct stem_payload *payload)
 {
     if (payload->block) {
@@ -187,6 +159,40 @@ static const struct rx3_browse_mark stems_mark = {
 #include "rx3_stems_panel.h"
 #include "rx3_stems_feature.h"
 
+/* Which roles a deck plays, when that changed: a deck with every role out plays
+   on unheard, and nothing else in the log tells it from a fault. */
+static void stems_levels_report(unsigned int deck)
+{
+    static uint32_t seen[2];
+    const struct stems_deck_context *context = &stems_decks[deck];
+    uint32_t levels = 0;
+    for (unsigned int i = 0; i < 3u; i++) levels |= stems_level(context, 1u << i) << (i * 8u);
+    if (!__atomic_load_n(&context->payloads[0].data, __ATOMIC_SEQ_CST) || seen[deck] == levels) return;
+    seen[deck] = levels;
+    char line[] = "deck 0 stems: INST 000 VOCAL 000 DRUMS 000";
+    static const unsigned char at[3] = {19u, 29u, 39u};
+    line[5] = (char)('1' + deck);
+    for (unsigned int i = 0; i < 3u; i++) {
+        unsigned int level = (levels >> (i * 8u)) & 255u;
+        for (unsigned int digit = 3u; digit--; level /= 10u)
+            line[at[i] + digit] = (char)('0' + level % 10u);
+    }
+    log_line(line);
+}
+
+static void stems_report(void)
+{
+    for (unsigned int deck = 0; deck < 2u; deck++) {
+        stems_echo_report(deck);
+        stems_levels_report(deck);
+    }
+    /* Which decks' EQ knobs move the stems: 1, 2 or both. */
+    static unsigned int seen;
+    unsigned int knobs = (stems_decks[0].knobs ? 1u : 0u) | (stems_decks[1].knobs ? 2u : 0u);
+    if (knobs != seen) log_number("EQ knobs on the stems, decks = ", knobs);
+    seen = knobs;
+}
+
 static int stems_configured(void)
 {
     const char *directory = getenv("RX3_STEMS_DIR");
@@ -215,6 +221,6 @@ static void stems_stop(void)
 
 RX3_MODULE(rx3_stems_module,
     .name = "stems", .configured = stems_configured,
-    .start = stems_start, .stop = stems_stop, .report = stems_report,
+    .start = stems_start, .stop = stems_stop, .tick = stems_knobs_tick, .report = stems_report,
     .track_did_load = stems_feature_track_did_load,
     .track_will_load = stems_feature_track_will_load);

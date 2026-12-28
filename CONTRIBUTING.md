@@ -67,7 +67,7 @@ Static tests do not cover the device. Run this sequence before claiming a runtim
 2. repeat ±32 Beat Jumps;
 3. load a track with no corresponding stem, confirm stock Slip Loop;
 4. load a prepared track, test all four component states;
-5. load prepared tracks on both decks, confirm independent audio and LED state;
+5. load prepared tracks on both decks, confirm independent audio and LED state; press pad 4 of STEMS and turn HI, MID and LOW: the parts follow on that deck, the EQ on the other, and pressing it again puts the EQ where the knobs stand;
 6. on the KEY and STEMS rows: press a control and confirm it lights under the finger; slide off it and release, and confirm nothing happened; slide back on and release, and confirm it acted; press the very top and the very bottom pixel row of a control, and confirm both reach it;
 7. on the KEY row, confirm the two ends and the value between them are separately touchable, and that a press between them does nothing;
 8. on the sample row, drag the level past the seam between the two halves and off the end of the screen, and confirm it tracks and stops at the ends;

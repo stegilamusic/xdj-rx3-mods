@@ -346,11 +346,16 @@ static void pad_strip_cell(const struct rx3_pad_row *row, unsigned int deck, uns
         pad_press_widget == (int)widget && pad_press_part == (int)part;
 
     cell->label = row->caption ? row->caption(deck, widget, part) : 0;
-    cell->plain = kind == RX3_PAD_STATUS || (strip->tint && !tint);
+    cell->tile = strip->tint && !tint && kind == RX3_PAD_TOGGLE;
+    cell->plain = kind == RX3_PAD_STATUS || (strip->tint && !tint && !cell->tile);
     cell->pressed = mine && pad_press_inside;
     cell->level = 100u;
     if (cell->plain && strip->tint) return;
     cell->on = row->is_on && row->is_on(deck, widget, part);
+    if (cell->tile) {
+        cell->note = strip->note ? strip->note(deck, widget, part) : 0;
+        return;
+    }
     if (!strip->tint) {
         int range = 0, value = strip->travel ? strip->travel(deck, widget, &range) : 0;
         cell->idle = kind == RX3_PAD_STEPPER && range > 0 &&
@@ -398,7 +403,7 @@ static int pad_strip_paint(void *render, const void *model, uint8_t window,
             pad_strip_cell(row, deck, (unsigned int)i, (unsigned int)part, view.light, cell);
             cell->box.x1 = parts[part].x1 - left;
             cell->box.x2 = parts[part].x2 - left;
-            if (pieces == 1 && !cell->plain)
+            if (pieces == 1 && !cell->plain && !cell->tile)
                 cell->peaks = pad_strip_lane(row->strip, deck, (unsigned int)i,
                                              cells[i].x2 - cells[i].x1 + 1, revision);
         }
@@ -432,7 +437,8 @@ int pad_row_covers(const struct rx3_pad_row *row, int y)
 }
 
 /* The player's own pages of the row: BEAT FX as the strips look, and the two
-   white titles in the grey of the others. And three titles of whole screens. */
+   white titles in the grey of the others. And three titles of whole screens, and
+   the line over the browser's USB1. */
 void pad_native_look(uint8_t *table)
 {
     rx3_image_retouch(table, RX3_TITLE_JUMP_2, RX3_TITLE_JUMP_2, rx3_title_retouch);
@@ -440,6 +446,7 @@ void pad_native_look(uint8_t *table)
     rx3_image_retouch(table, RX3_SCREEN_TITLE_UTILITY, RX3_SCREEN_TITLE_UTILITY, rx3_screen_title_retouch);
     rx3_image_retouch(table, RX3_SCREEN_TITLE_SHORTCUT, RX3_SCREEN_TITLE_SHORTCUT, rx3_screen_title_retouch);
     rx3_image_retouch(table, RX3_SCREEN_TITLE_SOURCE, RX3_SCREEN_TITLE_SOURCE, rx3_screen_title_retouch);
+    rx3_image_retouch(table, RX3_DRIVE_LINE_FIRST, RX3_DRIVE_LINE_LAST, rx3_drive_line_retouch);
     rx3_image_retouch(table, RX3_BEATFX_BANK_TITLE, RX3_BEATFX_BANK_TITLE, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_XPAD_FIRST, RX3_BEATFX_XPAD_GROUND, rx3_beatfx_retouch);
     rx3_image_retouch(table, RX3_BEATFX_CELL_FIRST, RX3_BEATFX_XPAD_TITLE, rx3_beatfx_retouch);

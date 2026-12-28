@@ -42,6 +42,7 @@ Le RX3 a enfin des stems. Chaque morceau préparé est séparé en **VOCAL**, **
 - Touchez **STEMS** sur l'écran. Touchez une partie pour la couper, touchez-la de nouveau pour la rétablir. Maintenez une partie et faites-la glisser pour doser son niveau.
 - **SHIFT + SLIP LOOP** ouvre STEMS et lui donne les pads de cette platine : **1** VOCAL (vert), **2** INST (rouge), **3** DRUMS (bleu). N'importe quel bouton de mode de pad les rend, et SLIP LOOP seul garde ses huit boucles.
 - **Echo out** : le pad sous chaque partie, de **5** à **7**, la coupe avec un écho d'un temps qui s'éteint en rythme. Appuyez sur l'un des deux pads pour la rétablir. Pour garder seulement les pads 1 à 3, utilisez **Pads des stems** dans l'app, ou **STEM PADS** dans **MENU (UTILITY)**.
+- **EQ ou volumes des stems** : **HI**, **MID** et **LOW** peuvent doser VOCAL, INST et DRUMS à la place de l'EQ. Au centre, c'est le morceau d'origine ; à fond à gauche, le silence ; à fond à droite, le double. Touchez **EQ** dans l'onglet STEMS, ou appuyez sur le pad **4**, pour changer cette platine. **EQ KNOBS** dans **MENU (UTILITY)** change les deux.
 - Les waveforms Blue, RGB et 3Band suivent les parties actives.
 - Un morceau sans stems affiche **NO STEMS** et garde ses pads habituels. Morceaux préparés et morceaux ordinaires peuvent cohabiter sur la clé.
 - Si les stems d'un morceau ne peuvent pas être chargés, le panneau affiche **STEMS ERR** et le morceau joue normalement ([pourquoi](#faq)).

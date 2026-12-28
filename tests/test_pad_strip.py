@@ -139,6 +139,10 @@ static unsigned int stems_control_bit(unsigned int available, unsigned int contr
     static const unsigned int order[4] = {2u, 1u, 4u, 0u};
     return control < 4u ? order[control] & available : 0u;
 }
+/* The EQ control follows the roles; the panel knows what it is set to. */
+static unsigned int eq_widget = 9u, eq_stems;
+static int stems_is_eq(unsigned int unused, unsigned int widget) { (void)unused; return widget == eq_widget; }
+static unsigned int stems_eq_wanted(unsigned int unused) { (void)unused; return eq_stems; }
 /* Stemwave keeps the track's heights while it draws a part over them. */
 static const uint8_t *kept; static unsigned int kept_columns;
 const uint8_t *stemwave_track_heights(unsigned int unused, unsigned int *count) {
@@ -224,6 +228,13 @@ int main(void) {
     int middle = (cells[1].x1 + cells[1].x2) / 2;
     assert(at(middle - 90, RX3_STRIP_KEY_Y + 3) == rx3_canvas_pack(0x101010u));
     assert(at(middle + 90, RX3_STRIP_KEY_Y + 3) == rx3_canvas_pack(rx3_strip_palettes[0].slot));
+    /* Turned up past 100: full, and the figure says by how much. */
+    int hundred, twice; view.cells[1].level = 100; draw();
+    hundred = inside(cells[1].x1 + 2, cells[1].x2 - 2, RX3_STRIP_KEY_Y + 2, RX3_STRIP_KEY_Y + 17, RED);
+    view.cells[1].level = 200; draw();
+    twice = inside(cells[1].x1 + 2, cells[1].x2 - 2, RX3_STRIP_KEY_Y + 2, RX3_STRIP_KEY_Y + 17, RED);
+    assert(twice != hundred && at(cells[1].x2 - 3, RX3_STRIP_KEY_Y + 3) == rx3_canvas_pack(0x101010u));
+    assert(inside(cells[1].x1, cells[1].x2, RX3_STRIP_LANE_Y, RX3_STRIP_LANE_Y + 19, RED) == full);
     /* No waveform known: an empty lane, and no position in it. */
     view.cells[2].peaks = 0; view.playhead = 5; draw();
     for (int y = 0; y < RX3_STRIP_CELL_H; y++)
@@ -285,6 +296,35 @@ int main(void) {
         int last = whole[1].x2 - whole[1].x1;
         for (int i = 0; i < 3; i++) assert(parts[i].x2 - parts[i].x1 - last <= 1 && last - (parts[i].x2 - parts[i].x1) <= 1);
         assert(whole[1].x1 - parts[2].x2 == RX3_STRIP_GAP + 1 && whole[1].x2 == view.origin + RX3_STRIP_SPAN - 1);
+    }
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_neutral_tile_stands_over_both_rows_beside_the_roles(self):
+        self.run_units(STRIP + r'''
+int main(void) {
+    static const uint16_t eq[] = {'E','Q',0}, classic[] = {'C','L','A','S','S','I','C',0};
+    const int bottom = RX3_STRIP_LANE_Y + RX3_STRIP_CELL_H - 1;
+    for (int half = 0; half < 2; half++) for (int light = 0; light < 2; light++) for (unsigned on = 0; on < 2; on++) {
+        const struct rx3_strip_palette *p = &rx3_strip_palettes[light];
+        setup(half ? 11 : 1); view.light = light; view.count = 4;
+        view.cells[3] = (struct rx3_strip_cell){.label = eq, .note = classic, .tile = 1, .on = on}; draw();
+        struct rx3_pad_cell c = cells[3];
+        uint32_t frame = on ? p->head : p->slot, ground = on ? p->lit : p->slot;
+        /* From the top of the toggles to the bottom of the lanes, no more. */
+        for (int x = c.x1; x <= c.x2; x++)
+            assert(at(x, RX3_STRIP_KEY_Y) == rx3_canvas_pack(frame) && at(x, bottom) == rx3_canvas_pack(frame) &&
+                   at(x, RX3_STRIP_KEY_Y - 1) == rx3_canvas_pack(p->ground) && at(x, bottom + 1) == rx3_canvas_pack(p->ground));
+        assert(at(c.x1 + 2, RX3_STRIP_KEY_Y + 2) == rx3_canvas_pack(ground) && at(c.x1 + 2, bottom - 2) == rx3_canvas_pack(ground));
+        assert(c.x2 == view.origin + RX3_STRIP_SPAN - 1);
+        /* Name and note, in greys; the roles keep their colours beside it. */
+        assert(inside(c.x1, c.x2, RX3_STRIP_KEY_Y + 3, RX3_STRIP_KEY_Y + 28, p->head) > 20);
+        for (int x = c.x1; x <= c.x2; x++) for (int y = RX3_STRIP_KEY_Y; y <= bottom; y++) {
+            uint16_t v = at(x, y); int r = v >> 11, g = v >> 5 & 63, b = v & 31;
+            assert(r == b && g / 2 - r <= 1 && r - g / 2 <= 1);
+        }
+        assert(inside(cells[2].x1, cells[2].x2, RX3_STRIP_KEY_Y, bottom, BLUE) > 400);
     }
     return 0;
 }

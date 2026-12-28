@@ -12,8 +12,15 @@
 
 typedef struct { int16_t left, right; } Short2;
 
-/* Crossfade length when a role is switched, in valid frames. */
+/* Crossfade length when a level changes, in frames of the track. */
 #define TRANSITION_FRAMES 256u
+/* The parts by their place in every table here, and a volume: 128 is whole, 0
+   silent and 255 twice as loud. Three of them make a word, a byte each. */
+#define STEMS_INST  0u
+#define STEMS_VOCAL 1u
+#define STEMS_DRUMS 2u
+#define STEMS_VOLUME_WHOLE 128u
+#define STEMS_VOLUMES_WHOLE 0x808080u
 /* The longest beat an echo repeats: 60 BPM. A slower grid is halved. */
 #define STEMS_ECHO_FRAMES 44100u
 
@@ -107,7 +114,7 @@ struct stems_echo_kept {
 #define STEMS_KEPT_WINDOW 128u
 #define STEMS_KEPT_NONE 0xffffffffu             /* no levels: they are 28 bits */
 struct stems_kept {
-    uint32_t levels;                            /* what the rest was made for */
+    uint32_t levels, volumes;                   /* what the rest was made for */
     unsigned int idle;                          /* the track plays as it is */
     unsigned int parts;                         /* those that change anything */
     const Short2 *pcm[3];
@@ -134,10 +141,17 @@ struct stems_deck_context {
     volatile int position;
     volatile unsigned int length;
     volatile unsigned int readers_active;
-    float gain[4];
-    float from[4];
-    float target[4];
-    unsigned int transition_cursor;
+    /* The channel's HI, MID and LOW. `knobs_wanted`: the DJ gave them to the
+       stems. `knobs`: the parts they move now, 255 in the byte of each. Those
+       play at their level times their volume, the others at their level. */
+    volatile unsigned int knobs_wanted;
+    volatile uint32_t knobs, volumes;
+    /* Audio thread only. The levels, the track's own first, and while `fading`
+       those they come from, along the track from frame `fade_at`. A fade may
+       begin unheard at `read_to`, the end of the last read. */
+    float from[4], target[4];
+    unsigned int fading;
+    int fade_at, read_to;
     unsigned int payload_count;
     struct stems_kept kept;                     /* audio thread only */
     struct stem_payload payloads[3];
@@ -171,6 +185,8 @@ static volatile unsigned int stems_callbacks_enabled;
 /* STEM PADS in Utility, read once at start: pads 1 to 3 cut a role, and with 1
    the pad under each, 5 to 7, echoes it out. */
 static unsigned int stems_echo_pads;
+/* The EQ knobs can be given to the stems on this player (rx3_stems_eq.h). */
+static unsigned int stems_knobs_ready;
 static const char *stems_dir;
 
 /* Nonzero while one of these role bits is asked for or still ringing. */

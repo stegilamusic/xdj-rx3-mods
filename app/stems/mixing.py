@@ -67,8 +67,7 @@ def reconstruct(mix, roles, selected, state=None, *, timeline=None):
             return output
     for frame in range(len(mix) // 2):
         index = frame * 2
-        if mix[index] == 0 and mix[index + 1] == 0:
-            continue
+        # A ramp runs along the track, through its silence too.
         if state.cursor < RAMP_FRAMES:
             state.cursor += 1
             alpha = state.cursor / RAMP_FRAMES
@@ -76,6 +75,8 @@ def reconstruct(mix, roles, selected, state=None, *, timeline=None):
                 state.gain[role] = f32(state.start[role] + f32(f32(state.target[role] - state.start[role]) * alpha))
             if timeline is not None:
                 timeline.append([frame + 1, state.as_dict()])
+        if mix[index] == 0 and mix[index + 1] == 0:
+            continue
         residual = state.gain[0]
         for channel in (0, 1):
             value = f32(mix[index + channel] * residual)

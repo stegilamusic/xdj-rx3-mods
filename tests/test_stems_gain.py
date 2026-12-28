@@ -93,7 +93,7 @@ int main(void) {
  c.payloads[0].data=&pcm;c.payloads[0].frames=1;
  c.payloads[0].format=FORMAT_S16_GAIN;c.payloads[0].pcm_gain=scale;
  stems_reset_mix(&c);stems_set_mask(&c,1);
- c.gain[0]=c.target[0]=1;c.gain[1]=c.target[1]=0;c.transition_cursor=256;
+ c.from[0]=c.target[0]=1;c.from[1]=c.target[1]=0;
  Float2 output={32760*scale/32768,-32760*scale/32768};
  stems_mix(&c,0,&output,1); assert(output.left==0 && output.right==0);
  scale=NAN;memcpy(h.reserved,&scale,4);assert(!stems_pcm_gain(&h));

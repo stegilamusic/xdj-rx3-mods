@@ -71,7 +71,8 @@ struct rx3_strip_cell {
     unsigned char on, pressed, plain;  /* plain: a status, with no outline */
     unsigned char idle;                /* a tile with nothing left to do */
     unsigned char gauge;               /* show the level in the toggle */
-    unsigned int level;                /* 0 to 100 */
+    unsigned char tile;                /* neutral, as tall as a toggle and its lane */
+    unsigned int level;                /* 0 to 100, and past it a boost */
     const uint8_t *peaks;              /* one per lane column, or null */
 };
 struct rx3_strip_view {
@@ -150,20 +151,20 @@ static void rx3_strip_line(uint16_t *out, const struct rx3_label_face *face, con
 
 /* What a finger holds is lit like what is on, and only a frame tells them apart. */
 static void rx3_strip_tile(uint16_t *out, const struct rx3_strip_palette *palette,
-                           const struct rx3_strip_cell *cell)
+                           const struct rx3_strip_cell *cell, int top, int height)
 {
     const struct rx3_pad_cell box = cell->box;
     int width = box.x2 - box.x1 + 1, border = cell->on ? 1 : 0;
     uint32_t ink = cell->idle ? palette->faint : cell->plain && !cell->on ? palette->off : palette->head;
 
-    if (border) rx3_strip_fill(out, box.x1, RX3_STRIP_TILE_Y, width, RX3_STRIP_TILE_H, palette->head);
-    rx3_strip_fill(out, box.x1 + border, RX3_STRIP_TILE_Y + border, width - 2 * border,
-                   RX3_STRIP_TILE_H - 2 * border,
+    if (border) rx3_strip_fill(out, box.x1, top, width, height, palette->head);
+    rx3_strip_fill(out, box.x1 + border, top + border, width - 2 * border, height - 2 * border,
                    cell->on || (cell->pressed && !cell->idle) ? palette->lit : palette->slot);
-    rx3_strip_line(out, &rx3_tile_face, cell->label, box, RX3_STRIP_TILE_Y +
-                   (cell->note ? RX3_STRIP_TILE_NAME : (RX3_STRIP_TILE_H - rx3_tile_face.capitals) >> 1), ink);
+    int lines = top + ((height - RX3_STRIP_TILE_H) >> 1);
+    rx3_strip_line(out, &rx3_tile_face, cell->label, box, cell->note ? lines + RX3_STRIP_TILE_NAME :
+                   top + ((height - rx3_tile_face.capitals) >> 1), ink);
     if (cell->note)
-        rx3_strip_line(out, &rx3_label_face, cell->note, box, RX3_STRIP_TILE_Y + RX3_STRIP_TILE_NOTE,
+        rx3_strip_line(out, &rx3_label_face, cell->note, box, lines + RX3_STRIP_TILE_NOTE,
                        cell->on ? palette->head : palette->plain);
 }
 
@@ -181,10 +182,10 @@ static void rx3_strip_key(uint16_t *out, const struct rx3_strip_palette *palette
         length++;
     }
     if (cell->gauge) {
-        unsigned int level = cell->level > 100u ? 100u : cell->level;
-        lit = (int)((unsigned int)width * level / 100u);
+        unsigned int level = cell->level;
+        lit = (int)((unsigned int)width * (level > 100u ? 100u : level) / 100u);
         text[length++] = ' ';
-        if (level == 100u) text[length++] = '1';
+        if (level >= 100u) text[length++] = (uint16_t)('0' + level / 100u);
         if (level >= 10u) text[length++] = (uint16_t)('0' + level / 10u % 10u);
         text[length++] = (uint16_t)('0' + level % 10u);
         text[length++] = '%';
@@ -255,7 +256,12 @@ static void rx3_strip_render(const struct rx3_strip_view *view, uint16_t *out)
     }
     for (int i = 0; i < view->count && i < RX3_STRIP_PART_MAX; i++) {
         if (view->tiles) {
-            rx3_strip_tile(out, palette, &view->cells[i]);
+            rx3_strip_tile(out, palette, &view->cells[i], RX3_STRIP_TILE_Y, RX3_STRIP_TILE_H);
+            continue;
+        }
+        if (view->cells[i].tile) {
+            rx3_strip_tile(out, palette, &view->cells[i], RX3_STRIP_KEY_Y,
+                           RX3_STRIP_LANE_Y + RX3_STRIP_CELL_H - RX3_STRIP_KEY_Y);
             continue;
         }
         rx3_strip_key(out, palette, &view->cells[i]);

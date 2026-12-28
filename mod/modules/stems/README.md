@@ -9,7 +9,19 @@ The tab is a strip in the place of the HOT CUE cells, after the stems page of th
 
 With the BROWSE columns module, a track whose package is on the drive carries a mark at the end of its row: a green, a red and a blue bar. The mark says the file is there, not that it is valid.
 
-The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3, without the echo pads. Pads 4 and 8, and those of a part the track does not have, are dark and do nothing.
+The STEM PADS option, set in the app's Stems module or in UTILITY > RX3 TOOLKIT (read at the next replug), offers a second layout, CUT 1-3, without the echo pads. Pad 4 is the EQ knobs', below. Pad 8, and the pads of a part the track does not have, are dark and do nothing.
+
+## The EQ knobs
+
+HI, MID and LOW of a channel are the player's EQ, or the volumes of VOCAL, INST and DRUMS on the deck it plays, after Stem Volume of the XDJ-AZ mods. Pad 4, or the EQ cell at the end of the tab, switches one deck. EQ KNOBS in UTILITY > RX3 TOOLKIT applies at once to both and is kept on the drive. It starts on CLASSIC EQ.
+
+A knob always means what it shows. When the stems take it, its band of the EQ goes flat and the part goes where the knob stands. Given back, the part plays whole and the band goes where the knob stands. The volume runs like the player's isolator: silence on the left, whole over the five middle positions the player reads as flat, +6 dB on the right. With every knob in the middle and every part on, the track goes through untouched, bit for bit.
+
+The stems take a knob only while it has something to move: the stems are in, the channel plays its own deck, and the track has that part. LOW stays an EQ on a track without DRUMS, and every knob does on PHONO, LINE or a computer.
+
+The pad and the volume of a part are kept apart. A part that is heard goes silent under its pad, and comes back at the volume of its knob. One that is silent by its knob alone shows 0% and stays on, so the knob always brings it back. The slider on the screen moves the same volume as the knob: the last one to move sets it.
+
+One hook carries it, on `MixerEngine::setEqualizer`, where every turn of these knobs reaches the mixer (`rx3_stems_eq.h`). Every 50 ms the module compares what the mixer has with what it should have, so a turn that crosses a change of hands is put right. If this code of the player is not the expected one, the knobs stay with the EQ and the EQ cell does not show.
 
 The Toolkit exports one self-describing `.rx3stem` package per track, with
 all prepared PCM roles, an internal manifest and optional embedded waveforms.
@@ -43,7 +55,7 @@ The echo is addressed by track position, like the stems themselves, because the 
 The Toolkit no longer separates bass. Legacy `.rx3stem`, `.rx3drums` and `.rx3bass` files, and packages holding bass, remain readable: their bass plays, and its waveform is drawn, at the INST level. It has no pad or control of its own.
 Legacy optional files can reduce the available set when invalid.
 
-The source port uses the time-stretch playback stream and fades between selections over 256 valid audio frames.
+The source port uses the time-stretch playback stream and fades between levels over 256 frames of the track, about six milliseconds. The player reads a window of 25 frames for each one it plays, so the fade runs along the track: a frame read again has the level it had. A jump out of a fade, as at the end of a short loop, goes on from the level heard last.
 
 Waveform adaptation is included with Stems. The Toolkit can skip waveform calculation, or calculate/recalculate it later per track without repeating separation. Audio-only packages use container version 3 and require the updated loader. The deck's waveform follows the active stems either way: a part that plays alone is drawn in one flat colour, VOCAL green, INST red, DRUMS blue, with every part cut the waveform is grey, and two parts of three keep the player's colours. The shape comes from the package's waveforms, or from the prepared sound when it has none (`WAVEFORM.md`). This still needs device validation.
 
@@ -63,4 +75,4 @@ With RX3WAV3 and the conservative manifest allowance, duration thresholds are:
 The application calculates these thresholds from package sizes, not from
 these rounded durations. RX3WAV3 keeps the six-byte waveform column stride.
 
-Each available stem has one combined button/volume control. Tap to mute (0%) or enable (100%). Hold for 350 ms and move horizontally to adjust the volume relative to its initial value, without a jump on contact or a toggle on release. Intermediate levels stay visible: the toggle fills to the level and shows it in percent, and the lane shrinks with it. At 100% the figure hides two seconds after release, and at 0% the toggle is off. Drums are blue, vocals green, instrumental red, with bass included in instrumental. A new track resets the levels. Gain changes use the existing 256-frame transition. This control has been exercised in the ARM emulator, not on hardware.
+Each available stem has one combined button/volume control. Tap to mute (0%) or enable (100%). Hold for 350 ms and move horizontally to adjust the volume relative to its initial value, without a jump on contact or a toggle on release. Intermediate levels stay visible: the toggle fills to the level and shows it in percent, and the lane shrinks with it. At 100% the figure hides two seconds after release, and at 0% the toggle is off. Drums are blue, vocals green, instrumental red, with bass included in instrumental. A new track resets the levels. Every change of level uses the same 256-frame fade. This control has been exercised in the ARM emulator, not on hardware.

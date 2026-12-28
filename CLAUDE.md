@@ -31,11 +31,12 @@ Il firmware di riferimento è l'**1.20**.
 - Nell'elenco i brani già suonati hanno lo stesso verde del brano sul deck, scritta e nota, mai il verde scuro del lettore: sul blu non si leggeva.
 - Con tutti gli stems accesi suona la traccia originale, bit per bit: lo fissa `test_every_part_back_on_is_the_original_track_bit_for_bit`.
 - Sotto i pad degli stems (1-3) ci sono quelli dell'echo out (5-7), attivi di serie.
+- HI, MID e LOW sono l'EQ classico oppure i volumi di VOCAL, INST e DRUMS, a scelta (`rx3_stems_eq.h`): il pad 4 o la cella EQ di STEMS per un deck, EQ KNOBS in UTILITY per tutti e due. Al centro suona l'originale, bit per bit. Una manopola senza una parte da muovere resta un EQ. Si parte dall'EQ classico.
 - Nel tema chiaro le scritte rosse non hanno nessun bordo attorno alle lettere, e gli avvisi del lettore si leggono: mai bianco su bianco.
 - Una sola sezione STEMS, quella con le onde: la apre SHIFT + SLIP LOOP, che le dà i pad di quella piastra. SLIP LOOP da solo tiene i suoi loop e RELEASE FX i suoi effetti.
 - BEAT FX e SAMPLES come STEMS e KEY: fondo in tinta unita, niente puntini, pulsanti in colori neutri e mai blu.
 - Tutte le pagine dei pad hanno lo stesso titolo grigio con le righe sottili, anche BEAT LOOP 2 e BEAT JUMP 2. STEMS, KEY, SAMPLES e BEAT FX usano lo stesso grigio e lo stesso spessore.
-- I riquadri DECK 1 e DECK 2 hanno sempre un bordo grigio chiuso su quattro lati, più chiaro sul deck in uso, e la linea sotto il nome è grigia, non blu. Lì resta solo un colore scelto apposta in rekordbox per la chiavetta. Sopra i titoli dei brani non c'è nessuna riga, né in HOME né nelle strisce sotto l'elenco: tolta su richiesta, non rimetterla. In HOME il blocco col titolo arriva fino al bordo, senza spazio vuoto.
+- I riquadri DECK 1 e DECK 2 hanno sempre un bordo grigio chiuso su quattro lati, più chiaro sul deck in uso, e la linea sotto il nome è grigia, non blu. Lì resta solo un colore scelto apposta in rekordbox per la chiavetta. Sopra i titoli dei brani non c'è nessuna riga, né in HOME né nelle strisce sotto l'elenco, e nessuna sopra USB1 nell'angolo del browser: tolte su richiesta, non rimetterle. In HOME il blocco col titolo arriva fino al bordo, senza spazio vuoto.
 
 ## Da fare o da verificare
 
@@ -43,7 +44,7 @@ Il firmware di riferimento è l'**1.20**.
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - L'app per computer (`make app`) di questa versione non è stata aperta a mano.
-- Nel browser, sulla riga selezionata di un brano già caricato, il testo verde su blu si legge poco.
+- Le manopole sugli stems (EQ KNOBS) sono provate solo nell'emulatore: sul lettore vero va controllato che l'EQ torni dov'è la manopola quando si torna a CLASSIC.
 
 ## Compilare e provare
 

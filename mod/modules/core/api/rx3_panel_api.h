@@ -46,7 +46,8 @@ struct rx3_pad_tabs {
  * tile with is_on() is lit. The core owns every size and draws the position;
  * the row supplies what only it knows. A strip is per deck, the whole height of
  * a control answers the finger, and a widget whose kind is RX3_PAD_STATUS is
- * its caption alone.
+ * its caption alone. Among toggles and lanes, a RX3_PAD_TOGGLE without a tint is
+ * one such tile over both rows.
  */
 struct rx3_pad_tint {
     uint32_t wave;                      /* RGB888, the same in both themes */
@@ -62,7 +63,7 @@ struct rx3_pad_strip {
     int (*peaks)(unsigned int deck, unsigned int widget, uint8_t *out, unsigned int columns);
     /* The slice being played, 0 to columns-1, or -1. Any thread, no waiting. */
     int (*playhead)(unsigned int deck, unsigned int columns);
-    /* Tiles, optional: the second line of a part, or null for none. */
+    /* A tile's, optional: the second line of a part, or null for none. */
     const uint16_t *(*note)(unsigned int deck, unsigned int widget, unsigned int part);
     /* Tiles, optional, for a stepper: its value, and in `range` how far it goes
        either way. An end that has nowhere left to go turns grey. */

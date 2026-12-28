@@ -52,7 +52,7 @@ class RuntimeTransitionTests(unittest.TestCase):
     def test_stemwave_reads_stems_only_while_stems_publishes(self):
         feature = (MODULES / "stems/rx3_stems_feature.h").read_text()
         readers = feature[feature.index("struct stems_mix_state stems_mix_read("):
-                          feature.index("static int stems_setting_is")]
+                          feature.index("static int stems_feature_install(")]
         self.run_c(r'''
 #include <sys/mman.h>
 #include "core/api/rx3_module_api.h"
@@ -166,16 +166,15 @@ int main(void) {
     stems_mix(c,0,output,300); assert(output[299].left==1);
     /* INST retains legacy bass and subtracts vocals and drums. */
     stems_toggle(c,14); stems_mix(c,0,output,128);
-    assert(c->transition_cursor==128 && c->gain[1]==0.5f);
+    assert(c->fading && c->fade_at==0 && stems_gain_at(c,1,127)==0.5f);
     assert(output[127].left==0.8125f);
     /* A toggle halfway through starts at the audible gains, not at the old mask. */
     stems_toggle(c,2); stems_mix(c,128,output+128,1);
-    assert(c->from[1]==0.5f && c->gain[1]==0.5f+0.5f/256);
-    assert(c->from[2]==0.5f && c->gain[2]==0.5f-0.5f/256);
-    output[0]=(Float2){0,0}; unsigned cursor=c->transition_cursor;
-    stems_mix(c,0,output,1); assert(c->transition_cursor==cursor);
-    output[0]=(Float2){1,-1}; stems_mix(c,-1,output,1);
-    assert(output[0].left==1 && c->transition_cursor==cursor);
+    assert(c->fade_at==128 && c->from[1]==0.5f && stems_gain_at(c,1,128)==0.5f+0.5f/256);
+    assert(c->from[2]==0.5f && stems_gain_at(c,2,128)==0.5f-0.5f/256);
+    /* Silence stays silent, and the parts say nothing outside the track. */
+    output[0]=(Float2){0,0}; stems_mix(c,129,output,1); assert(output[0].left==0);
+    output[0]=(Float2){1,-1}; stems_mix(c,-1,output,1); assert(output[0].left==1);
     stems_mix(c,300,output,1); assert(output[0].left==1);
     c->selection=0xf2; stems_reset_mix(c);
     for(unsigned i=0;i<300;i++) output[i]=(Float2){1,-1};
@@ -185,10 +184,10 @@ int main(void) {
         c->payload_count=count; c->selection=1u; stems_reset_mix(c);
         for(unsigned i=0;i<300;i++) output[i]=(Float2){1,-1};
         stems_mix(c,0,output,255);
-        assert(c->transition_cursor==255 && c->gain[1]==1.0f/256.0f);
+        assert(c->fading && stems_gain_at(c,1,254)==1.0f/256.0f);
         stems_mix(c,255,output+255,1);
         float rest=1.0f-0.25f-(count>=2?0.125f:0);
-        assert(c->transition_cursor==256 && c->gain[1]==0);
+        assert(!c->fading && stems_gain_at(c,1,255)==0);
         assert(output[255].left==rest && output[255].right==-rest);
     }
     c->selection=0xff; stems_set_mask(c,15); pthread_t a,b;

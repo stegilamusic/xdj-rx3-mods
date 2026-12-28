@@ -215,6 +215,24 @@ int main(void) {
 }
 ''', [], FLAGS)
 
+    def test_no_line_over_the_drive_of_the_browser(self):
+        self.run_units(r'''
+#include "core/ui/rx3_screen_titles.h"
+static uint16_t p[104 * 3 + 1];
+static void fill(void) { for (unsigned i = 0; i < 104 * 3; i++) p[i] = i % 104 < 101 ? 0x118c : 0xf81f; p[104 * 3] = 0x55aa; }
+int main(void) {
+    for (unsigned image = 0xcaf; image <= 0xcb9; image++) {
+        int line = image >= 0xcb0 && image <= 0xcb8;
+        fill(); assert(rx3_drive_line_retouch(image, p, 104, 3) == line);
+        for (unsigned i = 0; i < 104 * 3; i++) assert(p[i] == (i % 104 >= 101 ? 0xf81f : line ? 0x2104 : 0x118c));
+        assert(p[104 * 3] == 0x55aa);
+        fill(); assert(!rx3_drive_line_retouch(image, p, 104, 4) && !rx3_drive_line_retouch(image, p, 103, 3) && p[0] == 0x118c);
+        assert(!rx3_screen_title_retouch(image, p, 104, 3) && p[0] == 0x118c);
+    }
+    return 0;
+}
+''', [], FLAGS)
+
     def test_a_row_without_a_colour_is_grey(self):
         self.run_units(ROW + r'''
 static void paint(unsigned deck) {

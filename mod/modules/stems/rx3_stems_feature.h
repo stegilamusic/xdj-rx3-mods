@@ -4,6 +4,7 @@
 
 #include "rx3_stems_loader.h"
 #include "rx3_stems_echo.h"
+#include "rx3_stems_eq.h"
 
 static int block_is_silent(const struct rx3_stereo *output, unsigned int frames)
 {
@@ -68,13 +69,15 @@ static unsigned int stems_pad_bit(unsigned int deck, unsigned int pad)
     return stems_available(&stems_decks[deck]) & stems_display_order[pad & 3u];
 }
 
-/* The player then sees none of the eight pads, whatever the track has. */
+/* Pad 4 gives the channel's EQ knobs to the stems, and back. The player then
+   sees none of the eight pads, whatever the track has. */
 static int stems_pad(const struct rx3_pad_event *event)
 {
     if (!__atomic_load_n(&stems_callbacks_enabled, __ATOMIC_SEQ_CST)) return 0;
     int pressed = rx3_pad_page_press(&stems_page, event);
     if (pressed < 0) return pressed == RX3_PAD_PAGE_TAKEN;
     unsigned int deck = event->deck, pad = (unsigned int)pressed, bit = stems_pad_bit(deck, pad);
+    if (pad == STEMS_EQ_PAD && stems_eq_shown(deck)) stems_eq_press(deck);
     struct stems_deck_context *context = &stems_decks[deck];
     if (!bit || context->status != 2u || !context->reader || !context->armed) return 1;
     if (!stems_pad_echoes(pad) || !(stems_selected(context) & bit)) {
@@ -90,7 +93,8 @@ static int stems_pad(const struct rx3_pad_event *event)
 /* The panel's pads blink while the set loads. Then the toggle pads hold their
    role colour, dimmed when the role is off. With ECHO OUT, pads 5 to 7 sit
    dimmed while they have a role to echo, blink while it rings and go dark
-   while it is off. A pad without a role is dark. */
+   while it is off. Pad 4 is white, bright while the EQ knobs are the stems'.
+   A pad without a role is dark. */
 static void stems_light(unsigned int deck, unsigned int control, struct rx3_light *light)
 {
     if (deck >= 2u || control > 7u || !stems_pads_held(deck)) return;
@@ -98,6 +102,10 @@ static void stems_light(unsigned int deck, unsigned int control, struct rx3_ligh
     unsigned int bit = stems_pad_bit(deck, control);
     light->state = RX3_LIGHT_DIM;
     light->rgb = 0u;
+    if (control == STEMS_EQ_PAD && stems_eq_shown(deck)) {
+        light->rgb = 0xffffffu;
+        if (stems_eq_wanted(deck)) light->state = RX3_LIGHT_ON;
+    }
     if (!bit || !context->reader || !context->armed) return;
     const struct stems_rgb *c = &stems_pad_colour[control & 3u];
     uint32_t colour = ((uint32_t)c->red << 16u) | ((uint32_t)c->green << 8u) | c->blue;
@@ -230,13 +238,6 @@ unsigned int stems_wave_derive(unsigned int deck, unsigned int mask, unsigned in
     return made;
 }
 
-static int stems_setting_is(const char *value, const char *word)
-{
-    if (!value) return 0;
-    while (*value && *value == *word) { value++; word++; }
-    return *value == *word;
-}
-
 static int stems_feature_install(void)
 {
     /* STEM PADS: echo, the default, also echoes the roles out from pads 5 to 7. */
@@ -246,7 +247,7 @@ static int stems_feature_install(void)
 #endif
     for (unsigned int i = 0; i < 2u; i++) {
         stems_decks[i].selection = 0u;
-        stems_decks[i].transition_cursor = TRANSITION_FRAMES;
+        stems_decks[i].fading = 0u;
         stems_page.held[i] = stems_page.captured[i] = 0u;
     }
     if (!rx3_on_deck_stream(stems_stream) ||
@@ -255,6 +256,7 @@ static int stems_feature_install(void)
         !rx3_framework->loader->claim(&stems_decks)) return 0;
     __atomic_store_n(&stems_publishing, 1u, __ATOMIC_SEQ_CST);
     __atomic_store_n(&stems_callbacks_enabled, 1u, __ATOMIC_SEQ_CST);
+    stems_knobs_install();
     return rx3_register_row(&stems_row);
 }
 
@@ -265,6 +267,7 @@ static void stems_feature_remove(void)
 {
     __atomic_store_n(&stems_publishing, 0u, __ATOMIC_SEQ_CST);
     __atomic_store_n(&stems_callbacks_enabled, 0u, __ATOMIC_SEQ_CST);
+    stems_knobs_remove();
     /* Queued loads are dropped and a running one finishes before this
        returns; pending requests are released below. */
     rx3_framework->loader->release(&stems_decks);

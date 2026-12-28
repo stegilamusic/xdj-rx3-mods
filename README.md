@@ -62,6 +62,10 @@ The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **
 - Tap **STEMS** on the touchscreen. Tap a part to cut it, tap again to bring it back. Hold and drag a part to ride its level.
 - **SHIFT + SLIP LOOP** opens STEMS and gives it that deck's pads: **1** VOCAL (green), **2** INST (red), **3** DRUMS (blue). Any pad mode button gives them back, and SLIP LOOP alone keeps its eight loops.
 - **Echo out**: the pad under each part, **5** to **7**, cuts it with a one-beat echo that fades out in time. Press either pad to bring it back. **STEM PADS**, in the app or in **MENU (UTILITY)**, can leave pads 1 to 3 alone.
+- **EQ or stem volumes**: **HI**, **MID** and **LOW** can ride VOCAL, INST and DRUMS instead of the EQ. The middle is the original track, full left is silence, full right is twice as loud. Tap **EQ** in the STEMS tab, or press pad **4**, to switch that deck. **EQ KNOBS** in **MENU (UTILITY)** switches both.
+
+<p align="center"><img src="docs/images/deck-stems-eq.png" width="640" alt="Deck 1 has its EQ knobs on the stems: the EQ cell reads STEMS and is lit, VOCAL plays at 51 percent and DRUMS at 149. On deck 2 the cell reads CLASSIC."></p>
+
 - The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it turns to one solid colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
 - If a track's stems cannot be loaded, the panel shows **STEMS ERR** and the track plays normally ([why](#faq)).

@@ -86,7 +86,7 @@ int main(void){
     for(unsigned j=0;j<3;j++){c->payloads[j].data=pcm;c->payloads[j].frames=300;}
     stems_set_level(c,15,50);stems_mix(c,0,out,300);
     assert(out[299].left==0.5f && out[299].right==-0.5f);
-    assert(c->transition_cursor==256);
+    out[0]=(Float2){1,-1};stems_mix(c,299,out,1);assert(!c->fading && out[0].left==0.5f);
     /* Resetting one deck does not change the other deck's settings. */
     stems_decks[1].selection=0xff;stems_set_mask(&stems_decks[1],15);
     stems_set_level(&stems_decks[1],2,23);stems_reset_mix(c);
