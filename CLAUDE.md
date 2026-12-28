@@ -64,7 +64,7 @@ make autoexec CC=clang KEY=/percorso/aes256.key FIRMWARE=1.20 \
 
 - I test più lenti richiedono minuti: lanciali a gruppi in parallelo, un processo per file.
 - Un nome di libc non esportato dal lettore non dà errore in compilazione, ma la mod non si carica: lo controlla `tests/test_hook_symbols.py`.
-- Le lettere piccole vengono da `build_label_font.py` e `build_heading_font.py`, le schede KEY, STEMS, SAMPLES e BEAT FX, scure e chiare, da `scripts/generate_tabs.py` (vuole Pillow, quindi in Ubuntu): rilanciali se cambi le sorgenti.
+- Le lettere piccole vengono da `build_label_font.py` e `build_heading_font.py`, le schede KEY, STEMS, STATUS, SAMPLES e BEAT FX, scure e chiare, da `scripts/generate_tabs.py` (vuole Pillow, quindi in Ubuntu): rilanciali se cambi le sorgenti.
 - La versione nel menu viene da `git describe`: senza i tag dell'originale (`git fetch upstream --tags`) non è quella giusta. Non caricare i tag `v*` su questo repository, fanno partire la compilazione di tutte le app.
 - Le Actions sono spente su questo repository. Per usarle: Actions, Enable Actions, poi CI, Run workflow. Non partono comunque a ogni push.
 

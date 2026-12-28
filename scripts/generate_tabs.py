@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Draw every tab picture the way the player draws STATUS and BEAT FX.
+"""Draw every tab picture: KEY and STEMS above, STATUS or SAMPLES and BEAT FX below.
 
-A frame two pixels thick, a black gap of two inside it, and the chosen tab
-filled with one flat grey, so KEY, STEMS and SAMPLES stand beside the player's
-own tabs with the same margins. The lettering is read back from the pictures
-with no tab chosen, and SAMPLES comes from the glyph atlas. The light pictures
-follow from the dark ones (generate_light_tabs.py).
+The two strips make one grid of two by two. The frame and the lines between the
+tabs are two pixels thick and stay whichever tab is chosen; the chosen one is
+filled with one flat grey, two pixels inside them. The five labels are lettered
+from the glyph atlas at one height, that of the player's own STATUS. The light
+pictures follow from the dark ones (generate_light_tabs.py).
 
     python3 scripts/generate_tabs.py
 """
@@ -22,46 +22,67 @@ import generate_light_tabs  # noqa: E402
 
 MODULES = ROOT / 'mod/modules'
 WIDTH, HEIGHT, HALF = 180, 50, 90
-# Measured on the player's own pictures.
+# Measured on the player's own pictures of STATUS and BEAT FX.
 FRAME, FILL = (0x63, 0x65, 0x63), (0x7b, 0x7d, 0x7b)
-PLATES = {'left': (4, 4, 89, 45), 'right': (90, 4, 175, 45), 'whole': (4, 4, 175, 45)}
+CAPITALS, TOP = 13, 18
+# The two sides mirror each other, so a half fits whatever stands beside it.
+PLATES = {'left': (4, 4, 86, 45), 'right': (93, 4, 175, 45), 'whole': (4, 4, 175, 45)}
+# In pixels of the atlas: closer by this much, SAMPLES fits at the common height.
+CLOSER = 1
+# Scaled down, the strokes come out thinner than the player's: more ink.
+INK = 1.25
 
 
 def asset(owner, name):
     return MODULES / owner / 'assets' / (name + '.rgb565')
 
 
-def lettering(owner, name, box):
-    """How much ink each pixel of a tab's label holds, 0 to 255."""
-    data = asset(owner, name).read_bytes()
-    picture = Image.frombytes('RGB', (len(data) // 2 // HEIGHT, HEIGHT), data, 'raw', 'BGR;16').crop(box)
-    ink = Image.new('L', picture.size)
-    # Green alone: the finest channel, so a picture read back gives the same ink.
-    ink.putdata([min(255, round(green * 255 / FILL[1])) for _, green, _ in picture.get_flattened_data()])
-    return ink
+class Letters:
+    """The atlas's letters at the size of a tab's label."""
 
+    def __init__(self):
+        self.atlas = Atlas.load(asset('core', 'glyph-atlas-dark'))
+        self.ground = self.atlas.ground(INACTIVE)
+        _, self.top, _, bottom = self.coverage('H').getbbox()
+        self.scale = CAPITALS / (bottom - self.top)
 
-def samples():
-    atlas = Atlas.load(asset('core', 'glyph-atlas-dark'))
-    ground = atlas.ground(INACTIVE)
-    glyphs = Image.new('RGB', (atlas.width('SAMPLES') + 16, atlas.cell_height), ground)
-    atlas.draw(glyphs, 'SAMPLES', 8, 0, INACTIVE)
-    ink = ImageChops.difference(glyphs, Image.new('RGB', glyphs.size, ground)).convert('L')
-    ink = ink.crop(ink.getbbox()).resize((76, 15), Image.Resampling.LANCZOS)
-    # Narrowed to fit, its strokes come out thinner than the player's: more ink.
-    peak = max(ink.getextrema()[1], 1)
-    return ink.point(lambda level: min(255, round(level * 1.5 * 255 / peak)))
+    def coverage(self, text):
+        """The text at the atlas's own size, 0 to 255, with room all round."""
+        glyphs = Image.new('RGB', (self.atlas.width(text) + 32, self.atlas.cell_height), self.ground)
+        pen = 16
+        for character in text:
+            self.atlas.draw(glyphs, character, pen, 0, INACTIVE)
+            pen += self.atlas.advance(character) - CLOSER
+        ink = ImageChops.difference(glyphs, Image.new('RGB', glyphs.size, self.ground)).convert('L')
+        peak = max(ink.getextrema()[1], 1)
+        room = Image.new('L', (ink.width, ink.height + 16))
+        room.paste(ink.point(lambda level: round(level * 255 / peak)), (0, 8))
+        return room
+
+    def label(self, text):
+        """Two rows of margin above and below the capitals, for the round letters."""
+        ink = self.coverage(text)
+        left, _, right, _ = ink.getbbox()
+        width, height = round((right - left) * self.scale) + 2, CAPITALS + 4
+        x, y = left - 1 / self.scale, self.top - 2 / self.scale
+        ink = ink.resize((width, height), Image.Resampling.LANCZOS,
+                         (x, y, x + width / self.scale, y + height / self.scale))
+        return ink.point(lambda level: min(255, round(level * INK)))
 
 
 def strip(labels, chosen=None):
-    """One strip: labels as (ink, left, top, plate), and the plate that is filled."""
+    """One strip: its labels by plate, and the plate that is filled."""
     picture = Image.new('RGB', (WIDTH, HEIGHT))
     draw = ImageDraw.Draw(picture)
     draw.rectangle((0, 0, WIDTH - 1, HEIGHT - 1), outline=FRAME, width=2)
+    if 'whole' not in labels:
+        draw.rectangle((HALF - 1, 0, HALF, HEIGHT - 1), fill=FRAME)
     if chosen:
         draw.rectangle(PLATES[chosen], fill=FILL)
-    for ink, left, top, plate in labels:
-        picture.paste((0, 0, 0) if plate == chosen else FILL, (left, top), ink)
+    for plate, ink in labels.items():
+        left, _, right, _ = PLATES[plate]
+        picture.paste((0, 0, 0) if plate == chosen else FILL,
+                      ((left + right + 1 - ink.width) // 2, TOP - 2), ink)
     return picture
 
 
@@ -72,26 +93,22 @@ def write(owner, name, picture):
 
 
 def main():
-    key = (lettering('keyshift', 'key-tab-none', (6, 8, 86, 42)), 6, 8, 'left')
-    stems = (lettering('stems', 'stems-tab-none', (4, 8, 84, 42)), HALF + 4, 8, 'right')
-    status = (lettering('core', 'status-none-selected', (6, 8, 86, 42)), 6, 8, 'left')
-    beat_fx = (lettering('core', 'status-none-selected', (HALF + 4, 8, HALF + 84, 42)), HALF + 4, 8, 'right')
-    sample = (samples(), 9, 17, 'left')
+    letters = Letters()
+    key, stems, status, samples, beat_fx = (
+        letters.label(text) for text in ('KEY', 'STEMS', 'STATUS', 'SAMPLES', 'BEAT FX'))
 
-    write('core', 'status-none-selected', strip([status, beat_fx]))
-    for name, chosen in (('samples-selected', 'left'), ('samples-none-selected', None),
-                         ('samples-beatfx-selected', 'right')):
-        write('samples', name, strip([sample, beat_fx], chosen))
+    for owner, feature, label in (('core', 'status', status), ('samples', 'samples', samples)):
+        for state, chosen in (('selected', 'left'), ('none-selected', None), ('beatfx-selected', 'right')):
+            write(owner, f'{feature}-{state}', strip({'left': label, 'right': beat_fx}, chosen))
     for owner, feature, plate, left in (('keyshift', 'key', 'left', 0), ('stems', 'stems', 'right', HALF)):
         for state in ('none', 'selected'):
-            half = strip([key, stems], plate if state == 'selected' else None)
-            write(owner, f'{feature}-tab-{state}', half.crop((left, 0, left + HALF, HEIGHT)))
+            both = strip({'left': key, 'right': stems}, plate if state == 'selected' else None)
+            write(owner, f'{feature}-tab-{state}', both.crop((left, 0, left + HALF, HEIGHT)))
     # A row alone has the whole strip, with its label in the middle.
-    for owner, feature, ink in (('keyshift', 'key', key[0]), ('stems', 'stems', stems[0])):
-        ink = ink.crop((ink.getbbox()[0], 0, ink.getbbox()[2], ink.height))
+    for owner, feature, label in (('keyshift', 'key', key), ('stems', 'stems', stems)):
         for state in ('none', 'selected'):
             write(owner, f'single-{feature}-{state}',
-                  strip([(ink, (WIDTH - ink.width) // 2, 8, 'whole')], 'whole' if state == 'selected' else None))
+                  strip({'whole': label}, 'whole' if state == 'selected' else None))
     generate_light_tabs.main()
 
 

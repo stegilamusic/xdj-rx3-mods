@@ -462,9 +462,9 @@ static int load_tab_pixels(void)
     const struct rx3_pad_row *status=row_for_id(STATUS_PANEL);
     const struct { const char *name; unsigned char state; } strips[] = {
         {"status-none-selected", TAB_NATIVE_NONE},
-        {TAB_NAME(status, selected), TAB_STATUS_SELECTED},
+        {status ? status->tabs.selected : "status-selected", TAB_STATUS_SELECTED},
         {TAB_NAME(status, none), TAB_STATUS_NONE},
-        {TAB_NAME(status, native_selected), TAB_STATUS_NATIVE},
+        {status ? status->tabs.native_selected : "status-beatfx-selected", TAB_STATUS_NATIVE},
         {TAB_NAME(left, alone_none), TAB_LEFT_NONE},
         {TAB_NAME(left, alone_selected), TAB_LEFT_SELECTED},
         {TAB_NAME(right, alone_none), TAB_RIGHT_NONE},
@@ -1012,10 +1012,9 @@ static uint32_t performance_status_image(unsigned int status_panel,
                                          unsigned int panel,
                                          uint32_t native_image)
 {
-    if (!status_panel) return panel ? TAB_ID(TAB_NATIVE_NONE) : native_image;
-    if (panel == STATUS_PANEL) return TAB_ID(TAB_STATUS_SELECTED);
     if (!panel && native_image == 0x1598u) return TAB_ID(TAB_STATUS_NATIVE);
-    return TAB_ID(TAB_STATUS_NONE);
+    if (!status_panel) return TAB_ID(panel ? TAB_NATIVE_NONE : TAB_STATUS_SELECTED);
+    return TAB_ID(panel == STATUS_PANEL ? TAB_STATUS_SELECTED : TAB_STATUS_NONE);
 }
 
 
@@ -1256,12 +1255,14 @@ static void hooked_draw_image(void *render, void *image)
            The setter owns selection; drawing must not overwrite it. */
         unsigned int selected_image=native_beatfx_selected?0x1598u:0x1599u;
         unsigned int status_panel = row_for_id(STATUS_PANEL) != 0;
-        if (tab_assets_ready && (overlay_panel || status_panel ||
-                                 image_id!=selected_image)) {
+        /* Beside a tab of ours the player's two take the same lettering and
+           lines. With none, its own pictures stay. */
+        unsigned int own_grid = status_panel || row_for_slot(0u) || row_for_slot(1u);
+        if (tab_assets_ready && (own_grid || image_id!=selected_image)) {
             uint8_t neutral[0x54];
             memcpy(neutral, image, sizeof(neutral));
-            uint32_t tab = performance_status_image(status_panel,
-                                                    overlay_panel,selected_image);
+            uint32_t tab = own_grid ? performance_status_image(status_panel,
+                                          overlay_panel,selected_image) : selected_image;
             set_u32(neutral, 0x44, tab);
             original_draw_image(render, neutral);
             return;

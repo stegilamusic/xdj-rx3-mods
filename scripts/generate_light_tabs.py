@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Make every light tab picture from its dark one, as the LIGHT theme converts it.
 
-KEY, STEMS and SAMPLES stand beside the player's own STATUS and BEAT FX, which
-the theme converts on the unit. So this runs the theme's own C rule rather than
-a copy of it: run it again after changing the rule or a dark tab.
+The rest of the screen is converted on the unit, so this runs the theme's own C
+rule rather than a copy of it: run it again after changing the rule or a dark
+tab. The rule reads a picture as a whole, and a filled tab makes it lighten the
+frame and the other label. Only the filled tab is taken from there: around it,
+everything is as it is with no tab chosen.
 
     python3 scripts/generate_light_tabs.py [--check]
 """
@@ -64,11 +66,41 @@ class Converter:
                               capture_output=True, check=True).stdout
 
 
+def around(name):
+    """The same tabs with none chosen: samples-beatfx-selected, samples-none-selected."""
+    for ending in ('-beatfx-selected', '-selected'):
+        if name.endswith(ending) and not name.endswith('-none-selected'):
+            stem = name[:-len(ending)]
+            return stem + ('-none' if stem.startswith('single-') or stem.endswith('-tab') else '-none-selected')
+    return None
+
+
+def keep_around(light, dark, none_light, none_dark):
+    """`light` where the two dark pictures differ, inside that box, else `none_light`."""
+    row = len(dark) // HEIGHT
+    changed = [at for at in range(0, len(dark), 2) if dark[at:at + 2] != none_dark[at:at + 2]]
+    left, right = min(at % row for at in changed), max(at % row for at in changed) + 2
+    top, bottom = changed[0] // row, changed[-1] // row
+    made = bytearray(none_light)
+    for y in range(top, bottom + 1):
+        made[y * row + left:y * row + right] = light[y * row + left:y * row + right]
+    return bytes(made)
+
+
+def convert(converter, dark):
+    made = converter.light(dark.read_bytes())
+    name = around(dark.stem)
+    if not name:
+        return made
+    none = dark.with_name(name + dark.suffix).read_bytes()
+    return keep_around(made, dark.read_bytes(), converter.light(none), none)
+
+
 def tabs():
     """Every dark tab and its light one. The glyph atlas is not a tab."""
-    for light in sorted(MODULES.glob('*/assets/*-light.rgb565')):
-        if light.name != 'glyph-atlas-light.rgb565':
-            yield light.with_name(light.name.replace('-light.rgb565', '.rgb565')), light
+    for dark in sorted(MODULES.glob('*/assets/*.rgb565')):
+        if not dark.stem.startswith('glyph-atlas') and not dark.stem.endswith('-light'):
+            yield dark, dark.with_name(dark.stem + '-light.rgb565')
 
 
 def main():
@@ -76,8 +108,8 @@ def main():
     stale = []
     with Converter() as converter:
         for dark, light in tabs():
-            made = converter.light(dark.read_bytes())
-            if check and light.read_bytes() != made:
+            made = convert(converter, dark)
+            if check and (not light.is_file() or light.read_bytes() != made):
                 stale.append(str(light.relative_to(ROOT)))
             elif not check:
                 light.write_bytes(made)

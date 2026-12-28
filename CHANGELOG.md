@@ -21,6 +21,7 @@
 - **Heard key**: the KEY panel shows the "~" too when the tempo sits between two keys, as the deck's key line already did.
 - **BEAT FX and SAMPLES tabs**: they look like STEMS and KEY. The dotted pattern under BEAT FX BANK and X-PAD is gone, the ground is plain and the titles are lettered and centred like the others. Buttons use neutral greys: the SAMPLES volume bar, the effect you are about to delete and its bin are no longer blue.
 - **BEAT LOOP 2 and BEAT JUMP 2**: their titles are grey with thin lines, like every other pad page, instead of bold white.
+- **KEY, STEMS, STATUS and BEAT FX tabs**: a real grid of two by two. A vertical line now stands between the tabs, and every line stays in place, in the same grey, whichever tab is open. The labels are all the same size, SAMPLES included. KEY and STEMS were taller and narrower than the two below.
 - **STEMS, KEY, SAMPLES and BEAT FX titles**: same grey, same letter weight and same lines as HOT CUE and the other pad pages. In LIGHT they were paler.
 
 ### 🐛 Fixed
@@ -61,7 +62,7 @@
 - A module manifest no longer lists its deck directory, shell namespace, files, sources or the core's compilation units. The build derives them from the module directory, so adding a module edits no list.
 - Key shift and Stems each ship only their own half of the two-row KEY / STEMS tab, and the performance core puts the strip together. The tabs should look the same.
 - The core no longer knows which module draws which tab. Each panel names its own tab artwork, and the core gives it an image ID (module API 25). The tabs should look the same.
-- `scripts/generate_tabs.py` draws every tab, dark and light, and rebuilds the shipped files exactly. It replaces three scripts. `test_tab_pictures.py` checks the margins.
+- `scripts/generate_tabs.py` draws every tab, dark and light, and rebuilds the shipped files exactly. It replaces three scripts. `test_tab_pictures.py` checks the lines, the margins and the size of the labels.
 - Every feature of the performance core is switched on and off the same way, from UTILITY or `/tmp/rx3-<id>.off`. The orchestrator decides it before any preparation runs, so a missing core no longer stops the whole session, and the core starts only the modules left on (`RX3_RUNTIME_MODULE_SET`, module API 26). Each `module.sh` keeps only its own settings and messages, and TOUCH CUE ships none.
 - A module option is declared once, in its manifest, with its default. The orchestrator checks every option the same way, and a C module reads it through `services->settings`. Key Sync, Key Match and the third BROWSE column no longer ship a `module.sh`.
 - The core builds the one UTILITY table the deck reads. The light theme adds its DISPLAY MODE row through the core (`services->utility`, module API 27) instead of rewriting the table itself, so only one writer touches it.

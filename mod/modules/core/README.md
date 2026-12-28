@@ -15,7 +15,7 @@ The application selects this dependency when a module needs shared in-process se
 | `diagnostics/` | Render probe record format. |
 
 `rx3_core_hook.c` keeps the native hooks and the render path. What it shares with the units above is declared in `rx3_core.h`, which no module includes.
-| `assets/` | Shared glyph atlases and native neutral STATUS frame only. Module-specific artwork belongs to the module; `build_labels.py` builds the shared atlases. |
+| `assets/` | Shared glyph atlases and the STATUS / BEAT FX strip only. Module-specific artwork belongs to the module; `build_labels.py` builds the shared atlases and `scripts/generate_tabs.py` every tab. |
 
 `rx3_core_hook.c` is the performance entry point: the constructor and destructor, the PcmReader::load deck-identity adapter, the native draw, touch and tab adapters, the private image tables and the panel painter. It names no feature and includes no module file; every feature is a separate module unit that reaches it through `api/`.
 

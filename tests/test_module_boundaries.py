@@ -66,6 +66,8 @@ class ModuleBoundaryTests(unittest.TestCase):
         self.assertEqual({p.name for p in (MODULES/'core/assets').iterdir()}, {
             'glyph-atlas-dark.rgb565', 'glyph-atlas-light.rgb565',
             'status-none-selected.rgb565', 'status-none-selected-light.rgb565',
+            'status-selected.rgb565', 'status-selected-light.rgb565',
+            'status-beatfx-selected.rgb565', 'status-beatfx-selected-light.rgb565',
         })
         declared = set()
         patches = {patch.patch_id: patch for patch in discover_patches()}
@@ -104,7 +106,7 @@ class ModuleBoundaryTests(unittest.TestCase):
                     sizes.add((patch.directory/'assets'/(name+variant+'.rgb565')).stat().st_size)
                 # A whole 180x50 strip, or a row's 90x50 half of the two-row strip.
                 self.assertIn(sizes, ({180*50*2}, {90*50*2}))
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(names), 14)
 
     def test_asshole_module_links_alone_and_fails_a_partial_start(self):
         self.run_units(r'''

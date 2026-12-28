@@ -1136,13 +1136,12 @@ int main(void) {
           if(stems_on)assert(performance_tab_image(left,right,2)==
                               (key_on?TAB_ID(TAB_PAIR_RIGHT):TAB_ID(TAB_RIGHT_SELECTED)));
           assert(performance_status_image(samples_on,0,0x1599u)==
-                 (samples_on?TAB_ID(TAB_STATUS_NONE):0x1599u));
+                 (samples_on?TAB_ID(TAB_STATUS_NONE):TAB_ID(TAB_STATUS_SELECTED)));
+          assert(performance_status_image(samples_on,0,0x1598u)==TAB_ID(TAB_STATUS_NATIVE));
           assert(performance_status_image(samples_on,1,0x1599u)==
                  (samples_on?TAB_ID(TAB_STATUS_NONE):TAB_ID(TAB_NATIVE_NONE)));
-          if(samples_on) {
+          if(samples_on)
             assert(performance_status_image(1,3,0x1599u)==TAB_ID(TAB_STATUS_SELECTED));
-            assert(performance_status_image(1,0,0x1598u)==TAB_ID(TAB_STATUS_NATIVE));
-          }
         }
     return 0;
 }

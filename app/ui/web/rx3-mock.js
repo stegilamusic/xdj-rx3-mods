@@ -380,6 +380,17 @@
     function text(value,x,y,size,c,align) {
       p.font="500 "+size+"px "+style.getPropertyValue("--font-ui").trim();p.textAlign=align||"center";p.fillStyle=c||fg;p.fillText(value,x,y);
     }
+    // Two of these make the grid of tabs: its lines stay whole whichever one is open.
+    function tabStrip(y,labels,chosen) {
+      var cell=180/labels.length;
+      box(1090,y,180,50,muted);
+      labels.forEach(function(label,i) {
+        var x=1090+cell*i+(i?1:2),w=cell-(labels.length>1?3:4);
+        box(x,y+2,w,46,bg);
+        if(label===chosen)box(x+2,y+4,w-4,42,muted);
+        text(label,x+w/2,y+31,17,label===chosen?bg:muted);
+      });
+    }
     function finger(x,y,held) {
       p.beginPath();p.arc(x,y,held?20:15,0,Math.PI*2);p.strokeStyle=fg;p.lineWidth=4;p.stroke();
       p.beginPath();p.arc(x,y,5,0,Math.PI*2);p.fillStyle=fg;p.fill();
@@ -414,24 +425,16 @@
         box(1100,98,160,40,bg);text("ECHO",1180,126,26);
         text("CH SELECT",1180,158,15,muted);box(1100,168,160,35,bg);text("2",1180,194,24);
         text("120.0",1180,251,34);text("500 msec",1180,284,24);text("1 BEAT",1180,317,22,muted);
-        box(1090,363,180,50,panel);
         if(keyTab||stemsTab) {
-          if(keyTab) {
-            if(key&&opened)box(1093,366,84,44,muted);
-            text("KEY",1135,395,21,key&&opened?bg:muted);
-          }
-          if(stemsTab) {
-            if(stems&&opened)box(1181,366,87,44,muted);
-            text("STEMS",1225,395,21,stems&&opened?bg:fg);
-          }
+          var labels=keyTab&&stemsTab?["KEY","STEMS"]:[keyTab?"KEY":"STEMS"];
+          tabStrip(384,labels,opened?key?"KEY":stems?"STEMS":"":"");
         } else {
+          box(1090,363,180,50,panel);
           text("ZOOM",1135,395,19,blue);
           text("GRID",1225,395,19,muted);
         }
-        box(1090,432,180,50,panel);
-        if(samplesTab&& !stems&&!key&&opened)box(1093,435,84,44,muted);
-        text(samplesTab?"SAMPLES":"STATUS",1137,462,18,samplesTab&& !stems&&!key&&opened?bg:fg);
-        text("BEAT FX",1224,462,20,muted);
+        tabStrip(432,[samplesTab?"SAMPLES":"STATUS","BEAT FX"],
+          opened&&(key||stems)?"":samplesTab?opened?"SAMPLES":"":"STATUS");
         box(10,495,1260,79,opened?"#000000":panel);
         if(key&&opened) {
           box(10,495,1260,80,"#000000");
@@ -532,9 +535,9 @@
           text("REMAIN",dx+194,652,16,muted);text(deck?"1:07":"4:20",dx+196,706,48);
           text("BPM",dx+560,652,17,muted);text(deck?"--":"128.0",dx+560,701,34);if(deck===0)wave(dx+100,747,508,25,stems&&step===2);
         }
-        if(stems&&(step===0||step===4))finger(1224,388,false);
-        if(key&&(step===0||step===4))finger(1135,388,false);
-        if(!stems&&!key&&(step===0||step===4))finger(1137,462,false);
+        if(stems&&(step===0||step===4))finger(1224,409,false);
+        if(key&&(step===0||step===4))finger(1135,409,false);
+        if(!stems&&!key&&(step===0||step===4))finger(1135,457,false);
         if(!stems&&!key) {
           box(10,808,1260,302,panel);
           text(t("sampleAccess.physicalPads"),32,840,23,fg,"left");
