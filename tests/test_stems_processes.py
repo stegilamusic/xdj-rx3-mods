@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
+import json
 import os
 import pathlib
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -9,7 +11,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from app.stems import processes, provisioning
+from app.stems import certificates, processes, provisioning
 from app.ui.bridge import Bridge
 
 
@@ -153,8 +155,57 @@ time.sleep(60)
                 self.assertTrue(all('==' in arg for arg in packages), step)
             torch = [step for _, step in commands if any(a.startswith('torch') for a in step)]
             if acceleration.torch_index:
-                expected = 'torch==2.9.1' if 'rocm' in acceleration.torch_index else 'torch==2.13.0'
-                self.assertEqual(torch, [[*torch[0][:-1], expected]])
+                expected = (['torch==2.9.1', 'torchvision==0.24.1'] if 'rocm' in acceleration.torch_index
+                            else ['torch==2.13.0', 'torchvision==0.28.0'])
+                self.assertEqual(torch[0][-2:], expected)
+                # The last step names them again, or pip swaps the build for
+                # the card for the one on PyPI. torch-directml brings its own.
+                if acceleration.key != 'directml':
+                    self.assertEqual(command[-2:], expected)
+                    self.assertEqual(len(torch), 2)
+                else:
+                    self.assertEqual(len(torch), 1)
+
+    def test_a_pytorch_that_ignores_the_card_has_to_be_installed_again(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            environment = root / 'runtime'
+            packages = environment / ('Lib' if os.name == 'nt' else 'lib/python3.13') / 'site-packages'
+            (packages / 'torch').mkdir(parents=True)
+            runtime = provisioning.Runtime(environment, root / 'models',
+                provisioning._script(environment, provisioning.SEPARATOR_COMMAND), root / 'ffmpeg')
+            for accelerator, version, ready in (
+                    ('cuda', '2.13.0+cu130', True), ('cuda', '2.16.0+cpu', False),
+                    ('rocm', '2.9.1+rocm6.4', True), ('rocm', '2.16.0+cu130', False),
+                    ('cpu', '2.13.0+cpu', True)):
+                with self.subTest(accelerator=accelerator, version=version), \
+                     patch.object(provisioning, 'data_directory', return_value=root):
+                    (root / 'runtime.json').write_text(json.dumps({'accelerator': accelerator}))
+                    (packages / 'torch/version.py').write_text(f"__version__ = '{version}'\n")
+                    self.assertEqual(runtime.ready, ready)
+
+    def test_downloads_trust_the_system_certificates_too(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            environment = root / 'runtime'
+            packages = environment / ('Lib' if os.name == 'nt' else 'lib/python3.13') / 'site-packages'
+            runtime = provisioning.Runtime(environment, root / 'models', None, None)
+            context = Mock()
+            context.get_ca_certs.return_value = [b'antivirus']
+            with patch.object(provisioning, 'data_directory', return_value=root / 'data'), \
+                 patch.object(certificates.ssl, 'create_default_context', return_value=context), \
+                 patch.dict(os.environ):
+                os.environ.pop('REQUESTS_CA_BUNDLE', None)
+                packages.mkdir(parents=True)
+                self.assertNotIn('REQUESTS_CA_BUNDLE', runtime.subprocess_environment())
+                (packages / 'certifi').mkdir()
+                (packages / 'certifi/cacert.pem').write_text('from the packages')
+                text = pathlib.Path(runtime.subprocess_environment()['REQUESTS_CA_BUNDLE']).read_text()
+                self.assertTrue(text.startswith('from the packages\n-----BEGIN CERTIFICATE-----'))
+                self.assertIn(ssl.DER_cert_to_PEM_cert(b'antivirus'), text)
+                # A list the user set on purpose is not replaced.
+                os.environ['REQUESTS_CA_BUNDLE'] = 'mine.pem'
+                self.assertEqual(runtime.subprocess_environment()['REQUESTS_CA_BUNDLE'], 'mine.pem')
 
     def test_interrupted_install_is_not_ready_until_completed(self):
         with tempfile.TemporaryDirectory() as temp:

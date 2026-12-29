@@ -25,7 +25,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable, Sequence
-from app.stems import processes
+from app.stems import certificates, processes
 
 
 ProgressCallback = Callable[[str], None]
@@ -47,6 +47,12 @@ SUPPORT_PACKAGES = (LIBROSA_PIN, "imageio-ffmpeg==0.6.0")
 # the one made yesterday. The ROCm 6.4 index stops at 2.9.1.
 TORCH_PIN = "torch==2.13.0"
 ROCM_TORCH_PIN = "torch==2.9.1"
+# The separator needs torchvision and accepts any. A newer one asks for a newer
+# PyTorch, and pip then swaps the build made for the card for the one on PyPI.
+TORCHVISION_PIN = "torchvision==0.28.0"
+ROCM_TORCHVISION_PIN = "torchvision==0.24.1"
+# How a PyTorch made for a card spells its version.
+TORCH_BUILDS = {"cuda": "+cu", "rocm": "+rocm"}
 PIP_PIN = "pip==26.3"
 MAC_ARM_INFERENCE = (TORCH_PIN, "onnxruntime==1.28.0")
 MINIMUM_PYTHON = (3, 10)
@@ -324,11 +330,14 @@ def missing_filters(ffmpeg: pathlib.Path) -> tuple[str, ...]:
     return result
 
 
+def _site_packages(environment: pathlib.Path) -> list[pathlib.Path]:
+    if sys.platform == "win32":
+        return [environment / "Lib/site-packages"]
+    return list(environment.glob("lib/python3.*/site-packages"))
+
+
 def _bundled_ffmpeg(environment: pathlib.Path) -> pathlib.Path | None:
-    roots = [environment / "Lib/site-packages"] if sys.platform == "win32" else list(
-        environment.glob("lib/python3.*/site-packages")
-    )
-    for root in roots:
+    for root in _site_packages(environment):
         for candidate in sorted((root / "imageio_ffmpeg/binaries").glob("ffmpeg-*")):
             if candidate.is_file():
                 return candidate
@@ -350,7 +359,13 @@ class Runtime:
     @property
     def ready(self) -> bool:
         return (self.separator is not None and self.ffmpeg is not None and
-                not (self.managed and (self.environment / '.installing').exists()))
+                not self.unfinished)
+
+    @property
+    def unfinished(self) -> bool:
+        """Whether the managed copy has to be installed again to be of use."""
+        return self.managed and ((self.environment / '.installing').exists() or
+                                 _ignores_card(self.environment))
 
     @property
     def managed(self) -> bool:
@@ -365,7 +380,7 @@ class Runtime:
 
     @property
     def summary(self) -> str:
-        if self.managed and (self.environment / '.installing').exists():
+        if self.unfinished:
             from app.localization import Message
             return Message('stems.needRuntime')
         notes = " ".join(
@@ -394,6 +409,10 @@ class Runtime:
             values["PATH"] = os.pathsep.join(
                 [str(directory), values.get("PATH", "")]
             ).strip(os.pathsep)
+        for packages in _site_packages(self.environment):
+            trusted = certificates.bundle(packages, data_directory())
+            if trusted is not None:
+                values.setdefault("REQUESTS_CA_BUNDLE", str(trusted))
         return values
 
     def ffmpeg_directory(self) -> pathlib.Path | None:
@@ -629,11 +648,13 @@ def install_packages(
     """Yield the labelled pip invocations that populate the managed runtime."""
     python = _script(environment, "python")
     yield "Updating pip", [str(python), "-m", "pip", "install", PIP_PIN]
+    torch: tuple[str, ...] = ()
     if acceleration.torch_index:
-        torch = ROCM_TORCH_PIN if acceleration.torch_index == ROCM_WHEEL_INDEX else TORCH_PIN
+        torch = ((ROCM_TORCH_PIN, ROCM_TORCHVISION_PIN)
+                 if acceleration.torch_index == ROCM_WHEEL_INDEX else (TORCH_PIN, TORCHVISION_PIN))
         yield f"Installing PyTorch for {acceleration.label}", [
             str(python), "-m", "pip", "install",
-            "--index-url", acceleration.torch_index, torch,
+            "--index-url", acceleration.torch_index, *torch,
         ]
     if _mac_intel():
         yield f"Installing audio-separator for {acceleration.label}", [
@@ -641,12 +662,32 @@ def install_packages(
         ]
         return
     inference = MAC_ARM_INFERENCE if sys.platform == "darwin" and platform.machine() in ("arm64", "aarch64") else ()
+    # Naming them again holds the build just installed. torch-directml is the
+    # exception: it asks for the older release it was made for.
+    kept = () if acceleration.key == "directml" else torch
     yield f"Installing audio-separator for {acceleration.label}", [
-        str(python), "-m", "pip", "install", acceleration.requirement, *SUPPORT_PACKAGES, *inference,
+        str(python), "-m", "pip", "install", acceleration.requirement, *SUPPORT_PACKAGES, *inference, *kept,
     ]
 
 
 STATE_NAME = "runtime.json"
+
+
+def _ignores_card(environment: pathlib.Path) -> bool:
+    """Whether the managed PyTorch is not the build for the card it was chosen for.
+
+    An install made before torchvision was pinned can be left with the one from
+    PyPI, which works on the CPU and says nothing about it.
+    """
+    build = TORCH_BUILDS.get(installed_accelerator() or "")
+    if build is None:
+        return False
+    for packages in _site_packages(environment):
+        try:
+            return build not in (packages / "torch/version.py").read_text(encoding="utf-8")
+        except OSError:
+            continue
+    return False
 
 
 def installed_accelerator() -> str | None:
