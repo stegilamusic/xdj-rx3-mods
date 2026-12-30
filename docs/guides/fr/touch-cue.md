@@ -9,7 +9,7 @@ TOUCH CUE fait de la forme d'onde globale d'une platine en lecture une pré-éco
 
 ## L'utiliser
 
-1. Activez **TOUCH CUE** dans **Modules > Affichage** et installez le mod.
+1. Activez **TOUCH CUE** dans **Mod > Modules > Display** et installez le mod.
 2. Sur le RX3, activez **NEEDLE LOCK** dans **MENU (UTILITY)**. TOUCH CUE ne répond que dans ce cas : un toucher ne déplace donc jamais le morceau par erreur.
 3. Pendant la lecture, touchez la forme d'onde globale de la platine, celle qui montre tout le morceau. Le passage touché sort dans votre casque.
 4. Faites glisser le doigt pour avancer ou reculer dans le morceau. Levez-le pour arrêter la pré-écoute.

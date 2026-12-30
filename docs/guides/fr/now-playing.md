@@ -7,7 +7,7 @@
 
 ## Le mettre en place
 
-1. Activez **Morceau en cours** dans **Modules > Diffusion** et installez le mod.
+1. Activez **Morceau en cours** (**Now playing**) dans **Mod > Modules > Now playing** et installez le mod.
 2. Reliez le port **USB-B** arrière du RX3 à l'ordinateur avec un câble USB direct.
 3. Téléchargez le code source du projet (sur GitHub, **Code > Download ZIP**), installez Python 3, ouvrez un terminal dans ce dossier et lancez :
 

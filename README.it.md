@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <div align="center">
 
+<img src="packaging/icon.svg" width="112" alt="">
+
 # XDJ-RX3 Mods
 
 **Stems, browser a colonne e tema chiaro per l'XDJ-RX3, nello stile della mod per l'XDJ-AZ**
@@ -18,9 +20,11 @@
 </div>
 
 > [!CAUTION]
-> È una mod non ufficiale e può mandare in crash il lettore. Finora questa versione è stata provata nell'emulatore con il firmware 1.20, non su un XDJ-RX3 vero. Provala prima a casa. **La usi a tuo rischio.**
+> È una mod non ufficiale e può mandare in crash il lettore. Questa versione ha girato solo nell'emulatore, con il firmware 1.20. Le precedenti sono state provate su un XDJ-RX3 vero, e una volta l'audio è sparito mentre i deck continuavano a suonare: la causa non è ancora nota. Provala prima a casa. **La usi a tuo rischio.**
 
 La mod parte dalla tua chiavetta rekordbox e gira nella memoria del lettore. Non modifica il firmware e non scrive nulla sull'RX3. Se lo riaccendi senza la chiavetta, torna originale.
+
+Il modo più semplice per metterla su una chiavetta è [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), l'app per computer che prepara anche gli stems.
 
 È costruita su [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit) di Tratosca. L'aspetto segue [AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods) di Kyle Hosman, ridisegnato per l'RX3 con codice proprio.
 
@@ -66,7 +70,7 @@ Ogni brano preparato ha **VOCAL**, **INST** (tutto il resto, basso compreso) e *
 - **Echo out**: il pad sotto ogni parte, da **5** a **7**, la toglie con un eco di un beat che sfuma a tempo. Per riportarla premi di nuovo lo stesso pad, o quello sopra. Se vuoi solo i pad da 1 a 3, imposta **STEM PADS** su **CUT 1-3** in **MENU (UTILITY)**.
 - **EQ o volumi degli stems**: **HI**, **MID** e **LOW** possono regolare VOCAL, INST e DRUMS invece dell'EQ. Al centro suona il brano originale, tutto a sinistra la parte tace, tutto a destra suona al doppio. Tocca **EQ** nella sezione STEMS, o premi il pad **4**, per cambiare quel deck. **EQ KNOBS** in **MENU (UTILITY)** li cambia tutti e due. Una manopola che non ha una parte da muovere resta un EQ: **LOW** se il brano non ha DRUMS, tutte e tre se non ha stems.
 
-<p align="center"><img src="docs/images/deck-stems-eq.png" width="640" alt="Sul deck 1 le manopole dell'EQ regolano gli stems: la cella EQ dice STEMS ed è accesa, VOCAL suona al 51 per cento e DRUMS al 149. Sul deck 2 la cella dice CLASSIC."></p>
+<p align="center"><img src="docs/images/deck-stems-eq.png" width="640" alt="Sul deck 1 le manopole dell'EQ regolano gli stems: la cella EQ dice STEMS ed è accesa, VOCAL suona al 52 per cento e DRUMS al 148. Sul deck 2 la cella dice CLASSIC."></p>
 
 - Un brano senza stems mostra **NO STEMS** e tiene i suoi pad normali. Se gli stems non si possono caricare compare **STEMS ERR** e il brano suona normalmente.
 
@@ -145,7 +149,7 @@ Tutti facoltativi, tutti spenti finché non li scegli:
 
 ### Menu RX3 TOOLKIT
 
-<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY verso la fine: ogni mod è ON, con le regole Energy Boost, l'intervallo e il modo di Key Sync e la terza colonna su BPM."></p>
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY sulle mod: ognuna è ON, con le regole Energy Boost, l'intervallo e il modo di Key Sync e la terza colonna su BPM."></p>
 
 Tieni premuto **MENU (UTILITY)** e scorri fino in fondo. **RX3 TOOLKIT** mostra la versione e poi ogni mod della chiavetta, **ON** o **OFF**, con le sue impostazioni.
 
@@ -163,17 +167,21 @@ Accendi l'RX3 senza chiavetta, tieni premuto **MENU (UTILITY)** e scorri fino al
 
 ### 2. Prepara gli stems *(facoltativo)*
 
-Usa l'app per computer di [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit/releases). I file sono gli stessi: gli stems che hai già funzionano anche qui.
+Usa [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), l'app per computer fatta per questa mod, per Windows, macOS e Linux. Funzionano anche gli stems fatti con XDJ-RX3 Toolkit.
+
+<p align="center"><img src="docs/images/app-stems.png" width="800" alt="La pagina Stems di RX3 Toolkit: la scelta tra questo computer e LALAL.AI, i brani ancora senza stems, la chiavetta con il pulsante Copy e i brani con una targhetta per ogni stem."></p>
 
 1. Esporta una playlist da rekordbox alla chiavetta e chiudi rekordbox.
-2. Apri l'app, scegli la chiavetta, apri **Stems** e scegli la playlist.
-3. Premi **Prepare stems** e aspetta la fine. Ogni brano ha un file in `RX3_STEMS`.
+2. Apri l'app, scegli la cartella della tua musica e apri **Stems**. Separa i brani su questo computer, gratis, oppure con il tuo account LALAL.AI.
+3. Scegli la chiavetta e premi **Copia**. Ogni brano ha un file in `RX3_STEMS`.
 
-Anche i banchi di samples si preparano con quell'app.
+Anche i banchi di samples e il logo si preparano con quell'app, in **Mod**.
 
-### 3. Costruisci la mod
+### 3. Metti la mod sulla chiavetta
 
-Di questa versione non c'è un file pronto da scaricare. Si costruisce da questo repository, su Linux, macOS o WSL:
+In RX3 Toolkit apri **Mod**, scegli la chiavetta e i moduli, poi apri **Install the mod**. La prima volta leggi e accetta i termini, così l'app può ottenere la chiave di cifratura che le serve. Espelli la chiavetta in modo corretto.
+
+Puoi anche costruire la mod da questo repository, su Linux, macOS o WSL, e copiare `build/autoexec.bin` nella cartella principale della chiavetta:
 
 ```sh
 make autoexec KEY=/percorso/di/aes256.key FIRMWARE=1.20 \
@@ -181,10 +189,6 @@ make autoexec KEY=/percorso/di/aes256.key FIRMWARE=1.20 \
 ```
 
 Cosa serve è in [Sviluppo](#sviluppo). Senza `MODULES` ottieni le mod attive di base. La chiave la fornisci tu e non va mai messa in questo repository.
-
-### 4. Copiala sulla chiavetta
-
-Copia `build/autoexec.bin` nella cartella principale della chiavetta ed espellila correttamente. Tieni una copia dell'`autoexec.bin` che c'era. Se nell'app usi **Install the mod**, torna la versione originale di Tratosca.
 
 ```text
 Chiavetta/
@@ -270,7 +274,7 @@ Cancella `autoexec.bin`. Musica, stems e samples restano.
 <details>
 <summary><b>E se aggiorno il firmware dell'RX3?</b></summary>
 
-Controlla prima che la versione sia tra quelle supportate. Avvia una volta senza chiavetta, poi costruisci di nuovo la mod per quella versione.
+Controlla prima che la versione sia tra quelle supportate. Avvia una volta senza chiavetta, poi installa di nuovo la mod per quella versione.
 
 </details>
 
@@ -285,7 +289,7 @@ Altre risposte nel [README in inglese](README.md#faq).
 | [`mod/modules/theme-white/`](mod/modules/theme-white) | Il tema chiaro |
 | [`mod/modules/core/`](mod/modules/core) | La parte comune: schermo, testi, immagini, pad, audio |
 | [`mod/modules/`](mod/modules) | Le altre mod, una cartella ciascuna con il suo README |
-| [`app/`](app) | L'app per computer e il codice che costruisce `autoexec.bin` |
+| [`app/`](app) | Il codice che costruisce `autoexec.bin` e prepara gli stems, con le pagine che RX3 Toolkit mostra in **Mod** |
 | [`scripts/emulator/`](scripts/emulator) | Per provare la mod nell'emulatore, con una chiavetta inventata |
 | [`tests/`](tests) | I test: non servono né il lettore né la chiave |
 
@@ -302,9 +306,9 @@ python -m pip install -r requirements.txt
 make hook
 ```
 
-`make hook` compila le mod per il lettore. `make test` esegue i test, e alcuni richiedono anche Node, FFmpeg e `file`. `make app` apre l'app per computer dal codice.
+`make hook` compila le mod per il lettore. `make test` esegue i test, e alcuni richiedono anche Node, FFmpeg e `file`. `make app` apre quelle pagine da sole, senza RX3 Toolkit.
 
-**Senza un RX3**: l'[emulatore dell'XDJ-RX3](https://github.com/stegilamusic/xdj-rx3-emu) fa girare il software vero del lettore. [`scripts/emulator`](scripts/emulator) mette la mod su una copia di prova e comanda lo schermo da uno script. Le schermate del lettore in questa pagina sono fatte così.
+**Senza un RX3**: l'[emulatore dell'XDJ-RX3](https://github.com/stegilamusic/xdj-rx3-emu) fa girare il software vero del lettore. [`scripts/emulator`](scripts/emulator) mette la mod su una copia di prova e comanda lo schermo da uno script. Le schermate del lettore in questa pagina sono fatte così, con brani inventati.
 
 **Aggiornamenti dell'originale**: la storia di XDJ-RX3 Toolkit è tutta qui, quindi si uniscono normalmente.
 
@@ -313,6 +317,13 @@ git remote add upstream https://github.com/Tratosca/rx3-toolkit
 git fetch upstream --tags
 git merge upstream/main
 ```
+
+## Gli altri progetti
+
+| | |
+|:--|:--|
+| **[RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit)** | L'app per computer: la tua libreria musicale, gli stems e questa mod su una chiavetta |
+| **[XDJ-RX3 Emulator](https://github.com/stegilamusic/xdj-rx3-emu)** | Fa girare il firmware originale sul computer, con tutta la console disegnata attorno |
 
 ## Crediti e licenza
 

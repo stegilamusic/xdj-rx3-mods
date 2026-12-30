@@ -9,12 +9,12 @@
 
 ## Le préparer dans l'application
 
-<p align="center"><img src="../../images/guides/fr/app-logo.png" width="720" alt="L'écran Logo : un aperçu de l'écran du RX3 avec le logo SNOOZE, et le panneau Cadrage avec Zone, Zoom, Afficher l'image entière, Remplir la zone en recadrant, Recentrer et Écran sombre ou Écran clair."></p>
+<p align="center"><img src="../../images/guides/app-logo.png" width="720" alt="La page Logo de RX3 Toolkit : un aperçu de l'écran du RX3 avec le logo SNOOZE, et le panneau Framing avec Area, Zoom, Show the whole image, Fill the area and crop, Recentre et Dark screen ou Light screen."></p>
 
-1. Ouvrez **Logo** et cliquez sur **Choisir une image** (PNG, JPEG ou WebP). Le module **Logo** s'active tout seul.
-2. Cadrez-le dans l'aperçu : faites glisser le logo pour le déplacer et réglez sa taille avec **Zoom**. Choisissez **Afficher l'image entière** ou **Remplir la zone, en recadrant**, et cliquez sur **Recentrer** pour repartir de zéro. **Zone** choisit entre le centre de l'écran et toute sa largeur.
-3. Cliquez sur **Écran clair** pour le voir avec le thème clair. **Inverser les gris sur écran clair** assombrit les parties blanches et grises pour que le logo reste lisible.
-4. Ouvrez **Installer le mod** et installez : le logo part sur la clé avec le mod.
+1. Dans [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), en anglais et en italien, ouvrez **Mod**, puis **Logo**, et cliquez sur **Choose an image** (PNG, JPEG ou WebP). Le module **Logo** s'active tout seul.
+2. Cadrez-le dans l'aperçu : faites glisser le logo pour le déplacer et réglez sa taille avec **Zoom**. Choisissez **Show the whole image** (l'image entière) ou **Fill the area and crop** (remplir la zone en recadrant), et cliquez sur **Recentre** pour repartir de zéro. **Area** choisit entre le centre de l'écran et toute sa largeur.
+3. Cliquez sur **Light screen** pour le voir avec le thème clair. **Invert greys on a light screen** assombrit les parties blanches et grises pour que le logo reste lisible.
+4. Ouvrez **Install the mod** et installez : le logo part sur la clé avec le mod.
 
 ## Obtenir un rendu propre
 
@@ -24,4 +24,4 @@
 
 ## Si le logo d'origine reste affiché
 
-Le RX3 lit le logo une seule fois, au démarrage du mod. Si vous avez remplacé l'image sur une clé déjà branchée, le mod redémarre la platine de lui-même pour la prendre en compte. Si le logo d'origine reste affiché, l'image a été refusée : activez **Rapport de dépannage** dans **Modules**, réinstallez, et lisez la raison dans `RX3_RUNTIME/session.txt` sur la clé.
+Le RX3 lit le logo une seule fois, au démarrage du mod. Si vous avez remplacé l'image sur une clé déjà branchée, le mod redémarre la platine de lui-même pour la prendre en compte. Si le logo d'origine reste affiché, l'image a été refusée : activez **Troubleshooting report** dans **Modules**, réinstallez, et lisez la raison dans `RX3_RUNTIME/session.txt` sur la clé.

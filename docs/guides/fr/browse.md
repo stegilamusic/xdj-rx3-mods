@@ -5,10 +5,10 @@
 
 **Ce guide est pour vous si** vous fouillez votre bibliothèque directement sur le RX3 et voulez plus d'informations par morceau d'un coup d'œil. Vous pouvez aussi trier la liste sans repasser par rekordbox.
 
-Deux modules optionnels, dans **Modules > Affichage** :
+Deux modules optionnels, dans [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), sous **Mod > Modules > Display** :
 
-- **3ème colonne BROWSE** : présente la liste des morceaux en colonnes, avec la tonalité toujours visible et le tri par en-tête de colonne.
-- **Recherche sans accents** : "NINO" trouve "NIÑO".
+- **3ème colonne BROWSE** (**Third BROWSE column**) : présente la liste des morceaux en colonnes, avec la tonalité toujours visible et le tri par en-tête de colonne.
+- **Recherche sans accents** (**Accent-insensitive search**) : "NINO" trouve "NIÑO".
 
 ## Troisième colonne BROWSE
 
@@ -16,9 +16,9 @@ Deux modules optionnels, dans **Modules > Affichage** :
 
 Choisissez le contenu de la troisième colonne dans l'application :
 
-<p align="center"><img src="../../images/guides/fr/app-browse-column.png" width="640" alt="Le module 3ème colonne BROWSE dans l'application, avec la liste Troisième colonne réglée sur BPM."></p>
+<p align="center"><img src="../../images/guides/app-browse-column.png" width="640" alt="Le module Third BROWSE column dans l'application, avec la liste Third column réglée sur BPM."></p>
 
-**BPM** (par défaut), **Tonalité**, **Artiste**, **Durée** ou **Note**. La colonne qui la précède reste celle de vos paramètres My Settings de rekordbox, et la **tonalité** (Key) a toujours la dernière, écrite par sa note : Am, F#m, Bb.
+**BPM** (par défaut), **Key** (la tonalité), **Artist**, **Duration** (la durée) ou **Rating** (la note). La colonne qui la précède reste celle de vos paramètres My Settings de rekordbox, et la **tonalité** (Key) a toujours la dernière, écrite par sa note : Am, F#m, Bb.
 
 Sur la platine :
 

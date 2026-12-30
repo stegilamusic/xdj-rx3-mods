@@ -9,14 +9,14 @@ A bank holds up to eight sounds of up to eight seconds each, one per pad. You bu
 
 ## Build the bank in the app
 
-<p align="center"><img src="../../images/guides/en/app-samples-bank.png" width="720" alt="The Samples screen: the Friday set bank, saved on the USB drive and active, with Create a bank, Delete the bank and the Save to USB drive button at the top right."></p>
+<p align="center"><img src="../../images/guides/app-samples-bank.png" width="720" alt="The top of the Samples page: the Friday-set bank, active and saved to the USB drive, its name, Create a bank and Delete bank, and the Save to USB drive button at the top right."></p>
 
-1. Open **Samples**. Name the bank, or click **Create a bank** to keep one per gig or per style.
+1. In [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), open **Mod**, then **Samples**. Name the bank, or click **Create a bank** to keep one per gig or per style.
 2. Stay on **Edit pads** and click a pad, then add a sound file.
 
-<p align="center"><img src="../../images/guides/en/app-samples-pads.png" width="720" alt="Edit pads: eight named pads (Air horn, Rewind, Vocal chop...) and the Pad 1 settings: excerpt start and duration, Play, and the four playback modes."></p>
+<p align="center"><img src="../../images/guides/app-samples-pads.png" width="720" alt="Edit pads: eight coloured pads (Air horn, Rewind, Vocal chop...), each with its waveform, and the settings of Pad 1: start and duration, Play, the four playback modes, name, colour and level."></p>
 
-3. For each pad, set the **Excerpt** (start and duration, eight seconds at most), the level, the colour the pad takes on the deck, a name, and the **Playback mode**:
+3. For each pad, set **Start** and **Duration** (eight seconds at most), the level, the colour the pad takes on the deck, a name, and the **Playback mode**:
 
 | Mode | The pad |
 | --- | --- |
@@ -26,7 +26,7 @@ A bank holds up to eight sounds of up to eight seconds each, one per pad. You bu
 | **Play/stop** | plays to the end. Press again to stop it early. |
 
 4. Switch to **Play pads** and play them with the mouse or the keys 1 to 8 (Esc stops everything). That is the closest you get to the deck before plugging in.
-5. Optional, in the bank settings: **Volume when the bank loads**, and **SHIFT stops every pad** to get a panic button on the deck.
+5. Optional, under the pads: **Volume when the bank loads**, and **SHIFT stops every pad** to get a panic button on the deck.
 
 Your banks are saved in the app as you go. Nothing reaches the drive until you choose the active bank with **Set as active** and click **Save to USB drive**. Only one bank is active on the deck at a time.
 

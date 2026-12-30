@@ -5,14 +5,14 @@
 
 **Ce guide est pour vous si** vous mixez avec la roue Camelot, ou si vous voulez que le morceau suivant tombe juste avec celui qui joue, sans deviner. Savoir ce que veut dire 8A sur la roue suffit. Le RX3 l'écrit par sa note, Am. Pas besoin de solfège.
 
-Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans **Modules > Mixage harmonique** :
+Quatre modules travaillent ensemble. Activez ceux qui vous intéressent dans [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), sous **Mod > Modules > Harmonic mixing** :
 
 | Module | Ce qu'il ajoute | Activé par défaut |
 | --- | --- | --- |
 | **Key Shift** | Des boutons -1 / +1 demi-ton sur chaque deck | Oui |
 | **Key Sync** | Un bouton qui accorde le deck avec le deck MASTER | Oui |
-| **Key Match amélioré** | Les couleurs Energy Boost dans BROWSE, en plus des correspondances vertes du RX3 | Ajouté avec Key Sync |
-| **Tonalité réelle** | La tonalité réellement entendue quand MASTER TEMPO est désactivé | Non |
+| **Key Match amélioré** (**Enhanced Key Match**) | Les couleurs Energy Boost dans BROWSE, en plus des correspondances vertes du RX3 | Ajouté avec Key Sync |
+| **Tonalité réelle** (**Heard key**) | La tonalité réellement entendue quand MASTER TEMPO est désactivé | Non |
 
 ## Key Shift : transposer par demi-tons
 
@@ -30,12 +30,12 @@ Charger un autre morceau ramène ce deck à sa tonalité d'origine. Le panneau e
 
 Sur le deck qui n'est **pas** MASTER, un bouton **KEY SYNC** apparaît à côté de la tonalité, avec en dessous la tonalité où il mène et la transposition, par exemple **Em (-2)**. Touchez-le pour l'appliquer. Si les decks sont déjà accordés, ou si aucune transposition dans votre limite ne convient, le deck vous l'indique au lieu de proposer une transposition.
 
-<p align="center"><img src="../../images/guides/fr/app-key-sync.png" width="640" alt="Les réglages Key Sync dans l'application : Mode KEY SYNC sur Tonalité compatible la plus proche et Transposition maximale sur plus ou moins 1 demi-ton."></p>
+<p align="center"><img src="../../images/guides/app-key-sync.png" width="640" alt="Les réglages Key Sync dans l'application : KEY SYNC mode sur Nearest compatible key et Maximum key shift sur plus ou moins 1 demi-ton."></p>
 
 Deux réglages, dans l'application ou sur la platine :
 
-- **Mode KEY SYNC** : **Tonalité compatible la plus proche** (par défaut) vise n'importe quelle tonalité que le RX3 et Key Match amélioré jugent compatible. **Même tonalité que le MASTER** vise exactement la même tonalité.
-- **Transposition maximale** : de 1 à 12 demi-tons, 1 par défaut. Key Sync ne propose jamais plus.
+- **KEY SYNC mode** : **Nearest compatible key**, la tonalité compatible la plus proche (par défaut), vise n'importe quelle tonalité que le RX3 et Key Match amélioré jugent compatible. **Match the MASTER key** vise exactement la même tonalité.
+- **Maximum key shift**, la transposition maximale : de 1 à 12 demi-tons, 1 par défaut. Key Sync ne propose jamais plus.
 
 ## Key Match amélioré : plus de couleurs dans BROWSE
 
@@ -43,7 +43,7 @@ Deux réglages, dans l'application ou sur la platine :
 
 Le RX3 marque déjà en vert les morceaux compatibles dans BROWSE. Key Match amélioré ajoute les Energy Boost que vous cochez dans l'application :
 
-<p align="center"><img src="../../images/guides/fr/app-key-match.png" width="640" alt="Les réglages Key Match amélioré : correspondances vertes natives, puis cases à cocher Energy Boost +2 (jaune), Energy Boost +7 (orange) et +4 expérimental (rouge)."></p>
+<p align="center"><img src="../../images/guides/app-key-match.png" width="640" alt="Les réglages Key Match amélioré : correspondances vertes natives, puis cases à cocher Energy Boost +2 (jaune), Energy Boost +7 (orange) et +4 expérimental (rouge)."></p>
 
 | Couleur | Déplacement sur la roue Camelot | Exemple depuis Am (8A) |
 | --- | --- | --- |
@@ -64,6 +64,6 @@ Un **~** après la tonalité, comme dans `Gm~`, signifie que le tempo vous place
 
 ## Sur la platine : le menu RX3 TOOLKIT
 
-<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY en fin de liste : ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
+<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY sur les mods : ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
 
 Maintenez **MENU (UTILITY)** et descendez jusqu'en bas. **ENERGY BOOST**, **SYNC RANGE** et **SYNC MODE** changent immédiatement, en plein set si besoin, et sont enregistrés sur la clé.

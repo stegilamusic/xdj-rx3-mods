@@ -31,6 +31,7 @@
 
 - **Stems**: cutting a part, or bringing it back, made a small click. The change was meant to take six milliseconds and took a quarter of one, because the player reads each moment of the track 25 times over. It now takes its six milliseconds, and so does every move of a level.
 - **Stems**: with an NVIDIA card on Windows, or an AMD one on Linux, installing the preparation tools could leave a version that ignores the card, and a track took far longer. It now stays the one for your card. If yours ignores the card already, the Stems page asks you to install the tools again.
+- **Stems**: with an antivirus that looks into local traffic, the preview of a track could stay silent for some twenty seconds. The sound now reaches the page in small pieces.
 - **Stems**: with an antivirus that scans web traffic, such as Norton, the tools could not download their models. They now accept the certificates your computer already trusts.
 - **Sound**: one impossible value coming out of a stem, an echo or a key change could leave the player's mixer mute until a restart, with both decks still running. The mod now stops such a value before the mixer.
 - **Troubleshooting report**: `mod.txt` now says what reaches the master, the headphones and the booth, what each deck plays and which stems are on, so a report can tell where the sound stopped. It also covers a whole set: it used to fill up after about 20 minutes.
@@ -64,6 +65,7 @@
 
 ### 🔧 Under the hood
 
+- The READMEs and the guides follow RX3 Toolkit, the desktop app made for this version, with new pictures of the app and of the deck. The tracks in them are invented.
 - A panel row can be drawn as a strip: the module supplies the colours, the peaks and the position, and the core lays it out and draws it as one picture (`.strip` in `api/rx3_panel_api.h`). Without colours it is a row of tiles, with a second line in each (`.note`) and an end that turns grey (`.travel`).
 - The pads a panel borrows with SHIFT and a pad mode button are one piece of code for STEMS and KEY (`api/rx3_pad_page.h`). Several modules can answer those buttons, and one can own the lights of BEAT JUMP.
 - Echo out costs a fifth of what it did while it rings, and a third while it waits.

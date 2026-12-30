@@ -15,7 +15,7 @@ FX FREQUENCY chooses which frequency bands go through BEAT FX. Three COLOR FX bu
 
 ## Use it
 
-1. Turn on **FX FREQUENCY** in **Modules > Effects** and install the mod.
+1. Turn on **FX FREQUENCY** in **Mod > Modules > Effects** and install the mod.
 2. On the deck, all three buttons are lit at start-up: BEAT FX sounds exactly like stock.
 3. Press a button to turn it dark: that band stays dry, around the effect. Press again to send it back.
 

@@ -5,7 +5,7 @@
 
 **For you if** you dig through your library on the RX3 itself and want more information per track at a glance. You can also sort the list without going back to rekordbox.
 
-Two optional modules, in **Modules > Display**:
+Two optional modules, in [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit) under **Mod > Modules > Display**:
 
 - **Third BROWSE column**: sets the track list out in columns, with the key always in sight and sorting by column heading.
 - **Accent-insensitive search**: "NINO" finds "NIÑO".
@@ -16,7 +16,7 @@ Two optional modules, in **Modules > Display**:
 
 Choose what the third column shows in the app:
 
-<p align="center"><img src="../../images/guides/en/app-browse-column.png" width="640" alt="The Third BROWSE column module in the app, with the Third column list set to BPM."></p>
+<p align="center"><img src="../../images/guides/app-browse-column.png" width="640" alt="The Third BROWSE column module in the app, with the Third column list set to BPM."></p>
 
 **BPM** (default), **Key**, **Artist**, **Duration** or **Rating**. The column before it stays as set in your rekordbox My Settings, and the **Key** always has the last one, written as a note: Am, F#m, Bb.
 

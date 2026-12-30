@@ -29,8 +29,10 @@ scripts/emulator/run.sh stop
 ```sh
 python3 scripts/emulator/control.py usb wait:4 tap:0x201 wait:1 tap:16908 wait:1 touch:50,234 wait:1 tap:16908 wait:1 \
     tap:17169@1 wait:3 tap:0x202 wait:1 turn:16908:2 wait:1 tap:17169@2 wait:3 \
-    tap:0x4101@1 tap:0x4101@2 wait:5 touch:1224,408 wait:1 touch:111,528 wait:1 shot:/tmp/stems.png
+    tap:0x4101@1 tap:0x4101@2 wait:5 touch:1224,408 wait:1 touch:85,528 wait:1 shot:/tmp/stems.png
 ```
+
+The console reads stems faster from its own disk than through the invented drive: a folder `root/rx3dev-stems` in `data/console` of the test copy, with the `.rx3stem` files in it, takes the place of `RX3_STEMS`.
 
 The screen is also at `http://127.0.0.1:4481` in a browser. Do not run it together with other heavy work: the console needs about three processor cores.
 

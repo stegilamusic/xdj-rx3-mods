@@ -7,7 +7,7 @@
 
 ## Set it up
 
-1. Turn on **Now playing** in **Modules > Now playing** and install the mod.
+1. Turn on **Now playing** in **Mod > Modules > Now playing** and install the mod.
 2. Connect the RX3's rear **USB-B** port to the computer with a direct USB cable.
 3. Download this project's source code (on GitHub, **Code > Download ZIP**), install Python 3, open a terminal in that folder and run:
 

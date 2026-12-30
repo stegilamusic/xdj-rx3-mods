@@ -129,8 +129,13 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(len(data),8+5000*12)
         self.assertEqual(struct.unpack('<4f',data[8:24]),(1000/32768,-2000/32768,0,0))
         self.assertEqual(struct.unpack('<4h',data[8+5000*8:16+5000*8]),(500,500,500,500))
+        # RX3 Toolkit shows the same page from an address of its own.
+        toolkit=urllib.request.Request(info['binaryURL']+'0',headers={'Origin':'rx3-app://ui'})
+        with urllib.request.urlopen(toolkit,timeout=5) as response:
+            self.assertEqual(response.headers['Access-Control-Allow-Origin'],'rx3-app://ui')
         for url,headers in [(info['binaryURL'].replace(info['token'],'wrong')+'0',{}),
                             (info['binaryURL']+'0',{'Origin':'https://untrusted.example'}),
+                            (info['binaryURL']+'0',{'Origin':'rx3-app://other'}),
                             (info['binaryURL']+'0',{'Host':'untrusted.example'}),
                             (info['binaryURL']+'1',{})]:
             with self.assertRaises(urllib.error.HTTPError) as caught:

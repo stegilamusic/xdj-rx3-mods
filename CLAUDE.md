@@ -4,7 +4,7 @@ Leggi questo file prima di riprendere. Rispondi in italiano, in breve.
 
 ## Cos'è
 
-Una versione di [Tratosca/rx3-toolkit](https://github.com/Tratosca/rx3-toolkit) (base: `7d4d889`, dopo la 1.1.1) con stems, browser e tema chiaro nello stile di [Kyle-Hosman/xdj-az-mods](https://github.com/Kyle-Hosman/xdj-az-mods). Repository privato. Tutto il lavoro nuovo sta nei commit dopo `7d4d889`:
+Una versione di [Tratosca/rx3-toolkit](https://github.com/Tratosca/rx3-toolkit) (base: `7d4d889`, dopo la 1.1.1) con stems, browser e tema chiaro nello stile di [Kyle-Hosman/xdj-az-mods](https://github.com/Kyle-Hosman/xdj-az-mods). Repository pubblico. L'app per computer è a parte: [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), che tiene una copia identica di questa cartella in `packages/app/resources/rx3-mods` e in `SOURCE.json` il commit da cui viene. Dopo ogni modifica qui, va riallineata. Tutto il lavoro nuovo sta nei commit dopo `7d4d889`:
 
 ```sh
 git diff 7d4d889 --stat
@@ -18,7 +18,7 @@ Il firmware di riferimento è l'**1.20**.
 - **BROWSE**: lista a colonne, numero di brani, tonalità sempre in fondo, tre barrette sui brani con gli stems, centrate in verticale.
 - **Tema chiaro**: rifatto su tutte le schermate, onde comprese. Il lettore parte sempre in scuro (scelta del 28 dicembre 2026) e SHIFT + SHORTCUT lo cambia al volo. Sfondo delle onde a tinta unita in entrambi i temi.
 - **Errori corretti**: elencati in `CHANGELOG.md` sotto `## Unreleased`.
-- **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, schermate del lettore con brani veri e onde 3Band, in entrambi i temi.
+- **Documentazione**: `README.md`, `README.it.md`, `README.fr.md`, guide, schermate del lettore con brani inventati e onde 3Band, in entrambi i temi, e schermate di RX3 Toolkit.
 
 ## Scelte da rispettare
 
@@ -40,10 +40,11 @@ Il firmware di riferimento è l'**1.20**.
 
 ## Da fare o da verificare
 
-- Provata su un XDJ-RX3 vero, firmware 1.20, il 28 dicembre 2026 con la versione f5bf407: oltre 25 minuti senza errori nei log, KEY mai fuori tempo, un file di stems caricato. Con la 4361786 (pad di KEY, echo out, tema chiaro), lo stesso giorno, a un certo punto l'audio è sparito mentre i due deck suonavano ancora. La causa non è certa: nell'emulatore non si ripete. Da allora la mod ferma i valori impossibili prima del mixer (`rx3_dsp_repair`) e `mod.txt` dice dove si ferma il suono (`services/rx3_output.c`, tabella in `mod/modules/logging/README.md`): se ricapita, leggere quello. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
+- Provata su un XDJ-RX3 vero, firmware 1.20, il 28 dicembre 2026 con la versione di quel giorno (commit "Continue the title block up to the frame of the strip"): oltre 25 minuti senza errori nei log, KEY mai fuori tempo, un file di stems caricato. Con quella successiva ("KEY in tall tiles and by pads, echo out under every stem"), lo stesso giorno, a un certo punto l'audio è sparito mentre i due deck suonavano ancora. La causa non è certa: nell'emulatore non si ripete. Da allora la mod ferma i valori impossibili prima del mixer (`rx3_dsp_repair`) e `mod.txt` dice dove si ferma il suono (`services/rx3_output.c`, tabella in `mod/modules/logging/README.md`): se ricapita, leggere quello. L'elenco dei controlli è in `CONTRIBUTING.md`, "Hardware acceptance".
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
-- L'app per computer (`make app`) di questa versione non è stata aperta a mano.
+- Le pagine di `make app` si usano dentro RX3 Toolkit: aperte da sole non sono state riprovate.
+- Nell'emulatore, con tutte le mod di `scripts/emulator/run.sh`, il modulo `asshole-mode` viene rifiutato ("partial installation removed") e la mod resta spenta. Senza quel modulo funziona. Causa da cercare.
 - Le manopole sugli stems (EQ KNOBS) sono provate solo nell'emulatore: sul lettore vero va controllato che l'EQ torni dov'è la manopola quando si torna a CLASSIC.
 
 ## Compilare e provare
@@ -73,12 +74,12 @@ make autoexec CC=clang KEY=/percorso/aes256.key FIRMWARE=1.20 \
 - Un nome di libc non esportato dal lettore non dà errore in compilazione, ma la mod non si carica: lo controlla `tests/test_hook_symbols.py`.
 - Le lettere piccole vengono da `build_label_font.py` e `build_heading_font.py`, le schede KEY, STEMS, STATUS, SAMPLES e BEAT FX, scure e chiare, da `scripts/generate_tabs.py` (vuole Pillow, quindi in Ubuntu): rilanciali se cambi le sorgenti.
 - La versione nel menu viene da `git describe`: senza i tag dell'originale (`git fetch upstream --tags`) non è quella giusta. Non caricare i tag `v*` su questo repository, fanno partire la compilazione di tutte le app.
-- Le Actions sono spente su questo repository. Per usarle: Actions, Enable Actions, poi CI, Run workflow. Non partono comunque a ogni push.
+- I controlli di GitHub non partono a ogni push: Actions, CI, Run workflow.
 
 ## Mai nel repository
 
 Chiave `aes256.key`, firmware, `autoexec.bin`, musica o stems veri.
 
-Le schermate in `docs/images/deck-*.png` mostrano titoli e copertine veri, su richiesta del proprietario, perché il repository è privato. Prima di renderlo pubblico chiedigli se rifarle con la chiavetta inventata di `scripts/emulator/make_drive.py`. La parte DRUMS delle schermate è stata ricavata dal brano solo per le foto: i suoi file `.rx3stem` hanno la sola voce.
+Né dati personali: i commit si fanno con l'identità noreply di GitHub, e le schermate solo con brani, artisti e copertine inventati.
 
 Prima di ogni push: `make preflight`.

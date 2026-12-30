@@ -5,7 +5,7 @@
 
 **For you if** you mix with the Camelot wheel, or want your next track to sit in key with the one playing without guessing. You should know what 8A means on the wheel. The deck writes it as a note, Am. No music theory beyond that.
 
-Four modules work together. Turn on the ones you want in **Modules > Harmonic mixing**:
+Four modules work together. Turn on the ones you want in [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), under **Mod > Modules > Harmonic mixing**:
 
 | Module | What it adds | On by default |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Loading another track brings that deck back to its original key. The panel and t
 
 On the deck that is **not** MASTER, a **KEY SYNC** button appears next to the key with the key it leads to and the shift, for example **Em (-2)**, under it. Tap it to apply that shift. When the decks already match, or no shift within your limit works, the deck tells you instead of proposing one.
 
-<p align="center"><img src="../../images/guides/en/app-key-sync.png" width="640" alt="The Key Sync settings in the app: KEY SYNC mode set to Nearest compatible key and Maximum key shift set to plus or minus 1 semitone."></p>
+<p align="center"><img src="../../images/guides/app-key-sync.png" width="640" alt="The Key Sync settings in the app: KEY SYNC mode set to Nearest compatible key and Maximum key shift set to plus or minus 1 semitone."></p>
 
 Two settings, in the app or on the deck:
 
@@ -43,7 +43,7 @@ Two settings, in the app or on the deck:
 
 The RX3 already marks compatible tracks in green in BROWSE. Enhanced Key Match adds the Energy Boost moves you tick in the app:
 
-<p align="center"><img src="../../images/guides/en/app-key-match.png" width="640" alt="The Enhanced Key Match settings: native green matches, then check boxes for Energy Boost +2 (yellow), Energy Boost +7 (orange) and Experimental +4 (red)."></p>
+<p align="center"><img src="../../images/guides/app-key-match.png" width="640" alt="The Enhanced Key Match settings: native green matches, then check boxes for Energy Boost +2 (yellow), Energy Boost +7 (orange) and Experimental +4 (red)."></p>
 
 | Colour | Move on the Camelot wheel | Example from Am (8A) |
 | --- | --- | --- |
@@ -64,6 +64,6 @@ A **~** after the key, as in `Gm~`, means the tempo puts you between two keys: t
 
 ## On the deck: the RX3 TOOLKIT menu
 
-<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
+<p align="center"><img src="../../images/deck-menu.png" width="640" alt="UTILITY scrolled to the mods: ENERGY BOOST OFF, KEY SYNC ON, SYNC RANGE 1 SEMITONE, SYNC MODE NEAREST MATCH."></p>
 
 Hold **MENU (UTILITY)** and scroll to the end. **ENERGY BOOST**, **SYNC RANGE** and **SYNC MODE** change at once, mid-set if you need, and are saved on the drive.

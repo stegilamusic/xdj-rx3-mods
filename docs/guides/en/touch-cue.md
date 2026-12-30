@@ -9,7 +9,7 @@ TOUCH CUE turns the overall waveform of a playing deck into a preview. Touch a p
 
 ## Use it
 
-1. Turn on **TOUCH CUE** in **Modules > Display** and install the mod.
+1. Turn on **TOUCH CUE** in **Mod > Modules > Display** and install the mod.
 2. On the RX3, turn on **NEEDLE LOCK** in **MENU (UTILITY)**. TOUCH CUE only answers while it is on, so a touch never moves the track by mistake.
 3. While the deck plays, touch its overall waveform, the one that shows the whole track. The touched point plays in your headphones.
 4. Slide your finger to move through the track. Lift it to stop the preview.

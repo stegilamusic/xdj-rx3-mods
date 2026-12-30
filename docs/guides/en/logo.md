@@ -9,9 +9,9 @@
 
 ## Prepare it in the app
 
-<p align="center"><img src="../../images/guides/en/app-logo.png" width="720" alt="The Logo screen: a preview of the RX3 screen with the SNOOZE logo, and the Framing panel with Area, Zoom, Show the whole image, Fill the area and crop, Recentre and Dark screen or Light screen."></p>
+<p align="center"><img src="../../images/guides/app-logo.png" width="720" alt="The Logo page of RX3 Toolkit: a preview of the RX3 screen with the SNOOZE logo, and the Framing panel with Area, Zoom, Show the whole image, Fill the area and crop, Recentre and Dark screen or Light screen."></p>
 
-1. Open **Logo** and click **Choose an image** (PNG, JPEG or WebP). The **Logo** module switches on by itself.
+1. In [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), open **Mod**, then **Logo**, and click **Choose an image** (PNG, JPEG or WebP). The **Logo** module switches on by itself.
 2. Frame it in the preview: drag the logo to move it and use **Zoom** for its size. Pick **Show the whole image** or **Fill the area and crop**, and use **Recentre** to start over. **Area** chooses between the centre of the screen and its full width.
 3. Click **Light screen** to see it on the light theme. **Invert greys on a light screen** turns white and grey parts dark so the logo stays readable there.
 4. Open **Install the mod** and install: the logo goes on the drive with the mod.

@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<h1 align="center">XDJ-RX3 Toolkit</h1>
+<p align="center"><img src="packaging/icon.svg" width="112" alt=""></p>
+
+<h1 align="center">XDJ-RX3 Mods</h1>
 
 <p align="center">
   <b>Davantage de possibilités sur votre XDJ-RX3, directement depuis votre clé USB rekordbox.</b><br>
@@ -7,15 +9,12 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img alt="Dernière version" src="https://img.shields.io/github/v/release/Tratosca/rx3-toolkit?style=flat-square&color=ff5c00"></a>
-  <a href="LICENSE"><img alt="Licence MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue?style=flat-square"></a>
-  <img alt="Firmware RX3 1.19 et 1.20" src="https://img.shields.io/badge/XDJ--RX3%20firmware-1.19%20%7C%201.20-black?style=flat-square">
-  <img alt="macOS, Windows et Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square">
+  <img alt="Firmware RX3 1.19 et 1.20" src="https://img.shields.io/badge/XDJ--RX3%20firmware-1.19%20%7C%201.20-blue">
+  <a href="https://github.com/Tratosca/rx3-toolkit"><img alt="Basé sur XDJ-RX3 Toolkit 1.1.1" src="https://img.shields.io/badge/based%20on-XDJ--RX3%20Toolkit%201.1.1-ff5c00"></a>
+  <a href="LICENSE"><img alt="Licence MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-green"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> | <a href="README.it.md">Italiano</a> | <b>Français</b></p>
-
-<p align="center"><a href="https://buymeacoffee.com/tratosca"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Offrez-moi un café"></a></p>
 
 <p align="center"><img src="docs/images/deck-stems.png" width="800" alt="L'écran du RX3 avec le panneau STEMS ouvert et les waveforms 3Band : sur le deck 1, VOCAL est coupé et gris pendant que INST et DRUMS continuent. Sur le deck 2, les trois parties jouent."></p>
 
@@ -31,9 +30,12 @@
   <a href="#faq">FAQ</a>
 </p>
 
+> [!CAUTION]
+> Ce mod n'est pas officiel et peut faire planter la platine. Cette version n'a tourné que dans l'émulateur, en firmware 1.20. Les précédentes ont été essayées sur un vrai XDJ-RX3, et une fois le son s'est coupé pendant que les decks continuaient de jouer : la cause n'est pas encore connue. Essayez-le d'abord chez vous. **Vous l'utilisez à vos risques.**
+
 Des fonctions que le XDJ-RX3 n'a jamais eues, qui tournent sur la platine elle-même, sans ordinateur en cabine. Stems, transposition, samples, Beat Jump amélioré, troisième colonne dans BROWSE, coupe de bandes dans le BEAT FX comme sur les vraies DJM, etc.
 
-L'application pour ordinateur prépare votre clé USB rekordbox : stems, samples, votre logo et les mods que vous choisissez. Branchez la clé sur le RX3 : les mods tournent dans la mémoire de la platine, et votre musique n'est pas modifiée. Sur l'écran tactile, KEY et STEMS prennent la place de ZOOM et GRID, et SAMPLES celle de STATUS. Tout le reste de la platine fonctionne comme d'habitude.
+[RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), l'application pour ordinateur, prépare votre clé USB rekordbox : stems, samples, votre logo et les mods que vous choisissez. Branchez la clé sur le RX3 : les mods tournent dans la mémoire de la platine, et votre musique n'est pas modifiée. Sur l'écran tactile, KEY et STEMS prennent la place de ZOOM et GRID, et SAMPLES celle de STATUS. Tout le reste de la platine fonctionne comme d'habitude.
 
 ## Stems
 
@@ -75,7 +77,7 @@ Les pads jouent vos propres sons, chargés depuis la clé.
 - Chaque pad a son mode, son niveau et sa couleur. Les modes : une fois, tant qu'il est maintenu, en boucle ou **Lecture/arrêt**, où un nouvel appui l'arrête avant la fin.
 - Touchez **SAMPLES** (à la place habituelle de STATUS) pour mettre les pads en mode samples. Faites glisser la barre pour le volume de la banque, touchez **VOL** pour revenir au volume par défaut. Touchez de nouveau SAMPLES, ou appuyez sur un bouton de mode de pad, pour retrouver vos modes de pad habituels.
 - Si l'option **SHIFT arrête tous les pads** est cochée dans la banque, un appui sur SHIFT seul coupe tous les pads. Quatre sons au plus jouent en même temps, tous decks confondus.
-- Vous composez la banque dans l'application, l'essayez dans **Jouer les pads**, puis l'enregistrez sur la clé.
+- Vous composez la banque dans l'application, l'essayez dans **Play pads**, puis l'enregistrez sur la clé.
 
 [Guide Samples](docs/guides/fr/samples.md)
 
@@ -116,7 +118,7 @@ Des ajouts plus modestes au RX3. Tous optionnels, tous désactivés tant que vou
 
 ## Le menu RX3 TOOLKIT
 
-<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY en fin de liste : chaque mod sur ON, avec les règles Energy Boost, la plage et le mode de Key Sync, et la troisième colonne sur BPM."></p>
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY sur les mods : chacun sur ON, avec les règles Energy Boost, la plage et le mode de Key Sync, et la troisième colonne sur BPM."></p>
 
 Maintenez **MENU (UTILITY)** et descendez jusqu'à la fin de la liste. **RX3 TOOLKIT** affiche la version, puis chaque mod présent sur la clé, **ON** ou **OFF**, avec ses réglages.
 
@@ -127,7 +129,7 @@ Maintenez **MENU (UTILITY)** et descendez jusqu'à la fin de la liste. **RX3 TOO
 ## Ce qu'il vous faut
 
 - Un XDJ-RX3 en firmware **1.19 ou 1.20**. Les autres versions ne sont pas prises en charge.
-- Un ordinateur Mac, Windows ou Linux (sous Linux, installez `libwebkit2gtk`). La préparation des stems demande aussi Python 3.10 à 3.13 depuis [python.org](https://www.python.org/downloads/) (3.12 au maximum sur Mac Intel). Prévoyez une connexion internet pour le premier téléchargement et environ 1,5 Go d'espace.
+- Un ordinateur Mac, Windows ou Linux, avec Python 3.10 à 3.13 depuis [python.org](https://www.python.org/downloads/). Prévoyez une connexion internet pour le premier téléchargement et environ 3,5 Go d'espace pour séparer les stems sur l'ordinateur.
 - Une clé USB rekordbox (FAT32 ou exFAT) avec de la place pour les stems. Commencez avec une clé de rechange et une courte playlist.
 
 ## Avant un set
@@ -145,30 +147,30 @@ Sans la clé, allumez le RX3, maintenez **MENU (UTILITY)** et descendez jusqu'à
 
 ### 2. Exporter et choisir la clé
 
-Exportez une playlist de rekordbox vers la clé USB et fermez rekordbox. Téléchargez l'application depuis la page [Releases](../../releases), ouvrez-la et choisissez **la clé elle-même**, pas son dossier `PIONEER` ou `Contents`. Le **Tutoriel** de l'application reprend les mêmes étapes, en anglais ou en français.
+Exportez une playlist de rekordbox vers la clé USB et fermez rekordbox. Téléchargez [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), en anglais et en italien, et ouvrez-le. Partout où il vous demande la clé, choisissez **la clé elle-même**, pas son dossier `PIONEER` ou `Contents`.
 
 ### 3. Préparer les stems *(optionnel)*
 
-<p align="center"><img src="docs/images/app-stems.png" width="640" alt="L'aperçu Stems dans l'application : la waveform d'un morceau avec les boutons Original, INST, VOCAL et DRUMS."></p>
+<p align="center"><img src="docs/images/app-stems.png" width="800" alt="La page Stems de RX3 Toolkit : le choix entre cet ordinateur et LALAL.AI, les morceaux encore sans stems, la clé USB avec son bouton Copy, et les morceaux avec une étiquette par stem."></p>
 
-1. Ouvrez **Stems** et choisissez une playlist (depuis la clé ou un fichier XML exporté de rekordbox).
-2. La première fois, cliquez sur **Installer les outils de préparation** (à télécharger une seule fois).
-3. Cliquez sur **Préparer les stems** et gardez l'ordinateur éveillé jusqu'à la fin de la playlist.
-4. Écoutez quelques morceaux dans l'aperçu : passez d'Original à INST, VOCAL et DRUMS, et vérifiez le calage.
+1. Choisissez le dossier de votre musique et ouvrez **Stems**.
+2. Séparez vos morceaux sur cet ordinateur, gratuitement (**This computer**, à installer une seule fois), ou avec votre compte **LALAL.AI**.
+3. Choisissez votre clé USB et cliquez sur **Copy**.
+4. Écoutez quelques morceaux dans l'aperçu : passez d'**Original** à **Stems**, et coupez ou rétablissez chaque partie.
 
-Chaque morceau reçoit un fichier dans `RX3_STEMS` sur la clé.
+Chaque morceau reçoit un fichier dans `RX3_STEMS` sur la clé. Les stems faits avec XDJ-RX3 Toolkit fonctionnent aussi.
 
 ### 4. Choisir vos mods
 
-Dans **Modules**, activez ce que vous voulez. Certains mods sont activés par défaut, et ceux dont un mod a besoin s'activent tout seuls.
+Ouvrez **Mod**. Dans **Modules**, activez ce que vous voulez. Certains mods sont activés par défaut, et ceux dont un mod a besoin s'activent tout seuls.
 
-- **Samples** : créez une banque, ajoutez des sons, réglez l'extrait, le niveau, la couleur et le mode de chaque pad. Essayez-la dans **Jouer les pads**, puis cliquez sur **Enregistrer sur la clé USB**.
+- **Samples** : créez une banque, ajoutez des sons, réglez l'extrait, le niveau, la couleur et le mode de chaque pad. Essayez-la dans **Play pads**, puis cliquez sur **Save to USB drive**.
 - **Logo** : choisissez une image et cadrez-la dans l'aperçu.
-- **Rapport de dépannage** : laissez-le désactivé pendant vos sets. Activez-le si vous avez besoin d'un rapport pour signaler un problème.
+- **Rapport de dépannage** (**Troubleshooting report**) : laissez-le désactivé pendant vos sets. Activez-le si vous avez besoin d'un rapport pour signaler un problème.
 
 ### 5. Installer le mod
 
-Ouvrez **Installer le mod** et vérifiez le récapitulatif : clé, mods, logo, et si les stems et les samples sont déjà sur la clé. L'installation ne prépare pas les stems et n'enregistre pas les samples à votre place.
+Ouvrez **Install the mod** et vérifiez le récapitulatif : clé, mods, logo, et si les stems et les samples sont déjà sur la clé. L'installation ne prépare pas les stems et n'enregistre pas les samples à votre place.
 
 La première fois, lisez et acceptez les conditions pour que l'application puisse récupérer la clé de chiffrement dont elle a besoin ([ce qu'elle télécharge](#faq)). Installez, puis éjectez proprement la clé.
 
@@ -240,7 +242,7 @@ Les stems de ce morceau n'ont pas pu être chargés. Le morceau lui-même joue n
 <details>
 <summary><b>J'ai préparé des stems avec une ancienne version. Dois-je tout refaire ?</b></summary>
 
-Non. La prochaine fois que vous lancez **Préparer les stems**, les anciens fichiers de stems passent en VOCAL, DRUMS et INST. Ils gardent leur partie VOCAL si le morceau n'a pas changé. L'application garde une sauvegarde des fichiers v0.5.2 qu'elle remplace.
+Non. Les fichiers de stems faits avec XDJ-RX3 Toolkit fonctionnent aussi, même ceux préparés sans formes d'onde.
 
 </details>
 
@@ -261,14 +263,14 @@ Un mod que vous passez sur OFF dans le menu RX3 TOOLKIT reste désactivé sur ce
 <details>
 <summary><b>Comment réutiliser la clé pour des sets rekordbox ordinaires ?</b></summary>
 
-Dans l'application, utilisez **Retirer les modules de cette clé USB**. Votre musique, vos stems et vos samples restent dessus.
+Dans l'application, utilisez **Remove modules from this USB drive**. Votre musique, vos stems et vos samples restent dessus.
 
 </details>
 
 <details>
 <summary><b>Pourquoi les stems sont-ils préparés sur l'ordinateur ?</b></summary>
 
-Les modèles de séparation sont bien trop lourds pour le RX3. Votre ordinateur prépare les fichiers une fois. La platine ne fait que les charger et les mixer. Les outils restent sur votre ordinateur, dans le dossier `RX3 Stem Studio` des données d'application de votre compte.
+Les modèles de séparation sont bien trop lourds pour le RX3. Votre ordinateur prépare les fichiers une fois. La platine ne fait que les charger et les mixer.
 
 </details>
 
@@ -282,7 +284,7 @@ Vérifiez d'abord les versions prises en charge dans [Ce qu'il vous faut](#ce-qu
 <details>
 <summary><b>Est-ce que des données quittent le RX3 ou mon ordinateur ?</b></summary>
 
-Non, sauf avec le mod optionnel Morceau en cours, qui envoie l'état des morceaux et des decks à un ordinateur branché sur le port USB-B arrière. La préparation des stems se fait sur votre ordinateur.
+Non, sauf avec le mod optionnel Morceau en cours, qui envoie l'état des morceaux et des decks à un ordinateur branché sur le port USB-B arrière. La préparation des stems se fait sur votre ordinateur, sauf si vous choisissez LALAL.AI : les morceaux séparés ainsi passent par ce service.
 
 </details>
 
@@ -292,12 +294,23 @@ Non, sauf avec le mod optionnel Morceau en cours, qui envoie l'état des morceau
 | --- | --- |
 | [Guides utilisateur](docs/guides/README.md) | Chaque fonction pas à pas, en anglais et en français |
 | [Référence des modules](mod/modules) | Détails techniques et limites de chaque module (en anglais) |
-| [Feuille de route](https://github.com/users/Tratosca/projects/1) | Ce qui arrive ensuite |
 | [Journal des modifications](CHANGELOG.md) | Les changements de chaque version (en anglais) |
 | [Contribuer](CONTRIBUTING.md) | Compiler, tester et ajouter des modules (en anglais) |
 | [Position juridique](LEGAL.md) | Logiciel, sources, clés et distribution (en anglais) |
 
-Un problème ? Ouvrez un ticket ([issue](../../issues)) avec la version de votre firmware, la version de l'application, les mods choisis et les manipulations qui ont mené au problème. Activez **Rapport de dépannage** et joignez `RX3_RUNTIME/session.txt` depuis la clé. Ne joignez jamais votre clé de chiffrement, des fichiers de firmware ou votre musique.
+Un problème ? Ouvrez un ticket ([issue](../../issues)) avec la version de votre firmware, la version de l'application, les mods choisis et les manipulations qui ont mené au problème. Activez **Troubleshooting report** et joignez `RX3_RUNTIME/session.txt` depuis la clé. Ne joignez jamais votre clé de chiffrement, des fichiers de firmware ou votre musique.
+
+## Les autres projets
+
+| | |
+| --- | --- |
+| [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit) | L'application pour ordinateur : votre bibliothèque musicale, les stems et ce mod sur une clé USB |
+| [XDJ-RX3 Emulator](https://github.com/stegilamusic/xdj-rx3-emu) | Fait tourner le firmware d'origine sur votre ordinateur, avec toute la console dessinée autour |
+
+## Crédits
+
+- **[XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit)** de Tratosca : le mod sur lequel celui-ci est construit. Vous pouvez [lui offrir un café](https://buymeacoffee.com/tratosca).
+- **[AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods)** de Kyle Hosman : l'aspect des stems, du navigateur et du thème Day. Aucun code ni aucune image n'en a été repris.
 
 ## Licence
 

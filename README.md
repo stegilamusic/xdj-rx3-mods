@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <div align="center">
 
+<img src="packaging/icon.svg" width="112" alt="">
+
 # XDJ-RX3 Mods
 
 **Stems, a column browser and a light theme for the XDJ-RX3, in the style of the XDJ-AZ mods**
@@ -18,9 +20,11 @@
 </div>
 
 > [!CAUTION]
-> This is an unofficial mod and it can crash the player. So far this version has run in the emulator with firmware 1.20, not on a real XDJ-RX3. Try it at home first. **Use it at your own risk.**
+> This is an unofficial mod and it can crash the player. This version has run only in the emulator, with firmware 1.20. Earlier ones were tried on a real XDJ-RX3, and once the sound stopped while the decks kept playing: the cause is not known yet. Try it at home first. **Use it at your own risk.**
 
 The mod starts from your rekordbox USB drive and runs in the player's memory. It does not flash the firmware, and nothing is written to the RX3. Restart without the drive and the player is stock again.
+
+The easiest way to put it on a drive is [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), the desktop app that also prepares the stems.
 
 It is built on [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit) by Tratosca. The look follows [AZ-MODS](https://github.com/Kyle-Hosman/xdj-az-mods) by Kyle Hosman, redrawn for the RX3 with code of its own.
 
@@ -64,7 +68,7 @@ The RX3 finally gets stems. Every prepared track has **VOCAL**, **DRUMS** and **
 - **Echo out**: the pad under each part, **5** to **7**, cuts it with a one-beat echo that fades out in time. Press either pad to bring it back. **STEM PADS**, in the app or in **MENU (UTILITY)**, can leave pads 1 to 3 alone.
 - **EQ or stem volumes**: **HI**, **MID** and **LOW** can ride VOCAL, INST and DRUMS instead of the EQ. The middle is the original track, full left is silence, full right is twice as loud. Tap **EQ** in the STEMS tab, or press pad **4**, to switch that deck. **EQ KNOBS** in **MENU (UTILITY)** switches both.
 
-<p align="center"><img src="docs/images/deck-stems-eq.png" width="640" alt="Deck 1 has its EQ knobs on the stems: the EQ cell reads STEMS and is lit, VOCAL plays at 51 percent and DRUMS at 149. On deck 2 the cell reads CLASSIC."></p>
+<p align="center"><img src="docs/images/deck-stems-eq.png" width="640" alt="Deck 1 has its EQ knobs on the stems: the EQ cell reads STEMS and is lit, VOCAL plays at 52 percent and DRUMS at 148. On deck 2 the cell reads CLASSIC."></p>
 
 - The Blue, RGB or 3Band waveform follows the parts you have on. Play one part alone and it turns to one solid colour: green for the vocal, red for the instrumental, blue for the drums.
 - A track without stems shows **NO STEMS** and keeps its normal pads. Prepared and ordinary tracks can share the drive.
@@ -126,6 +130,8 @@ The pads play your own sounds, loaded from the drive.
 - If **SHIFT stops every pad** is ticked in the bank, SHIFT alone stops every pad. Up to four sounds play at once across both decks.
 - You build the bank in the app, try it in **Play pads**, then save it to the drive.
 
+<p align="center"><img src="docs/images/app-samples.png" width="800" alt="The Samples page of RX3 Toolkit: eight coloured pads, each with the waveform of its sound, and the settings of the first one."></p>
+
 [Samples guide](docs/guides/en/samples.md)
 
 ### Beat Jump
@@ -154,7 +160,7 @@ Smaller additions to the RX3. All optional, all off until you pick them:
 
 ### The RX3 TOOLKIT menu
 
-<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY scrolled to its end: each mod ON, with the Energy Boost rules, the Key Sync range and mode, and the third column set to BPM."></p>
+<p align="center"><img src="docs/images/deck-menu.png" width="640" alt="UTILITY scrolled to the mods: each one ON, with the Energy Boost rules, the Key Sync range and mode, and the third column set to BPM."></p>
 
 Hold **MENU (UTILITY)** and scroll to the end. **RX3 TOOLKIT** shows the version, then every mod on the drive, **ON** or **OFF**, with its settings.
 
@@ -172,19 +178,21 @@ Without the drive, switch the RX3 on, hold **MENU (UTILITY)** and scroll to the 
 
 ### 2. Prepare the stems *(optional)*
 
-Use the desktop app of [XDJ-RX3 Toolkit](https://github.com/Tratosca/rx3-toolkit/releases). The stem files are the same, so the ones you already have work here.
+Use [RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit), the desktop app made for this mod, for Windows, macOS and Linux. Stem files made with XDJ-RX3 Toolkit work here too.
 
-<p align="center"><img src="docs/images/app-stems.png" width="640" alt="The Stems preview in the app: a track's waveform with Original, INST, VOCAL and DRUMS buttons."></p>
+<p align="center"><img src="docs/images/app-stems.png" width="800" alt="The Stems page of RX3 Toolkit: the choice between this computer and LALAL.AI, the tracks still without stems, the USB drive with its Copy button, and the tracks with a tag for each stem."></p>
 
 1. Export a playlist from rekordbox to the drive and close rekordbox.
-2. Open the app, pick the drive, open **Stems** and choose the playlist.
-3. Click **Prepare stems** and wait for the end. Each track gets one file in `RX3_STEMS`.
+2. Open the app, choose your music folder and open **Stems**. Separate your tracks on this computer, for free, or with your LALAL.AI account.
+3. Choose your USB drive and click **Copy**. Each track gets one file in `RX3_STEMS`.
 
-Sample banks come from the same app.
+Sample banks and your logo are prepared in the same app, under **Mod**.
 
-### 3. Build the mod
+### 3. Put the mod on the drive
 
-There is no ready-made download of this version. It is built from this repository, on Linux, macOS or WSL:
+In RX3 Toolkit, open **Mod**, choose the drive and the modules, then open **Install the mod**. The first time, read and accept the terms, so that the app can get the encryption key it needs ([what it downloads](#faq)). Eject the drive properly.
+
+You can also build the mod from this repository, on Linux, macOS or WSL, and copy `build/autoexec.bin` to the top folder of the drive:
 
 ```sh
 make autoexec KEY=/path/to/aes256.key FIRMWARE=1.20 \
@@ -192,10 +200,6 @@ make autoexec KEY=/path/to/aes256.key FIRMWARE=1.20 \
 ```
 
 [Building](#building) lists what it needs. Without `MODULES`, you get the mods that are on by default. The key is yours to provide. It never goes into this repository.
-
-### 4. Copy it to the drive
-
-Copy `build/autoexec.bin` to the top folder of the drive and eject it properly. Keep a copy of the `autoexec.bin` that was there. **Install the mod** in the desktop app puts the original version back.
 
 ```text
 USB drive/
@@ -229,7 +233,7 @@ Unplugging the drive while the RX3 is on does not stop the mod: power it off.
 
 - **The drive starts the mod.** The player looks for a maintenance file on every drive you plug in. That file is `autoexec.bin`, and it holds the mods.
 - **The player restarts once.** It comes back within seconds with the mods loaded in its memory. Its own software stays as it was.
-- **Each mod is separate.** You choose them when you build, and you switch them ON or OFF on the player.
+- **Each mod is separate.** You choose them when you prepare the drive, and you switch them ON or OFF on the player.
 - **Stems are made on the computer.** The RX3 only loads and mixes them, through its own audio path. Tempo, key and scratching work on them as on the full track.
 - **Nothing from the player is in here.** No firmware, no key, no manufacturer files. See the [legal position](LEGAL.md).
 
@@ -281,7 +285,7 @@ The stems of that track could not be loaded. The track itself plays normally. Bo
 <details>
 <summary><b>I prepared stems with an older version. Do I start again?</b></summary>
 
-No. The next **Prepare stems** run brings older stem files up to VOCAL, DRUMS and INST and keeps their VOCAL part when the track has not changed. The app keeps a backup of the v0.5.2 files it replaces.
+No. Stem files made with XDJ-RX3 Toolkit work here too, the ones prepared without waveforms included.
 
 </details>
 
@@ -309,21 +313,21 @@ Delete `autoexec.bin` from the drive, or use **Remove modules from this USB driv
 <details>
 <summary><b>Why are stems prepared on the computer?</b></summary>
 
-Separation models are far too heavy for the RX3. Your computer prepares the files once. The player only loads and mixes them. The tools stay on your computer, in `RX3 Stem Studio` in your account's application data.
+Separation models are far too heavy for the RX3. Your computer prepares the files once. The player only loads and mixes them.
 
 </details>
 
 <details>
 <summary><b>What if I update the RX3 firmware?</b></summary>
 
-Check the supported versions in [Install](#install) first. Start once without the mod drive, then build the mod again for that version.
+Check the supported versions in [Install](#install) first. Start once without the mod drive, then install the mod again for that version.
 
 </details>
 
 <details>
 <summary><b>Does anything leave the RX3 or my computer?</b></summary>
 
-No, except the optional Now playing mod, which sends track and deck status to a computer on the rear USB-B port. Stem preparation runs on your computer.
+No, except the optional Now playing mod, which sends track and deck status to a computer on the rear USB-B port. Stem preparation runs on your computer, unless you choose LALAL.AI: the tracks you separate with it go to that service.
 
 </details>
 
@@ -336,7 +340,7 @@ No, except the optional Now playing mod, which sends track and deck status to a 
 | [`mod/modules/theme-white/`](mod/modules/theme-white) | The light theme |
 | [`mod/modules/core/`](mod/modules/core) | What every mod shares: screen, text, pictures, pads, audio |
 | [`mod/modules/`](mod/modules) | All the other mods, one folder each with its own README |
-| [`app/`](app) | The desktop app and the code that builds `autoexec.bin` |
+| [`app/`](app) | The code that builds `autoexec.bin` and prepares stems, with the pages RX3 Toolkit shows under **Mod** |
 | [`scripts/emulator/`](scripts/emulator) | Running the mod in the emulator, with an invented drive |
 | [`tests/`](tests) | The tests, which need neither a player nor a key |
 
@@ -360,11 +364,11 @@ python -m pip install -r requirements.txt
 make hook
 ```
 
-`make hook` compiles the mods for the player. `make test` runs the tests, and some of them also need Node, FFmpeg and `file`. `make app` opens the desktop app from the source.
+`make hook` compiles the mods for the player. `make test` runs the tests, and some of them also need Node, FFmpeg and `file`. `make app` opens those pages on their own, without RX3 Toolkit.
 
 ### Trying it without an RX3
 
-The [XDJ-RX3 emulator](https://github.com/stegilamusic/xdj-rx3-emu) runs the real player on a computer. [`scripts/emulator`](scripts/emulator) puts the mod on a test copy of it and drives the screen from a script. The pictures of the player on this page were made that way.
+The [XDJ-RX3 Emulator](https://github.com/stegilamusic/xdj-rx3-emu) runs the real player on a computer. [`scripts/emulator`](scripts/emulator) puts the mod on a test copy of it and drives the screen from a script. The pictures of the player on this page were made that way, with invented tracks.
 
 ### Following the original
 
@@ -375,6 +379,13 @@ git merge upstream/main
 ```
 
 The whole history of XDJ-RX3 Toolkit is here, so its updates merge as usual.
+
+## The other projects
+
+| | |
+|:--|:--|
+| **[RX3 Toolkit](https://github.com/stegilamusic/xdj-rx3-toolkit)** | The desktop app: your music library, the stems and this mod on a USB drive |
+| **[XDJ-RX3 Emulator](https://github.com/stegilamusic/xdj-rx3-emu)** | Runs the original firmware on your computer, with the whole console drawn around it |
 
 ## Credits
 

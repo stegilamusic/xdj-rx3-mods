@@ -15,7 +15,7 @@ FX FREQUENCY choisit les bandes de fréquences qui passent dans le BEAT FX. Troi
 
 ## L'utiliser
 
-1. Activez **FX FREQUENCY** dans **Modules > Effets** et installez le mod.
+1. Activez **FX FREQUENCY** dans **Mod > Modules > Effects** et installez le mod.
 2. Sur la platine, les trois boutons sont allumés au démarrage : le BEAT FX sonne exactement comme d'origine.
 3. Appuyez sur un bouton pour l'éteindre : cette bande reste sèche, en dehors de l'effet. Appuyez de nouveau pour la renvoyer dans l'effet.
 
