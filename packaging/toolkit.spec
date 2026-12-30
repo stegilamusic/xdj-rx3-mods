@@ -128,7 +128,7 @@ if sys.platform == "darwin":
     application = BUNDLE(
         collected,
         name="XDJ-RX3 Toolkit.app",
-        icon=None,
+        icon=os.path.join(SPECPATH, "icon.icns"),
         bundle_identifier="fr.francois-brille.rx3-toolkit",
     )
 else:
@@ -144,4 +144,5 @@ else:
         strip=False,
         upx=False,
         console=False,
+        icon=os.path.join(SPECPATH, "icon.ico"),
     )
