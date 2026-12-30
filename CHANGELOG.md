@@ -49,6 +49,7 @@
 - **Start-up**: now and then the player came up with every icon and label missing until the next restart. The mod could copy the player's pictures before the player had read them.
 - **Light theme**: switching with SHIFT + SHORTCUT on the main screen no longer loses INFO and the clocks. In UTILITY it redraws the menu instead of drawing the track list over it, and in a list it no longer leaves margins of the other mode round the deck strips.
 - **Light theme**: after a switch on the main screen, or a start in LIGHT, the frame round the title and times of the deck in use was missing until you opened the track list and loaded a track. It now stays. Switching with SHORTCUT open no longer leaves a border of the other mode round it.
+- **Asshole mode**: together with every other mod, the deck started without the toolkit: one mod too many for its internal list. The list is longer now.
 - **Start-up**: with every mod switched on, Samples included, the deck could start without the toolkit. It now starts with all of them.
 - **Stems**: cutting a part takes far less of the player's time, about a tenth of what it did. In the emulator, two decks with a part cut could crackle, slow down and catch up. A stopped deck costs less too.
 - **Stems**: in the colour waveform of a stem mix, the loudest moment no longer drops to an empty column. It now reaches full height.

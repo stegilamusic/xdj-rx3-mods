@@ -44,7 +44,6 @@ Il firmware di riferimento è l'**1.20**.
 - Nei test, `test_key_source`, `test_sample_banks`, `test_sample_drafts` e parte di `test_stems_unified` falliscono se mancano FFmpeg e `inflate64`: succede anche con l'originale.
 - `make lint` (ruff, shellcheck, Vale) non è stato eseguito: i programmi non sono installati sul PC. I README e le guide potrebbero avere avvisi di Vale.
 - Le pagine di `make app` si usano dentro RX3 Toolkit: aperte da sole non sono state riprovate.
-- Nell'emulatore, con tutte le mod di `scripts/emulator/run.sh`, il modulo `asshole-mode` viene rifiutato ("partial installation removed") e la mod resta spenta. Senza quel modulo funziona. Causa da cercare.
 - Le manopole sugli stems (EQ KNOBS) sono provate solo nell'emulatore: sul lettore vero va controllato che l'EQ torni dov'è la manopola quando si torna a CLASSIC.
 
 ## Compilare e provare
@@ -70,6 +69,7 @@ make autoexec CC=clang KEY=/percorso/aes256.key FIRMWARE=1.20 \
 
 ## Da sapere
 
+- Ogni registrazione di un modulo (agganci, immagini, pad, schermo) occupa una voce di `RX3_OWNED_LIMIT` in `rx3_modules.c`. Con tutte le mod accese erano 104 su 96: Asshole mode veniva rifiutato e la mod restava spenta. Ora sono 160.
 - I test più lenti richiedono minuti: lanciali a gruppi in parallelo, un processo per file.
 - Un nome di libc non esportato dal lettore non dà errore in compilazione, ma la mod non si carica: lo controlla `tests/test_hook_symbols.py`.
 - Le lettere piccole vengono da `build_label_font.py` e `build_heading_font.py`, le schede KEY, STEMS, STATUS, SAMPLES e BEAT FX, scure e chiare, da `scripts/generate_tabs.py` (vuole Pillow, quindi in Ubuntu): rilanciali se cambi le sorgenti.

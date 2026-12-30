@@ -362,6 +362,39 @@ int main(void) {
 }
 ''', ['core/runtime/rx3_modules.c', 'core/services/rx3_notice.c', 'core/services/rx3_dsp.c', 'core/services/rx3_panels.c'])
 
+    def test_the_record_holds_what_every_mod_at_once_registers(self):
+        # 104 registrations with every mod on, the logo aside. When one did
+        # not fit, its module was refused and the player started with none.
+        self.run_units(r'''
+#include "core/api/rx3_module_api.h"
+#include "core/services/rx3_hooks.h"
+#include "core/runtime/rx3_modules.h"
+#include <stdlib.h>
+void *install_hook(struct installed_hook *h,unsigned long a,const uint8_t g[8],void *r,void **o)
+{ (void)h;(void)a;(void)g;(void)r;(void)o; return 0; }
+int uninstall_hook(struct installed_hook *h) { (void)h; return 1; }
+int detach_hook(struct installed_hook *h) { (void)h; return 1; }
+int release_hook(struct installed_hook *h) { (void)h; return 1; }
+void log_line(const char *s) { assert(s); }
+static unsigned rows;
+static int added(const struct rx3_utility_choice *row) { (void)row; rows++; return 1; }
+static void removed(const struct rx3_utility_choice *row) { (void)row; rows--; }
+static const struct rx3_utility_choice choice;
+static int start(void) {
+    for (unsigned i=0;i<120u;i++) if(!rx3_framework->utility->add_row(&choice)) return 0;
+    return 1;
+}
+static void stop(void) {}
+RX3_MODULE(rx3_search_module,.name="a",.start=start,.stop=stop);
+int main(void) {
+    setenv("RX3_RUNTIME_MODULE_SET","core a|",1);
+    rx3_modules_bind_utility(added,removed);
+    assert(rx3_modules_start()==1 && !rx3_modules_failures() && rows==120u);
+    rx3_modules_stop(); assert(!rows);
+    return 0;
+}
+''', ['core/runtime/rx3_modules.c', 'core/services/rx3_notice.c', 'core/services/rx3_dsp.c', 'core/services/rx3_panels.c'])
+
     def test_a_full_hook_pool_fails_the_start_and_rolls_the_module_back(self):
         self.run_units(r'''
 #include "core/api/rx3_module_api.h"
