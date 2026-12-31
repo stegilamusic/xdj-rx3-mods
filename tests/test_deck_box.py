@@ -154,6 +154,35 @@ int main(void) {
 }
 ''', [], FLAGS)
 
+    def test_a_row_painted_again_gets_its_line_back(self):
+        self.run_units(built() + r'''
+int main(void) {
+    static const uint16_t top[4] = {46, 88, 132, 176}, thick[4] = {3, 2, 2, 2}, row[4] = {46, 89, 133, 177};
+    literals[0] = (uint32_t)DECK_FRAME_SHOWN; literals[1] = (uint32_t)DECK_FRAME_WINDOWS; literals[2] = (uint32_t)STRIP_KEPT;
+    assert(rx3_deck_box_install());
+    for (unsigned deck = 0; deck < 2; deck++) for (unsigned i = 0; i < 4; i++) {
+        uint16_t y = (uint16_t)(deck * 221), line[4] = {11, (uint16_t)(top[i] + y), 179, (uint16_t)(top[i] + y + thick[i])};
+        uint16_t paint[4] = {11, (uint16_t)(row[i] + y), 179, (uint16_t)(row[i] + y + 40)}, box[4];
+        /* A line nobody has painted yet is not invented. */
+        uint32_t colour = 0xff030603u, own = i ? 0xff040804u : 0xff100700u, wanted = i ? own : 0xff0c190cu;
+        memcpy(box, paint, sizeof(box)); assert(!rx3_deck_box_row(0x1101, box, &colour) && !memcmp(box, paint, sizeof(box)));
+        /* Only the one under the name can be the drive's blue. */
+        assert(rx3_deck_box_line(0x1101, line, &own) == !i && own == wanted);
+        assert(!rx3_deck_box_row(0x1601, box, &colour));
+        assert(rx3_deck_box_row(0x1101, box, &colour) && !memcmp(box, line, sizeof(box)) && colour == wanted);
+        /* A line is not a row, and follows the colour it was last given. */
+        assert(!rx3_deck_box_row(0x1101, line, &colour));
+        own = 0xff001211u; assert(!rx3_deck_box_line(0x1101, line, &own));
+        memcpy(box, paint, sizeof(box)); assert(rx3_deck_box_row(0x1101, box, &colour) && colour == 0xff001211u);
+        if (i) { own = 0xff100700u; assert(!rx3_deck_box_line(0x1101, line, &own) && own == 0xff100700u); }
+    }
+    /* Taken out, and in again: what was painted before is forgotten. */
+    assert(rx3_deck_box_remove() && rx3_deck_box_install());
+    uint16_t box[4] = {11, 89, 179, 130}; uint32_t colour = 1; assert(!rx3_deck_box_row(0x1101, box, &colour) && colour == 1);
+    return 0;
+}
+''', [], FLAGS)
+
     def test_no_line_over_the_track_titles(self):
         self.run_units(built() + SCREEN + r'''
 static uint16_t line_at(int deck, int x, int y) { struct window *w = &lines[deck]; return w->pixels[y * 620 + x - w->x]; }

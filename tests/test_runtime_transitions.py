@@ -874,7 +874,8 @@ int main(void) {
 static unsigned int overlay_panel, native, offered;
 static uint16_t drawn[4];
 static uint32_t ink;
-static void screen_draw_rectangle(void *r, void *m) { (void)r; (void)m; native++; }
+static uint16_t last[4]; static uint32_t last_ink;
+static void screen_draw_rectangle(void *r, void *m) { (void)r; native++; memcpy(last, (uint8_t *)m + 0x18, sizeof(last)); memcpy(&last_ink, (uint8_t *)m + 0x28, 4); }
 static int rx3_screen_draw_rectangle(void *r, void *m, void (*draw)(void *, void *)) {
     (void)r; (void)draw; offered++; memcpy(drawn, (uint8_t *)m + 0x18, sizeof(drawn)); memcpy(&ink, (uint8_t *)m + 0x28, 4); return 0;
 }
@@ -886,6 +887,12 @@ static int thick;
 static int pad_title_rule(uint16_t box[4], uint32_t *colour) { if (thick) { box[1] = 40; *colour = 7; } return thick; }
 static int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour) {
     assert(box[0] == 11); if (layer == 0x1101) *colour = 5; return layer == 0x1101;
+}
+static int rows;
+static int rx3_deck_box_row(uint16_t layer, uint16_t box[4], uint32_t *colour) {
+    assert(layer != 0x1101 && box[0] == 11); rows++;
+    if (layer != 0x1102) return 0;
+    box[1] = 6; box[3] = 8; *colour = 4; return 1;
 }
 """ + function(core, "is_performance_pad_subtree") + function(core, "hooked_draw_rectangle") + r"""
 static void rectangle(uint16_t layer) {
@@ -926,6 +933,10 @@ int main(void) {
     /* The line of a DECK box: another colour in the same place, with a panel or without. */
     rectangle(0x1101); assert(drawn[0] == 11 && drawn[1] == 8 && ink == 5);
     panels = 0; rectangle(0x1101); assert(ink == 5);
+    /* A row painted over its line: the row first, then the line, in one draw. */
+    unsigned before = native, asked = rows; rectangle(0x1102);
+    assert(rows == (int)asked + 1 && native == before + 2 && offered && drawn[1] == 8 && ink == 99);
+    assert(last[0] == 11 && last[1] == 6 && last[2] == 262 && last[3] == 8 && last_ink == 4);
     return 0;
 }
 """)
@@ -1219,7 +1230,7 @@ int main(void) {
 }
 ''')
 
-    def test_theme_pixels_and_utility_choice_are_bounded(self):
+    def test_the_utility_choice_asks_for_one_switch(self):
         utility = MODULES / "theme-white/rx3_theme_utility.h"
         self.run_c(r'''
 #include "theme-white/rx3_theme_decl.h"
@@ -1229,17 +1240,6 @@ static int theme_toggle_pending, light_state;
 static int theme_light_active(void) { return light_state; }
 ''' + function(utility, "utility_theme_current") + function(utility, "utility_theme_chosen") + r'''
 int main(void) {
-    /* The dark conversion: the transparent key and anything with real colour
-       in it are left alone, and what is already grey comes down to about a
-       third. The four values are computed from the reference's own shifts. */
-    assert(theme_pixel_dark(0xf81f)==0xf81f);
-    assert(theme_pixel_dark(0xf800)==0xf800);
-    assert(theme_pixel_dark(0x0000)==0x0000);
-    assert(theme_pixel_dark(0xffff)==0x52ca);
-    assert(theme_pixel_dark(0x8410)==0x2965);
-    assert(theme_pixel_dark(0x4208)==0x10a2);
-    for(unsigned pixel=0;pixel<65536;pixel++)
-        assert(theme_pixel_dark((uint16_t)pixel)!=0xf81f||pixel==0xf81f);
     /* DISPLAY MODE: LIGHT asks for the switch once; a switch already under
        way, or the mode already shown, asks for nothing. */
     assert(utility_theme_current()==0);
@@ -1257,29 +1257,32 @@ int main(void) {
         theme = MODULES / "theme-white/rx3_theme_feature.h"
         self.run_c(r'''
 #define memcmp(a, b, n) differs
-#define THEME_CONVERT_RESERVE_KB 1u
 #define THEME_SETTLE_PASSES 3u
+#define THEME_INFO_VIEW 5
+#define THEME_HOLD_LIMIT_US 1000u
 /* The type is byte 4 of the record, inside the pointer on a 64-bit computer. */
 #define THEME_WINDOW_TYPE (((const uint8_t *)&list_window)[4])
 #define THEME_LIST_WINDOW_ID 0x0b12u
 #define THEME_OBJECT_SHOWN_SLOT 4u
 #define THEME_OBJECT_SHOW_SLOT 5u
-static int differs, view, light, list_shown, shown_on_entry, theme_toggle_pending, theme_light_armed, theme_global_dark;
+static int differs, view, light, list_shown, shown_on_entry, theme_toggle_pending, theme_light_armed;
+static int theme_player_drew, tables = 1;
 static unsigned theme_light_shown, theme_settle_passes, theme_home_repaint_pending, theme_refresh_pending;
-static unsigned theme_utility_repaint_pending, theme_header_repaint_pending, theme_memory_kb = 9;
-static uint64_t theme_start_light_not_before_us, theme_arena_wait_deadline_us;
-static void *theme_arena = &theme_arena;
+static unsigned theme_utility_repaint_pending, theme_header_repaint_pending, theme_screen_whole;
+static uint64_t theme_start_light_not_before_us, theme_held_since_us, now = 1;
+static int theme_screen_held, flips;
+static int update_screen(unsigned layer) { (void)layer; flips++; return 0; }
+static int (*original_theme_update_screen)(unsigned) = update_screen;
 static char seen[64]; static unsigned count;
 static void did(char what) { assert(count < sizeof(seen) - 1); seen[count++] = what; seen[count] = 0; }
 static void expect(const char *what) { assert(!strcmp(seen, what)); count = 0; seen[0] = 0; }
 static uint32_t shortcut_window, shortcut_literal;
 static void list_strips_clear(void) { did('s'); }
 static void home_strips_clear(void) { did('h'); }
-static int show_screen(unsigned int id) { assert(id == 0 && light == 1); did('H'); list_shown = shown_on_entry; return 1; }
-static int clear_screen(void) { did('c'); return 1; }
+static int show_screen(unsigned int id) { assert(id == 0); did('H'); list_shown = shown_on_entry; return 1; }
 static int dirty_windows(void) { did('d'); return 1; }
 static void shortcut_clear(void) { did('x'); shortcut_window = 0; }
-static void shortcut_ground(void) { did('g'); assert(!shortcut_window && light); shortcut_window = 7; }
+static void shortcut_ground(void) { did('g'); assert(!shortcut_window); shortcut_window = 7; }
 static int is_shown(void *w) { (void)w; return list_shown; }
 static int show(void *w, int on) { (void)w; assert(!on); did('-'); list_shown = on; return 1; }
 static void *table[6] = {0, 0, 0, 0, (void *)is_shown, (void *)show};
@@ -1287,12 +1290,11 @@ static struct { void **vtable; } list_window = {table};
 static void *object_by_id(void *root, unsigned int id) { assert(!root && id == 0x0b12u); return &list_window; }
 static void refresh_object(void *root, unsigned int id) { assert(!root && id == 0x0b12u); did('r'); }
 static const uint8_t theme_simple_counter_clear_guard[8], theme_counter_clear_guard[8], theme_show_screen_guard[8],
-    theme_clear_screen_guard[8], theme_shortcut_clear_guard[8], theme_shortcut_ground_guard[8],
+    theme_shortcut_clear_guard[8], theme_shortcut_ground_guard[8],
     theme_object_by_id_guard[8], theme_refresh_object_guard[8];
 #define THEME_SIMPLE_COUNTER_CLEAR list_strips_clear
 #define THEME_COUNTER_CLEAR home_strips_clear
 #define THEME_SHOW_SCREEN show_screen
-#define THEME_CLEAR_SCREEN clear_screen
 #define THEME_DIRTY_WINDOWS dirty_windows
 #define THEME_SHORTCUT_CLEAR shortcut_clear
 #define THEME_SHORTCUT_GROUND shortcut_ground
@@ -1302,38 +1304,243 @@ static const uint8_t theme_simple_counter_clear_guard[8], theme_counter_clear_gu
 #define THEME_REFRESH_OBJECT refresh_object
 static int theme_view(void) { return view; }
 static int theme_light_active(void) { return light; }
-static int theme_start_ready(void) { return 1; }
-static int theme_requests_pending(void) { return 0; }
-static uint64_t monotonic_enough_us(void) { return 1; }
+static uint64_t monotonic_enough_us(void) { return now; }
 static void log_line(const char *s) { (void)s; }
 static void theme_forget_counter_cautions(void) {}
-static void theme_pane_apply(int on) { (void)on; }
-static void select_variant(int on) { light = on; }
+static void theme_pane_apply(int on) { assert(on == light); did('p'); }
+static void theme_refresh_deck_loop(void) { did('l'); }
+static void theme_refresh_info(void) { did('i'); }
+static void theme_refresh_list_bar(void) { did('b'); }
+static void theme_repaint_screen_ground(void) { did('G'); }
+static void select_variant(int on) { light = on; did(on ? 'L' : 'D'); }
+static int variants_ready(void) { return tables; }
 static void nothing(void) {}
-static const struct { const struct { void (*select_variant)(int); } *images; const struct { void (*invalidate)(void); } *text;
-    const struct { void (*refresh)(void); } *panels; } *rx3_framework;
+static const struct { const struct { int unused; } *images; } *rx3_framework;
 ''' + "".join(function(theme, name) for name in (
-            "theme_hide_list_window", "theme_repaint_shortcut_ground", "theme_run_settled",
+            "theme_hide_list_window", "theme_repaint_shortcut_ground", "hooked_theme_update_screen",
+            "theme_hold_screen", "theme_show_screen", "theme_run_settled",
             "theme_run_pending_toggle")).replace("rx3_framework->images->select_variant", "select_variant")
+            .replace("rx3_framework->images->variants_ready", "variants_ready")
             .replace("rx3_framework->text->invalidate", "nothing")
             .replace("rx3_framework->panels->refresh", "nothing") + r'''
-static void passes(void) { for (int i = 0; i < 5; i++) { theme_run_pending_toggle(); theme_run_settled(); } }
-static void turn_light(int where) { view = where; light = 0; theme_toggle_pending = 2; passes(); assert(light); }
+/* What the player does in a pass: it draws, and shows the screen. */
+static void pass(void) { theme_run_pending_toggle(); theme_run_settled(); hooked_theme_update_screen(0); theme_show_screen(); }
+static void turn(int where) {
+    int before = light, shown = flips;
+    view = where; theme_toggle_pending = 2;
+    /* The old mode stays on the screen until the new one is whole. */
+    for (unsigned i = 0; i < THEME_SETTLE_PASSES; i++) { pass(); assert(flips == shown); }
+    assert(light == !before && theme_light_shown == (unsigned)light && !theme_screen_held);
+    pass(); pass(); assert(flips == shown + 2);
+}
+static void turn_light(int where) { if (light) { turn(9); count = 0; } turn(where); }
 int main(void) {
     shortcut_literal = (uint32_t)(uintptr_t)&shortcut_window;
     /* The strips are cleared before the screen is entered again, or they keep
        the other theme; the window of the lists is hidden once that is done. */
-    shown_on_entry = 1; turn_light(1); expect("shHc-rd");
+    shown_on_entry = 1; turn_light(1); expect("LshHplb-rdG");
     assert(!list_shown && theme_header_repaint_pending);
-    /* Already hidden: nothing to hide. */
-    shown_on_entry = 0; turn_light(1); expect("shHcd");
+    /* Already hidden: nothing to hide. The way back is the same. */
+    shown_on_entry = 0; turn(1); expect("DshHplbdG");
     /* In a list the window is the list itself: it stays. */
-    list_shown = 1; turn_light(3); expect("scd"); assert(list_shown);
+    list_shown = 1; turn_light(3); expect("LspbdG"); assert(list_shown);
+    /* INFO keeps the decks' strips above its rows, and has a cover. */
+    turn_light(THEME_INFO_VIEW); expect("LshplibdG");
     /* SHORTCUT, over a list or the main screen, has a ground of its own. */
-    shortcut_window = 5; turn_light(4); expect("sxgcd"); assert(shortcut_window == 7);
-    shortcut_literal++; turn_light(4); expect("scd");
+    shortcut_window = 5; turn_light(4); expect("LsxgpbdG"); assert(shortcut_window == 7);
+    shortcut_literal++; turn_light(4); expect("LspbdG");
     /* A player with other code is left alone. */
-    differs = 1; turn_light(1); expect("d");
+    differs = 1; turn_light(1); expect("LplbdG"); differs = 0;
+    /* A switch that never settles cannot keep the screen. */
+    count = 0; view = 3; theme_toggle_pending = 2; theme_run_pending_toggle();
+    int shown = flips; now += THEME_HOLD_LIMIT_US - 1; assert(hooked_theme_update_screen(0) == 1 && flips == shown);
+    now++; assert(!hooked_theme_update_screen(0) && flips == shown + 1 && !theme_screen_held);
+    /* The screen's own routine not hooked: every stage shows, nothing is held. */
+    theme_settle_passes = 0; original_theme_update_screen = 0; theme_hold_screen(); assert(!theme_screen_held);
+    return 0;
+}
+''')
+
+    def test_a_light_start_waits_for_the_first_paint_and_the_djs_choice_wins(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        body = function(theme, "theme_run_pending_toggle")
+        body = body[:body.index("int light = !theme_light_active();")] + "switches++; theme_toggle_pending = 0; light = !light; } }"
+        self.run_c(r'''
+static int light, tables, theme_light_armed = 1, theme_player_drew, theme_toggle_pending, switches;
+static uint64_t now, theme_start_light_not_before_us = 1000;
+static int theme_light_active(void) { return light; }
+static uint64_t monotonic_enough_us(void) { return now; }
+static int variants_ready(void) { return tables; }
+static void log_line(const char *s) { (void)s; }
+''' + body.replace("rx3_framework->images->variants_ready", "variants_ready") + r'''
+int main(void) {
+    /* The time, the player's first picture and the light table: all three. */
+    theme_run_pending_toggle(); assert(!switches);
+    now = 1000; theme_run_pending_toggle(); assert(!switches);
+    theme_player_drew = 1; theme_run_pending_toggle(); assert(!switches);
+    tables = 1; theme_run_pending_toggle(); assert(switches == 1 && light && !theme_light_armed);
+    theme_run_pending_toggle(); assert(switches == 1);
+    /* Switched by hand before the start got to it: it does not come back. */
+    light = 0; switches = 0; theme_light_armed = 1; now = 0; theme_toggle_pending = 1;
+    theme_run_pending_toggle(); assert(switches == 1 && light && !theme_light_armed);
+    now = 5000; theme_toggle_pending = 2; theme_run_pending_toggle(); assert(switches == 2 && !light);
+    theme_run_pending_toggle(); assert(switches == 2 && !light);
+    return 0;
+}
+''')
+
+    def test_the_bar_of_a_long_list_is_drawn_where_the_player_draws_it(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        self.run_c(r'''
+#include "core/api/rx3_module_api.h"
+#include "theme-white/rx3_theme_decl.h"
+#define memcmp(a, b, n) differs
+#undef THEME_LIST_BAR
+#undef THEME_LIST_BAR_LITERAL
+#undef THEME_LIST_STATE
+#undef THEME_WINDOW_COLOUR
+#undef THEME_WINDOW_FILL
+#define THEME_LIST_BAR ((uintptr_t)&held)
+#define THEME_LIST_BAR_LITERAL (&literal)
+#define THEME_LIST_STATE (state)
+#define THEME_WINDOW_COLOUR set_colour
+#define THEME_WINDOW_FILL fill
+static int differs, bar;
+static void *held = &bar;
+static uint32_t literal, state[64], colour;
+static unsigned fills, at[4], tall[4], ink[4];
+static int set_colour(void *w, unsigned which, uint32_t value) { assert(w == &bar && which == 1); colour = value; return 0; }
+static int fill(void *w, int x, int y, uint32_t size) {
+    assert(w == &bar && !x && y >= 0 && (size & 0xffff) == THEME_LIST_BAR_WIDTH && fills < 4);
+    at[fills] = (unsigned)y; tall[fills] = size >> 16; ink[fills++] = colour; return 0;
+}
+''' + function(theme, "theme_fill_bar") + function(theme, "theme_refresh_list_bar") + r'''
+static void open(unsigned rows, unsigned first, unsigned keyboard) {
+    fills = 0; state[THEME_LIST_ROWS] = rows; state[THEME_LIST_FIRST] = first; state[THEME_LIST_KEYBOARD] = keyboard;
+    theme_refresh_list_bar();
+}
+int main(void) {
+    literal = (uint32_t)(uintptr_t)&held;
+    static const unsigned lengths[] = {13, 16, 24, 100, 777, 7800, 7801, 20000};
+    for (unsigned n = 0; n < 8; n++) {
+        unsigned rows = lengths[n], last = 0;
+        for (unsigned first = 0; first <= rows - 12; first += first < 40 ? 1 : 97) {
+            open(rows, first, 0); assert(fills == 2 && !at[0] && tall[0] == THEME_LIST_BAR_HEIGHT);
+            assert(ink[0] == THEME_LIST_BAR_GROUND && ink[1] == THEME_LIST_BAR_MARK);
+            /* The mark is always seen, inside the bar, and only moves down. */
+            assert(tall[1] >= 1 && at[1] + tall[1] <= THEME_LIST_BAR_HEIGHT && at[1] >= last); last = at[1];
+        }
+        open(rows, rows - 12, 0); assert(at[1] + tall[1] + 6 >= THEME_LIST_BAR_HEIGHT);
+        unsigned end = at[1]; open(rows, rows, 0); assert(at[1] == end);
+    }
+    open(16, 0, 0); assert(!at[1] && tall[1] == 650 - 4 * 650 / 16);
+    open(100, 0, 1); assert(tall[0] == THEME_LIST_BAR_SHORT);
+    /* A list that fits has no bar, and neither has a screen without a list. */
+    open(12, 0, 0); assert(!fills); held = 0; open(100, 0, 0); assert(!fills); held = &bar;
+    literal++; open(100, 0, 0); assert(!fills); literal--; differs = 1; open(100, 0, 0); assert(!fills);
+    return 0;
+}
+''')
+
+    def test_a_window_that_goes_away_leaves_nothing_behind(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        self.run_c(r'''
+#define memcmp(a, b, n) differs
+#define THEME_SEARCH_VIEW 14
+#define THEME_INFO_VIEW 5
+#define THEME_KEYBOARD_PASSES 8u
+#define THEME_GROUND_PASSES 4u
+static int differs, view, theme_last_text_view = -1, theme_screen_held, closed, painted, invalidated, light = 1;
+static unsigned theme_keyboard_passes, theme_ground_passes, theme_utility_blue_cell, theme_utility_name_refresh_pending;
+static const uint8_t theme_keyboard_clear_guard[8];
+static void keyboard_clear(int how) { assert(how == 1); closed++; }
+#define THEME_KEYBOARD_CLEAR keyboard_clear
+static int theme_view(void) { return view; }
+static int theme_light_active(void) { return light; }
+static void theme_forget_fields(void) {}
+static void theme_repaint_screen_ground(void) { painted++; }
+static void invalidate(void) { invalidated++; }
+''' + function(theme, "theme_refresh_text_for_view").replace("rx3_framework->text->invalidate", "invalidate")
+            + function(theme, "theme_run_leftovers") + r'''
+static void passes(int where, int n) { view = where; while (n--) { theme_refresh_text_for_view(); theme_run_leftovers(); } }
+int main(void) {
+    passes(1, 30); assert(!closed && !painted);
+    /* Out of SEARCH: the keyboard goes once the next screen covers it, and the
+       ground it lay on is painted after that. Once each. */
+    passes(14, 20); assert(!closed); passes(3, THEME_KEYBOARD_PASSES - 1); assert(!closed);
+    passes(3, 1); assert(closed == 1 && !painted); passes(3, 40); assert(closed == 1 && painted == 1);
+    /* Back into SEARCH before that: its keyboard is in use. */
+    passes(14, 3); passes(3, 4); passes(14, 40); assert(closed == 1);
+    passes(1, 40); assert(closed == 2 && painted == 2);
+    /* Into INFO the top of the waveforms is what is left. */
+    passes(5, THEME_GROUND_PASSES - 1); assert(painted == 2); passes(5, 40); assert(painted == 3 && closed == 2);
+    /* While a switch holds the screen, it paints the ground itself. */
+    passes(1, 2); theme_screen_held = 1; passes(5, 20); assert(painted == 3); theme_screen_held = 0;
+    /* A player with another keyboard keeps it. */
+    differs = 1; passes(14, 3); passes(3, 40); assert(closed == 2);
+    return 0;
+}
+''')
+
+    def test_info_is_written_again_without_a_trace_in_the_players_own_flags(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        self.run_c(r'''
+#include "core/api/rx3_module_api.h"
+#include "theme-white/rx3_theme_decl.h"
+#define memcmp(a, b, n) differs
+#undef THEME_INFO_UPDATE
+#undef THEME_INFO_CHANGED
+#undef THEME_DECK_LOOP_SIZE
+#undef THEME_DECK_LOOP_ARROW
+#undef THEME_DECK_UPDATE
+#undef THEME_DECK_LOOP_CODE
+#define THEME_INFO_UPDATE update
+#define THEME_INFO_CHANGED (&flags)
+#define THEME_DECK_LOOP_SIZE (sizes)
+#define THEME_DECK_LOOP_ARROW (arrows)
+#define THEME_DECK_UPDATE deck_update
+#define THEME_DECK_LOOP_CODE (sizes)
+static int differs, calls, disc, decks;
+static uint8_t flags, saw[4];
+static uint16_t sizes[2] = {7, 8}, arrows[2] = {9, 10};
+static int update(int a, int b) { assert(!a && !b && disc && calls < 4); saw[calls++] = flags; flags = 0; return 0; }
+static void theme_picture_drawn(unsigned image) { assert(image == THEME_INFO_DISC); disc = 1; }
+static void deck_update(int deck) {
+    assert(sizes[deck] == (uint16_t)THEME_DECK_LOOP_SIZE_MADE && arrows[deck] == (uint16_t)THEME_DECK_LOOP_ARROW_MADE);
+    decks |= 1 << deck;
+}
+''' + function(theme, "theme_refresh_info") + function(theme, "theme_refresh_deck_loop") + r'''
+int main(void) {
+    /* The new page first, which takes the cover away, then what is written on
+       it, which puts it back: and the player's own news is still there. */
+    flags = 0x41; theme_refresh_info();
+    assert(calls == 2 && saw[0] == (THEME_INFO_WRITE | THEME_INFO_NEW_PAGE) && saw[1] == THEME_INFO_WRITE && flags == 0x41);
+    theme_refresh_deck_loop(); assert(decks == 3);
+    differs = 1; decks = 0; theme_refresh_info(); theme_refresh_deck_loop(); assert(calls == 2 && !decks && flags == 0x41);
+    return 0;
+}
+''')
+
+    def test_the_letters_of_the_hot_cues_stay_black(self):
+        theme = MODULES / "theme-white/rx3_theme_feature.h"
+        self.run_c(r'''
+#define THEME_CUE_LETTER_FIRST 0x456u
+#define THEME_CUE_LETTERS 8u
+#define THEME_MARK_IMAGE_ID 0x3cu
+static unsigned converted, native;
+static void theme_picture_drawn(unsigned image) { converted = image; }
+static void window_image(void *w, int x, int y, unsigned image) { assert(!w && x == 3 && y == 4); native = image; }
+static void mark_image(void *r, const void *g) { assert(!r && g); native = 0xfeed; }
+static void (*original_theme_window_image)(void *, int, int, unsigned) = window_image;
+static void (*original_theme_mark_image)(void *, const void *) = mark_image;
+''' + function(theme, "hooked_theme_window_image") + function(theme, "hooked_theme_mark_image") + r'''
+int main(void) {
+    for (unsigned image = 0x440; image < 0x470; image++) {
+        converted = 0; hooked_theme_window_image(0, 3, 4, image);
+        assert(native == image && converted == (image >= 0x456 && image < 0x45e ? 0 : image));
+    }
+    uint8_t glyph[0x40] = {0}; uint32_t image = 0x777; memcpy(glyph + 0x3c, &image, 4);
+    hooked_theme_mark_image(0, glyph); assert(converted == 0x777 && native == 0xfeed);
     return 0;
 }
 ''')
@@ -1352,10 +1559,11 @@ static unsigned header_draws, utility_draws;
 static int theme_global_dark;
 static int theme_light_active(void) { return light_state; }
 static int theme_view(void) { return 3; }
-static int converted_next, requests_left;
-static unsigned theme_browse_refresh_due, theme_refresh_pending;
-static int theme_run_conversions(void) { int c=converted_next; converted_next=0; return c; }
-static int theme_requests_pending(void) { return requests_left; }
+static int discs, whole;
+/* Before anything is drawn, and after everything is: once a pass. */
+static void theme_show_discs(void) { assert(!drawing); discs++; }
+static void theme_run_leftovers(void) { assert(!drawing); }
+static void theme_show_screen(void) { assert(!drawing); whole=passes; }
 #define PERFORMANCE_REFRESH_WINDOW_US 1000000u
 #define PERFORMANCE_REFRESH_EVERY_US 100000u
 static uint64_t monotonic_enough_us(void) { return 100; }
@@ -1402,13 +1610,6 @@ int main(void) {
     assert(!pending && switches==1 && light_state && invalidations==1 && header_visible);
     hooked_theme_render_pass((void *)123);
     assert(switches==1 && passes==4 && invalidations==1 && header_visible && !header_pending);
-    /* BROWSE: one native refresh, and only once nothing is left to convert. */
-    converted_next=1; requests_left=1;
-    hooked_theme_render_pass((void *)123);
-    assert(theme_browse_refresh_due && !theme_refresh_pending);
-    requests_left=0;
-    hooked_theme_render_pass((void *)123);
-    assert(!theme_browse_refresh_due && theme_refresh_pending);
     /* What the switch asked to be drawn again after the native pass: once,
        in a pass of its own, and never while one is running. */
     int before=passes; unsigned headers=header_draws;
@@ -1417,6 +1618,8 @@ int main(void) {
     assert(utility_draws==1 && header_draws==headers+1 && passes==before+3);
     hooked_theme_render_pass((void *)123);
     assert(utility_draws==1 && header_draws==headers+1 && passes==before+4);
+    /* The screen is shown after the last pass of all, the header's included. */
+    assert(whole==passes && discs==5);
     return 0;
 }
 ''')
@@ -1437,30 +1640,6 @@ int main(void) {
     show_startup_message_when_ready(); assert(!shown && !startup_message_queued);
     starting=0; show_startup_message_when_ready(); assert(shown==1 && pumped==1);
     show_startup_message_when_ready(); assert(shown==1);
-    return 0;
-}
-''')
-
-    def test_a_light_start_waits_for_its_pictures(self):
-        theme = MODULES / "theme-white/rx3_theme_feature.h"
-        wait = re.search(r"#define THEME_START_WAIT_US \w+", theme.read_text()).group(0)
-        self.run_c(wait + r'''
-static uint64_t now, theme_start_deadline_us;
-static unsigned theme_seen_count, left;
-static uint64_t monotonic_enough_us(void) { return now; }
-static int theme_requests_pending(void) { return left != 0; }
-''' + function(theme, "theme_start_ready") + r'''
-int main(void) {
-    /* Nothing drawn yet: an empty queue is not a finished one. */
-    now=1000; assert(!theme_start_ready());
-    /* The player has drawn, and part of it is converted. */
-    left=400; now+=700000; assert(!theme_start_ready());
-    theme_seen_count=399; left=1; now+=500000; assert(!theme_start_ready());
-    left=0; assert(theme_start_ready());
-    /* Never converted, for want of memory: light all the same, in the end. */
-    theme_seen_count=0; left=400; theme_start_deadline_us=0; now=5;
-    assert(!theme_start_ready()); now+=THEME_START_WAIT_US-1; assert(!theme_start_ready());
-    now++; assert(theme_start_ready());
     return 0;
 }
 ''')

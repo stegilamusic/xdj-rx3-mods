@@ -37,8 +37,13 @@
 - **Troubleshooting report**: `mod.txt` now says what reaches the master, the headphones and the booth, what each deck plays and which stems are on, so a report can tell where the sound stopped. It also covers a whole set: it used to fill up after about 20 minutes.
 - **Light theme**: the notices over the track lists were white on white, such as the one for a track loaded on a playing deck. They now read in black, and in red where the player writes in red.
 - **Light theme**: "Not Loaded.", "END" and the other red words had a dark edge round every letter. They are plain red now.
+- **Light theme**: the switch between DARK and LIGHT shows one new frame, at once. The screen used to go through four or five stages, with pieces of the other mode, and pictures kept arriving for a while after. A start in LIGHT shows a light screen from its first frame.
+- **Light theme**: every picture is light the first time you see it. Screens you had not opened yet used to come up with dark icons, buttons or signs, and a full memory left some dark for good.
+- **Light theme**: pale waveforms are readable in Blue and RGB. The light colours are deeper and keep their hue, in the deck's waveform, in the overview and in the previews of BROWSE, which had holes where the wave is white. The playheads stand out, SLIP's too.
+- **Light theme**: details on every screen. The rings of COLOR in TRACK FILTER keep eight different colours. PLAYLIST banks are grey like the other tiles, the thin rules between columns are back, the title band of BEAT FX is even, small signs and thin lettering no longer fade, the disc in the place of a missing cover is light, and the last rows of the keyboard go away with SEARCH.
 - **BEAT FX tab**: the digits before "msec", "%" and "beat" stood on a ground of their own, plain to see in LIGHT. They now share the one of the whole box, the 7 too.
 - **BROWSE**: a track you have already played was written in a dark green, lost on the blue of the selected row. It now has the green of a loaded track, and so has its note. The arrow still marks the loaded ones.
+- **DECK 1 and DECK 2 boxes**: the lines between the rows no longer vanish when you load a track or pass to the other deck.
 - **SHORTCUT, UTILITY and SOURCE**: the box that showed round the title of these three screens is gone.
 - **RELEASE FX**: on a track with stems, V.BRAKE LONG, B.SPIN LONG and BUILD UP cut a stem instead of running their effect.
 - **BEAT JUMP**: with the 32 beat jumps, pads 7 and 8 have their arrows and their frame again.
@@ -60,7 +65,6 @@
 - **STEMS and KEY tabs**: without the Samples module, pressing BEAT LOOP, SLIP LOOP or BEAT JUMP with one of these tabs open left the pad row empty on both decks. The tab now closes and the pad mode shows, as it did with HOT CUE.
 - **STATUS tab**: tapping it while it was already open wiped the pad row until the next pad mode key. It now stays as it is.
 - **STEMS**: opening the tab could leave a second line beside its title, the player's own, until the next touch.
-- **Light theme**: after start-up, pieces of the screen stayed dark, or empty like the loop length in the DECK boxes, for about seventeen seconds. The deck now shows LIGHT once everything on the screen is ready for it.
 - **Light theme**: after switching between LIGHT and DARK, the frame of the deck in use kept the colour of the other mode and almost disappeared.
 - **KEY, STEMS, SAMPLES and BEAT FX tabs**: the chosen tab now has the same margins and the same plain grey on all four, like the player's own STATUS tab. STEMS touched the frame on the right, SAMPLES and BEAT FX had a second frame inside, and the SAMPLES lettering was paler.
 
@@ -98,7 +102,7 @@
 - The BROWSE third column moved from the core into the BROWSE columns module, with its header sort, its scrolling and its LOAD buttons. The core keeps the row hook and the track metadata, and hands each page to the module. The screen service can now replace a text draw and draw after an image, and a module can read the stock code under a hook (`services->stock_code`).
 - Key Match now marks the stock Traffic Light's green keys in BROWSE itself, as it already did for its yellow, orange and red ones. The core still reads the MASTER deck's key and the keys the deck accepts against it, because Key Sync's harmonic mode needs them without Key Match.
 - The stems waveform reads which stems play, and their columns, straight from Stems, because both belong to the same module. The core no longer relays them, and `services->mix_state`, `waveform`, `provide_mix` and `provide_waveform` are gone.
-- A C module calls its services as flat functions, such as `rx3_on_key()`, `rx3_register_row()` or `rx3_hook()`, and a missing service answers 0. The core hands each module its services before `start()` and keeps the hook handles itself, so a module stores neither. The hook pool now holds 72 hooks, enough for every shipped hook at once, and a refused hook logs its address.
+- A C module calls its services as flat functions, such as `rx3_on_key()`, `rx3_register_row()` or `rx3_hook()`, and a missing service answers 0. The core hands each module its services before `start()` and keeps the hook handles itself, so a module stores neither. The hook pool now holds 88 hooks, enough for every shipped hook at once, and a refused hook logs its address.
 
 ## 1.1.1
 

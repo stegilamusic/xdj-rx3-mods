@@ -96,7 +96,6 @@ int main(void){
 ''')
 
     def test_key_names_itself_and_every_key_it_leads_to(self):
-        panel = transitions.MODULES / "keyshift/rx3_keyshift_panel.h"
         self.run_c(r"""
 #include <stdio.h>
 #include "core/api/rx3_module_api.h"

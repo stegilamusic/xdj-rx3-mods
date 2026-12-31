@@ -11,38 +11,30 @@ THEME = r'''
 #include "core/api/rx3_module_api.h"
 #include "theme-white/rx3_theme_decl.h"
 #include "theme-white/rx3_theme_pixels.h"
-#undef STOCK_IMAGE_COUNT
-#define STOCK_IMAGE_COUNT 3u
-static int theme_enabled=1,light_selected,theme_global_dark,theme_light_armed;
-static unsigned int theme_toggle_pending;
+static int theme_enabled=1,light_selected,theme_player_drew;
 static unsigned long theme_memory_kb;
-static struct {uint8_t records[132];uint16_t pixels[32768];} fixture;
-static uint8_t light[132],storage[THEME_ARENA_BYTES];
+static uint8_t storage[THEME_ARENA_BYTES];
 static uint8_t *theme_arena;
-static uint8_t theme_id_done[1];
 static size_t theme_arena_used;
-static const uint16_t *theme_seen_source[4096];
-static const uint16_t *theme_seen_pixels[4096];
-static unsigned theme_seen_count,allocations,observations,work,allocation_failure;
+static unsigned allocations,observations,reads,allocation_failure,published;
 static unsigned long available;
 static uint64_t clock_us;
 static uint64_t monotonic_enough_us(void){return clock_us;}
 static unsigned long memory_available_kb(void){observations++;return available;}
-/* The image service as the module sees it: stock records in the fixture,
-   publication into the light records. */
+/* The image service as the module sees it: the player's own pictures, and the
+   pixels the light table shows for each. */
+enum { WIDE=128 };
+static uint16_t stock[8][32768];
+static struct rx3_native_image native[STOCK_IMAGE_COUNT];
+static const uint16_t *shown[STOCK_IMAGE_COUNT];
 static int light_active(void){return light_selected;}
-static int variants_ready(void){return 1;}
+static int ready=1;
+static int variants_ready(void){return ready;}
 static int native_image(unsigned id,struct rx3_native_image *out){
- if(id>=STOCK_IMAGE_COUNT)return 0;
- const uint8_t *r=fixture.records+id*44;uint16_t w,h;uint32_t off;
- memcpy(&w,r+4,2);memcpy(&h,r+6,2);memcpy(&off,r+32,4);
- out->width=w;out->height=h;out->format=r[24];out->paletted=r[25];
- out->pixels=(const void *)((const uint8_t *)&fixture+off);return 1;
+ if(id>=STOCK_IMAGE_COUNT || !native[id].pixels)return 0;
+ *out=native[id];return 1;
 }
-static int publish_variant(unsigned id,const uint16_t *pixels){
- uint32_t off=(uint32_t)(uintptr_t)pixels-(uint32_t)(uintptr_t)light;
- memcpy(light+id*44+32,&off,4);return 1;
-}
+static int publish_variant(unsigned id,const uint16_t *pixels){assert(id<STOCK_IMAGE_COUNT);shown[id]=pixels;published++;return 1;}
 static const struct rx3_image_service images={.light_active=light_active,
  .variants_ready=variants_ready,.native_image=native_image,.publish_variant=publish_variant};
 static int mock_reserve(const void *o, unsigned long bytes, unsigned long floor_kb) {
@@ -58,21 +50,13 @@ static int theme_light_active(void){return rx3_framework->images->light_active()
 static void *test_map(void *a,size_t n,int p,int f,int d,off_t o){
  (void)a;(void)p;(void)f;(void)d;(void)o;assert(n==sizeof(storage));allocations++;return allocation_failure?MAP_FAILED:storage;
 }
-/* Both passes over a picture go row by row: count the pixels each one is given. */
-static void counted_read(struct theme_picture *p,unsigned y){work+=p->width;theme_read_row(p,y);}
-static void counted_light(const struct theme_picture *p,unsigned y,uint16_t *out){work+=p->width;theme_light_row(p,y,out);}
-static uint16_t counted_dark(uint16_t p){work++;return theme_pixel_dark(p);}
+/* One picture read is one conversion. */
+static void counted_begin(struct theme_picture *p,const uint16_t *from,unsigned w,unsigned h){reads++;theme_read_begin(p,from,w,h);}
 #define mmap test_map
-#define theme_read_row counted_read
-#define theme_light_row counted_light
-#define theme_pixel_dark counted_dark
+#define theme_read_begin counted_begin
 #include "theme-white/rx3_theme_conversion.h"
-#undef theme_read_row
-#undef theme_light_row
-#undef theme_pixel_dark
-/* The fixture's pictures are this wide. */
-enum { WIDE=128 };
-/* What the pure rule makes of one picture, all at once. */
+#undef theme_read_begin
+/* What the pure rule makes of one picture. */
 static uint16_t expected[32768];
 static const uint16_t *whole(const uint16_t *from,unsigned width,unsigned height){
  static struct theme_picture p;theme_read_begin(&p,from,width,height);
@@ -81,94 +65,100 @@ static const uint16_t *whole(const uint16_t *from,unsigned width,unsigned height
  for(unsigned y=0;y<height;y++)theme_light_row(&p,y,expected+y*width);
  return expected;
 }
-static void record(unsigned id,unsigned start,unsigned count){
- uint8_t *r=fixture.records+id*44;uint16_t w=count<WIDE?count:WIDE,h=count<WIDE?1:count/WIDE;uint32_t off=132+start*2;
- memcpy(r+4,&w,2);memcpy(r+6,&h,2);memcpy(r+32,&off,4);r[24]=1;
- memcpy(light+id*44,r,44);
+static void picture(unsigned id,unsigned sheet,unsigned rows){
+ native[id]=(struct rx3_native_image){.pixels=stock[sheet],.width=WIDE,.height=(uint16_t)rows,.format=1u};
 }
-static uint32_t image_offset(unsigned id){uint32_t v;memcpy(&v,light+id*44+32,4);return v;}
+static void sheets(void){for(unsigned n=0;n<8;n++)for(unsigned i=0;i<32768;i++)stock[n][i]=(uint16_t)(i*(n*2+31u));}
+static void arena(void){available=THEME_ARENA_FLOOR_KB+1024;clock_us+=250000;theme_prepare_arena();assert(theme_arena);}
+static int right(unsigned id){return !memcmp(shown[id],whole(native[id].pixels,WIDE,native[id].height),native[id].height*WIDE*2u);}
 '''
 
 
 class BoundedRuntimeTests(unittest.TestCase):
     run_units = harness.FrameworkTests.run_units
 
-    def test_dark_screen_prewarms_light_images_before_toggle(self):
+    def test_what_the_dark_screen_draws_is_converted_ahead_of_the_switch(self):
         self.run_units(THEME + r'''
 int main(void){
- record(0,0,16384);
- for(unsigned i=0;i<16384;i++)fixture.pixels[i]=0x2945u;
- for(int start=0;start<2;start++){
- /* A switch the DJ asked for, then the armed one of a start. */
- memset(theme_id_done,0,sizeof(theme_id_done));theme_seen_count=0;theme_arena_used=0;record(0,0,16384);
- light_selected=0;theme_global_dark=0;theme_toggle_pending=!start;theme_light_armed=start;
- available=THEME_ARENA_FLOOR_KB+1024;theme_prepare_conversion();
- theme_remap_image(0);
- work=0;assert(theme_run_conversions());
- assert(theme_id_done[0]&1u);
- assert(work>THEME_PIXEL_BUDGET && work<=THEME_PIXEL_BUDGET*8u);
- assert(!light_selected);
- const uint16_t *result=(const void *)storage;
- assert(!memcmp(result,whole(fixture.pixels,WIDE,128),32768));
- }
+ sheets();picture(5,0,64);picture(700,1,64);picture(701,2,200);
+ /* In the dark a draw costs a mark, and nothing is shown differently. */
+ theme_picture_drawn(5);theme_picture_drawn(700);theme_picture_drawn(5);
+ assert(theme_player_drew && !reads && !published && !allocations);
+ /* No room yet: the worker waits, and what it is to do is not forgotten. */
+ assert(!theme_convert_ahead());
+ arena();
+ assert(theme_convert_ahead() && theme_convert_ahead() && !theme_convert_ahead());
+ assert(reads==2 && !published && theme_arena_used==2u*64u*WIDE*2u);
+ /* The switch finds the copies made: the draw only shows them, once. */
+ light_selected=1;theme_picture_drawn(5);theme_picture_drawn(700);
+ assert(reads==2 && published==2 && right(5) && right(700));
+ theme_picture_drawn(5);theme_picture_drawn(700);assert(reads==2 && published==2);
+ /* One nobody has drawn before is converted whole, before it is drawn. */
+ theme_picture_drawn(701);assert(reads==3 && right(701));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
 
-    def test_theme_budget_retry_publication_and_pixel_equivalence(self):
+    def test_a_picture_is_never_drawn_unconverted_for_want_of_memory(self):
         self.run_units(THEME + r'''
 int main(void){
- light_selected=1;record(0,0,16384);record(1,0,16384);record(2,16384,1);
- for(unsigned i=0;i<32768;i++)fixture.pixels[i]=(uint16_t)(i*79u);
- uint32_t original=image_offset(0);
- theme_remap_image(0);theme_remap_image(1);theme_remap_image(2);
- assert(!observations && !allocations);assert(!theme_run_conversions());
- theme_prepare_conversion();assert(observations==1 && !allocations);
- available=THEME_ARENA_FLOOR_KB+1024;clock_us=249999;theme_prepare_conversion();assert(!allocations);
- clock_us=250000;theme_prepare_conversion();assert(allocations==1);
- work=0;assert(!theme_run_conversions());assert(work<=THEME_PIXEL_BUDGET);
- assert(image_offset(0)==original && !theme_arena_used && !theme_id_done[0]);
- /* Memory pressure pauses the private job without publishing partial pixels. */
- clock_us=500000;available=0;theme_prepare_conversion();work=0;
- assert(!theme_run_conversions() && !work && image_offset(0)==original);
- clock_us=750000;available=THEME_ARENA_FLOOR_KB+1024;theme_prepare_conversion();
- unsigned reads=observations;
- for(unsigned pass=0;pass<16 && theme_id_done[0]!=7;pass++){
-  work=0;theme_run_conversions();assert(work<=THEME_PIXEL_BUDGET);
- }
- assert(theme_id_done[0]==7 && observations==reads && allocations==1);
- assert(theme_arena_used==16384u*2u+2u && image_offset(0)==image_offset(1));
- /* Cut into bounded pieces, it is the same picture. */
- assert(!memcmp(storage,whole(fixture.pixels,WIDE,128),32768));
+ sheets();light_selected=1;picture(1,0,100);picture(2,1,100);picture(3,2,60);
+ /* No arena: one buffer, taken by each picture in turn. The one that leaves it
+    goes back to its own pixels, never to those of another. */
+ theme_picture_drawn(1);assert(shown[1]==theme_spare && right(1) && reads==1);
+ theme_picture_drawn(1);assert(reads==1);
+ theme_picture_drawn(2);assert(shown[2]==theme_spare && right(2) && shown[1]==stock[0]);
+ theme_picture_drawn(1);assert(shown[1]==theme_spare && right(1) && shown[2]==stock[1] && reads==3);
+ /* Room at last: a copy of its own, and the buffer belongs to nobody. */
+ arena();theme_picture_drawn(1);
+ assert(shown[1]!=theme_spare && right(1) && theme_spare_image==STOCK_IMAGE_COUNT);
+ theme_picture_drawn(2);assert(shown[2]!=theme_spare && right(2) && right(1));
+ unsigned done=reads;theme_picture_drawn(1);theme_picture_drawn(2);assert(reads==done);
+ /* Under the reserve nothing is added, and a full arena is not overrun. */
+ available=THEME_CONVERT_RESERVE_KB-1u;clock_us+=250000;theme_prepare_arena();
+ theme_picture_drawn(3);assert(shown[3]==theme_spare && right(3));
+ available=THEME_ARENA_FLOOR_KB;clock_us+=250000;theme_prepare_arena();
+ theme_arena_used=THEME_ARENA_BYTES-60u*WIDE*2u+4u;
+ picture(4,3,60);theme_picture_drawn(4);assert(shown[4]==theme_spare && shown[3]==stock[2] && right(4));
+ theme_arena_used=THEME_ARENA_BYTES-60u*WIDE*2u;
+ theme_picture_drawn(3);assert(shown[3]==(const void *)(storage+theme_arena_used-60u*WIDE*2u) && right(3));
+ assert(theme_arena_used==THEME_ARENA_BYTES && allocations==1);
+ /* Larger than the buffer, and no room: the player's own, and no overrun. */
+ native[6]=native[4];native[6].width=1280;native[6].height=661;
+ theme_picture_drawn(6);assert(!shown[6]);
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
 
-    def test_theme_discards_partial_conversion_on_mode_change(self):
+    def test_only_the_players_own_direct_colour_pictures_are_converted(self):
         self.run_units(THEME + r'''
 int main(void){
- record(0,0,16384);for(unsigned i=0;i<16384;i++)fixture.pixels[i]=(uint16_t)(i*41u);
- light_selected=1;available=THEME_ARENA_FLOOR_KB+1024;theme_prepare_conversion();
- theme_remap_image(0);theme_run_conversions();assert(theme_job.source && !theme_arena_used);
- light_selected=0;theme_global_dark=1;
- for(unsigned pass=0;pass<8 && !(theme_id_done[0]&1);pass++){
-  work=0;theme_run_conversions();assert(work<=THEME_PIXEL_BUDGET);
- }
- assert(theme_id_done[0]&1);assert(theme_arena_used==32768);
- const uint16_t *result=(const void *)storage;
- for(unsigned i=0;i<16384;i++)assert(result[i]==theme_pixel_dark(fixture.pixels[i]));
+ sheets();arena();light_selected=1;
+ picture(1,0,10);native[1].paletted=1;picture(2,1,10);native[2].format=5;picture(3,2,10);native[3].width=0;
+ picture(4,3,10);native[4].format=2;
+ for(unsigned id=1;id<4;id++){theme_picture_drawn(id);assert(!shown[id]);}
+ /* Neither one the core has put its own in the place of, nor one past the end. */
+ theme_picture_drawn(9);assert(!shown[9]);theme_picture_drawn(STOCK_IMAGE_COUNT);theme_picture_drawn(0xffffffffu);
+ assert(!reads && !published);
+ theme_picture_drawn(4);assert(reads==1 && right(4));
+ /* Before the tables are there nothing is asked of them, and nothing is settled. */
+ picture(5,4,10);ready=0;theme_picture_drawn(5);assert(!shown[5]);
+ ready=1;theme_picture_drawn(5);assert(right(5));
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
 
-    def test_the_sleeve_stand_in_is_never_converted(self):
-        self.run_units(THEME.replace('#define STOCK_IMAGE_COUNT 3u', '#define STOCK_IMAGE_COUNT 0x1000u')
-                       .replace('static uint8_t theme_id_done[1];', 'static uint8_t theme_id_done[0x200];') + r'''
+    def test_the_disc_in_the_place_of_a_cover_is_converted_before_anyone_asks(self):
+        self.run_units(THEME + r'''
 int main(void){
- /* The disc shown for a track without artwork, in its three sizes. */
- theme_remap_image(0x994);theme_remap_image(0xada);theme_remap_image(0xbc6);
- for(unsigned i=0;i<sizeof(theme_requested);i++)assert(!theme_requested[i]);
- theme_remap_image(0x995);assert(theme_requested[0x995>>3]==1u<<(0x995&7));
+ /* The player draws it where no draw is seen: in its three sizes, it is ready
+    in the light table before the first switch, and shown nowhere else. */
+ sheets();picture(0x994,0,40);picture(0xada,1,40);picture(0xbc6,2,40);
+ theme_want_discs();theme_show_discs();assert(!published && !reads);
+ arena();while(theme_convert_ahead()){}
+ assert(reads==3 && !published);
+ theme_show_discs();assert(published==3 && right(0x994) && right(0xada) && right(0xbc6));
+ theme_show_discs();assert(published==3 && reads==3);
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
@@ -215,21 +205,49 @@ int main(void){
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
 
-    def test_theme_retries_allocation_and_restarts_if_native_source_changes(self):
+    def test_the_arena_is_looked_for_four_times_a_second_and_mapped_once(self):
         self.run_units(THEME + r'''
 int main(void){
- record(0,0,16384);light_selected=1;theme_remap_image(0);
- for(unsigned i=0;i<32768;i++)fixture.pixels[i]=(uint16_t)(i*31u);
- available=THEME_ARENA_FLOOR_KB+1024;allocation_failure=1;theme_prepare_conversion();
- assert(allocations==1 && !theme_arena && !theme_run_conversions());
- allocation_failure=0;clock_us=250000;theme_prepare_conversion();assert(allocations==2 && theme_arena);
- theme_run_conversions();assert(theme_job.source==(const void *)fixture.pixels);
- record(0,16384,16384);uint32_t stock=image_offset(0);
- theme_run_conversions();assert(image_offset(0)==stock && !theme_arena_used);
- assert(theme_job.source==(const void *)(fixture.pixels+16384));
- for(unsigned pass=0;pass<8 && !theme_id_done[0];pass++)theme_run_conversions();
- assert(theme_id_done[0] && theme_arena_used==32768);
- assert(!memcmp(storage,whole(fixture.pixels+16384,WIDE,128),32768));
+ sheets();
+ /* Before the tables, and between two looks, /proc is left alone. */
+ ready=0;clock_us=1000000;theme_prepare_arena();assert(!observations);
+ ready=1;theme_prepare_arena();assert(observations==1 && !allocations);
+ available=THEME_ARENA_FLOOR_KB+1024;clock_us+=249999;theme_prepare_arena();assert(observations==1);
+ allocation_failure=1;clock_us+=1;theme_prepare_arena();assert(allocations==1 && !theme_arena);
+ allocation_failure=0;clock_us+=250000;theme_prepare_arena();assert(allocations==2 && theme_arena==storage);
+ clock_us+=250000;theme_prepare_arena();assert(allocations==2 && observations==4);
  return 0;
 }
 ''', [], ['-Wno-unused-function', '-Wno-unused-variable'])
+
+    def test_both_threads_on_one_picture_agree_on_one_copy(self):
+        self.run_units(THEME + r'''
+static unsigned round_now,round_done;
+static void *ahead(void *unused){
+ (void)unused;
+ for(unsigned seen=0;seen<400;){
+  unsigned now=__atomic_load_n(&round_now,__ATOMIC_ACQUIRE);
+  if(now==seen)continue;
+  seen=now;while(theme_convert_ahead()){}
+  __atomic_store_n(&round_done,seen,__ATOMIC_RELEASE);
+ }
+ return 0;
+}
+int main(void){
+ sheets();arena();
+ for(unsigned id=0;id<400;id++)picture(id,id%8,8);
+ pthread_t worker;assert(!pthread_create(&worker,0,ahead,0));
+ for(unsigned id=0;id<400;id++){
+  /* Drawn in the dark, switched, drawn in the light: the worker anywhere. */
+  light_selected=0;theme_picture_drawn(id);
+  __atomic_store_n(&round_now,id+1,__ATOMIC_RELEASE);
+  for(volatile unsigned wait=0;wait<id*20u;wait++){}
+  light_selected=1;theme_picture_drawn(id);
+  assert(shown[id]==theme_copies[id] && right(id));
+  while(__atomic_load_n(&round_done,__ATOMIC_ACQUIRE)!=id+1){}
+  assert(shown[id]==theme_copies[id] && right(id));
+ }
+ assert(!pthread_join(worker,0) && theme_arena_used<=2u*400u*8u*WIDE*2u);
+ return 0;
+}
+''', [], ['-pthread', '-Wno-unused-function', '-Wno-unused-variable'])

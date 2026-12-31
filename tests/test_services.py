@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """The shared input, audio and image services, against fake native hooks."""
+import re
 import unittest
 
 from tests import test_framework
@@ -29,6 +30,24 @@ static void *hooked(unsigned long address) {
     return 0;
 }
 '''
+
+
+def images_unit():
+    """The image service, with the player's code it looks at in an array."""
+    source = (test_framework.MODULES / 'core/services/rx3_images.c').read_text(encoding='utf-8')
+    for number, name in enumerate(('SURFACE', 'COLOUR', 'DRAW')):
+        source, found = re.subn(rf'#define HW_FILL_{name}_CODE \(\(unsigned long\)0x[0-9a-f]+\)',
+                                f'#define HW_FILL_{name}_CODE (&fill_code[{number}])', source)
+        assert found == 1, name
+    source, found = re.subn(r'#define FILL_REGISTER \(\(unsigned long\)0x[0-9a-f]+\)',
+                            '#define FILL_REGISTER (&colour_register)', source)
+    assert found == 1
+    return 'static unsigned colour_register;\nstatic uint32_t fill_code[3] = {0xe590401cu, 0xe594c054u, 0xe594c094u};\n' + source
+
+
+# Its own includes are relative to where it lives.
+IMAGES_FLAGS = ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function',
+                '-I', str(test_framework.MODULES / 'core/services')]
 
 
 class ServiceTests(unittest.TestCase):
@@ -556,8 +575,7 @@ int main(void) {
 ''', ['core/services/rx3_log.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE'])
 
     def test_native_replacements_are_retained_once_published(self):
-        self.run_units(HOOKS + r'''
-#include "core/services/rx3_images.h"
+        self.run_units(HOOKS + images_unit() + r'''
 static void *original_for(unsigned long a) { (void)a; return (void *)1; }
 static const char logo = 0, theme = 0;
 static uint16_t dark[4], light[4];
@@ -566,13 +584,13 @@ static void on_drawn(unsigned id) { drawn = id; }
 static unsigned fill(unsigned c, unsigned w, unsigned h) { (void)w; (void)h; return c; }
 static int waiting = 1;
 static int starting(void) { return waiting; }
-static const struct rx3_image_policy policy = {on_drawn, fill, starting};
+static const struct rx3_image_policy theirs = {on_drawn, fill, starting};
 int main(void) {
     static uint8_t table[RX3_NATIVE_IMAGE_COUNT * 44u];
     /* One policy owner; drawing is reported to it, never for private IDs.
        Released before any table exists, so no firmware pointer is written. */
     assert(!rx3_image_starting());
-    assert(rx3_images_owned.claim_variants(&theme, &policy) && !rx3_images_owned.claim_variants(&logo, &policy));
+    assert(rx3_images_owned.claim_variants(&theme, &theirs) && !rx3_images_owned.claim_variants(&logo, &theirs));
     assert(rx3_image_starting()); waiting = 0; assert(!rx3_image_starting()); waiting = 1;
     rx3_image_drawn(0x10); assert(drawn == 0x10);
     rx3_image_drawn(0x1700); assert(drawn == 0x10);
@@ -601,7 +619,49 @@ int main(void) {
     assert(!rx3_images.native_image(0x63f, &native));
     return 0;
 }
-''', ['core/services/rx3_images.c'], ['-D_DEFAULT_SOURCE', '-D_DARWIN_C_SOURCE', '-Wno-unused-function'])
+''', [], IMAGES_FLAGS)
+
+    def test_a_fill_reaches_the_screen_as_light_as_a_window(self):
+        self.run_units(HOOKS + images_unit() + r'''
+static unsigned stock, seen[3], fails, unset;
+static int at[4];
+static int player_fill(void *target, const uint8_t *rect) { (void)target; assert(rect); stock++; return 7; }
+static void *original_for(unsigned long a) { (void)a; return (void *)player_fill; }
+static int set_colour(void *s, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    assert(s && a == 0xff); seen[0] = r; seen[1] = g; seen[2] = b; return (int)unset;
+}
+static int draw(void *s, int x, int y, int w, int h) { assert(s); at[0] = x; at[1] = y; at[2] = w; at[3] = h; return (int)fails; }
+static unsigned lighter(unsigned c, unsigned w, unsigned h) { return w == 5 && h == 6 ? 27u << 16 | 55u << 8 | 27u : c; }
+static const struct rx3_image_policy theirs = {0, lighter, 0};
+int main(void) {
+    static const char theme = 0;
+    static _Alignas(8) uint8_t surface[HW_FILL_DRAW + sizeof(void *)], target[HW_FILL_SURFACE + 4u + sizeof(void *)];
+    int (*colour_call)(void *, uint8_t, uint8_t, uint8_t, uint8_t) = set_colour; int (*draw_call)(void *, int, int, int, int) = draw;
+    void *to = surface; memcpy(surface + HW_FILL_COLOUR, &colour_call, sizeof(void *)); memcpy(surface + HW_FILL_DRAW, &draw_call, sizeof(void *));
+    memcpy(target + HW_FILL_SURFACE, &to, sizeof(to));
+    uint8_t rect[12]; int corner[2] = {-3, 40}; uint16_t size[2] = {5, 6}; memcpy(rect, corner, 8); memcpy(rect + 8, size, 4);
+    assert(rx3_images_owned.claim_variants(&theme, &theirs) && fill_widened);
+    /* Dark: the player's fill, untouched. */
+    assert(fill_hooked(target, rect) == 7 && stock == 1);
+    /* Light: 27 of 31 is 222 on a display, not 216. The player's own answer. */
+    light_selected = 1; colour_register = 1;
+    assert(fill_hooked(target, rect) == 1 && stock == 1 && seen[0] == 222 && seen[1] == 223 && seen[2] == 222);
+    assert(at[0] == -3 && at[1] == 40 && at[2] == 5 && at[3] == 6 && colour_register == (27u << 16 | 55u << 8 | 27u));
+    /* A colour the theme leaves alone is the player's to draw. */
+    size[0] = 9; memcpy(rect + 8, size, 4); colour_register = 3; assert(fill_hooked(target, rect) == 7 && stock == 2 && colour_register == 3);
+    /* A surface that refuses, or is not there: the player fills after all. */
+    size[0] = 5; memcpy(rect + 8, size, 4);
+    colour_register = 1; fails = 1; assert(fill_hooked(target, rect) == 7 && stock == 3); fails = 0;
+    colour_register = 1; unset = 1; assert(fill_hooked(target, rect) == 7 && stock == 4); unset = 0;
+    to = 0; memcpy(target + HW_FILL_SURFACE, &to, sizeof(to)); colour_register = 1; assert(fill_hooked(target, rect) == 7 && stock == 5);
+    to = surface; memcpy(target + HW_FILL_SURFACE, &to, sizeof(to));
+    /* A player whose routine looks different keeps it, with the new colour. */
+    rx3_images_owned.release_variants(&theme); fill_code[1]++;
+    assert(rx3_images_owned.claim_variants(&theme, &theirs) && !fill_widened);
+    light_selected = 1; colour_register = 1; assert(fill_hooked(target, rect) == 7 && stock == 6 && colour_register == (27u << 16 | 55u << 8 | 27u));
+    return 0;
+}
+''', [], IMAGES_FLAGS)
 
     def test_a_stock_picture_takes_its_number_from_another(self):
         self.run_units(HOOKS + r'''

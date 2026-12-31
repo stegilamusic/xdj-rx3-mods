@@ -60,20 +60,24 @@ int main(void) {
     sheet(256, 256, 0);
     for (unsigned i = 0; i < 65536; i++) pixels[i] = (uint16_t)i;
     convert();
-    for (unsigned i = 0; i < 65536; i++) {
-        assert((out[i] == COLOUR_KEY) == (i == COLOUR_KEY));
-        assert((theme_pixel_dark((uint16_t)i) == COLOUR_KEY) == (i == COLOUR_KEY));
-    }
+    for (unsigned i = 0; i < 65536; i++) assert((out[i] == COLOUR_KEY) == (i == COLOUR_KEY));
     for (unsigned r = 0; r < 256; r += 8) for (unsigned b = 0; b < 256; b += 8)
         assert(theme_pack(r, 0, b) != COLOUR_KEY);
     /* A fill lands where the same grey lands in a picture; a colour stays. */
     for (unsigned i = 0; i < 32; i++) {
-        unsigned fill = i << 16 | (i << 1 | i >> 4) << 8 | i, made = theme_fill(fill, 1, 1);
+        unsigned fill = i << 16 | (i << 1 | i >> 4) << 8 | i, made = theme_fill(fill, 40, 40);
         uint16_t pixel = (uint16_t)(made >> 16 << 11 | (made >> 8 & 63) << 5 | (made & 31));
         sheet(40, 40, (uint16_t)(i << 11 | (i << 1 | i >> 4) << 5 | i)); convert();
         assert(pixel == at(5, 5));
     }
     assert(theme_fill(0x1f0000u, 1, 1) == 0x1f0000u && theme_fill(0x00001fu, 1, 1) == 0x00001fu);
+    /* A thin rule is as dark as a frame, whichever way it runs: as a surface it
+       would be lost on the ground. Darker or lighter, it is any other fill. */
+    unsigned rule = 9u << 16 | 18u << 8 | 9u, frame = theme_fill(rule, 1, 40);
+    assert(frame == theme_fill(rule, 200, 2) && frame != theme_fill(rule, 200, 3));
+    assert((frame >> 16) * 8 < THEME_GROUND - 40);
+    assert(theme_fill(4u << 16 | 8u << 8 | 4u, 1, 40) == theme_fill(4u << 16 | 8u << 8 | 4u, 40, 40));
+    assert(theme_fill(0x1f3f1fu, 1, 40) == 0);
     return 0;
 }
 ''', [], FLAGS)
@@ -162,14 +166,27 @@ int main(void) {
     for (unsigned i = 0; i < 4096; i++) assert(pane[i] == THEME_PANE_GROUND);
     static const uint16_t colours[] = {0xf800, 0x07e0, 0x001f, 0xfd20, 0x02bf, 0xffe0};
     memcpy(pane, colours, sizeof(colours));
-    pane[10] = 0xffff; pane[11] = 0; pane[12] = grey(0x20); pane[13] = THEME_PANE_MARKED; pane[14] = 0x000a | 10u << 5;
-    theme_pane_convert(pane, 4096);
-    for (unsigned i = 0; i < 6; i++) assert(pane[i] == colours[i]);
-    /* The white band and the beat ticks turn dark, a dim stretch stays dim. */
-    assert(pane[10] == 0 && pane[11] == grey(THEME_GROUND));
-    assert(level(pane[12]) < THEME_GROUND && level(pane[12]) > 0xa0);
-    assert(pane[13] == THEME_PANE_MARKED_LIGHT && pane[14] == (0x000a | 10u << 5));
-    assert(pane[100] == THEME_PANE_GROUND);
+    static const uint16_t rest[] = {0xffff, 0, THEME_PANE_DIM, THEME_PANE_MARKED, 0x000a | 10u << 5, 0x4208, 0xff9a, 0xd6ff, 0xf75a};
+    for (unsigned style = 0; style < 3; style++) {
+        for (unsigned i = 0; i < 6; i++) pane[i] = colours[i];
+        memcpy(pane + 10, rest, sizeof(rest));
+        theme_pane_convert(pane, 4096, style);
+        for (unsigned i = 0; i < 6; i++) assert(pane[i] == colours[i]);
+        /* The white band and the beat ticks turn dark, black is the ground, and
+           the stretch the player marks behind the wave is a shadow on it. */
+        assert(level(pane[10]) < 0x10 && pane[11] == THEME_PANE_GROUND);
+        assert(level(pane[12]) < THEME_GROUND && level(pane[12]) > 0xa0);
+        assert(pane[13] == THEME_PANE_MARKED_LIGHT && pane[14] == (0x000a | 10u << 5));
+        /* A dark grey column is not that stretch: it stays as dark as it is. */
+        assert(pane[15] == 0x4208 && pane[100] == THEME_PANE_GROUND);
+        /* White over a band of 3BAND has names of its own; elsewhere the same
+           pixels are pale colours of the wave. Dark in any case. */
+        for (unsigned n = 0; n < 3; n++) {
+            assert(rest[6 + n] == theme_pane_crossing[n].stock);
+            assert((pane[16 + n] == theme_pane_crossing[n].light) == (style == THEME_PANE_3BAND));
+            assert(level(pane[16 + n]) < 0x80);
+        }
+    }
     /* A cue mark's letter is black, which the strips call empty. */
     for (unsigned y = 2; y < 16; y++) for (unsigned x = 100; x < 118; x++) strip[y * THEME_PANE_STRIDE + x] = 0x07e0;
     for (unsigned y = 5; y < 12; y++) strip[y * THEME_PANE_STRIDE + 108] = 0;
@@ -223,12 +240,122 @@ int main(void) {
     /* Zero is where the row shows through: the band turns dark, never zero. */
     assert(!copy[0] && copy[1] && level(copy[1]) < 0x20);
     assert(copy[2] == 0x02bc && copy[3] == 0xfd20 && copy[4] == 0xf800);
-    assert(copy[5] != 0x2945 && copy[6] == 0x1234 && !memcmp(kept, row, sizeof(kept)));
+    assert(copy[5] == 0x2945 && copy[6] == 0x1234 && !memcmp(kept, row, sizeof(kept)));
     /* Each word loads white into the register the ink goes to. */
     for (unsigned i = 0; i < THEME_SMALL_WAVE_WORDS; i++) {
         assert((theme_small_wave[i].white >> 12 & 15u) == (theme_small_wave[i].ink >> 12 & 15u));
         assert((theme_small_wave[i].ink & 0xfffu) == (THEME_PANE_MARK_INK & 0xfffu));
     }
+    /* The playheads too: a register and a condition stay, only the colour goes. */
+    for (unsigned i = 0; i < THEME_PLAYHEAD_WORDS; i++)
+        assert((theme_playhead[i].stock >> 12 & 15u) == (theme_playhead[i].light >> 12 & 15u) &&
+               theme_playhead[i].stock >> 28 == theme_playhead[i].light >> 28);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_pale_wave_gives_up_its_white_and_keeps_its_hue(self):
+        self.run_units(THEME + '#include "theme-white/rx3_theme_pane.h"\n' + r'''
+static unsigned top(unsigned r, unsigned g, unsigned b) { return r >= g && r >= b ? 0 : g >= b ? 1 : 2; }
+int main(void) {
+    theme_pane_prepare();
+    assert(theme_wave_light(0) == 0 && theme_wave_light(0xffff) && level(theme_wave_light(0xffff)) < 0x20);
+    for (unsigned i = 1; i < 65536; i++) {
+        unsigned r, g, b, nr, ng, nb, red = i >> 11, green = i >> 6 & 31, blue = i & 31;
+        uint16_t made = theme_wave_light((uint16_t)i);
+        assert(made);
+        theme_unpack((uint16_t)i, &r, &g, &b); theme_unpack(made, &nr, &ng, &nb);
+        unsigned least = red < green ? red : green; if (blue < least) least = blue;
+        /* A deep colour is the one the DJ knows, to the bit. */
+        if (least <= THEME_WAVE_DEEP) { assert(made == i); continue; }
+        /* A pale one ends well under the ground, whatever its hue. */
+        assert(nr <= r && ng <= g && nb <= b);
+        assert(least < 18 || theme_luma(nr, ng, nb) < THEME_GROUND - 20);
+        if (red == blue && green == red) { assert(theme_spread(nr, ng, nb) <= 8); continue; }
+        assert(top(red, green, blue) == top(nr >> 3, ng >> 3, nb >> 3));
+        assert(theme_spread(nr, ng, nb) + 8 >= theme_spread(r, g, b));
+    }
+    /* Paler is deeper: what stood out most over black does over the ground. */
+    for (unsigned i = THEME_WAVE_DEEP; i < 31; i++) {
+        uint16_t soft = theme_wave_light((uint16_t)(31u << 11 | (2 * i) << 5 | i));
+        uint16_t paler = theme_wave_light((uint16_t)(31u << 11 | (2 * i + 2) << 5 | (i + 1)));
+        assert(i == 30 || level(paler) <= level(soft) + 2);
+    }
+    /* A list's playhead: a dark edge on both sides, the rest as it was. */
+    static uint16_t head[THEME_STRIP_HEAD_ROWS * 8 + 8];
+    for (unsigned i = 0; i < THEME_STRIP_HEAD_ROWS * 8 + 8; i++) head[i] = i % 8 == 1 || i % 8 == 2 ? 0xffff : 0xf81f;
+    theme_strip_head_edge(head, 8);
+    for (unsigned y = 0; y < THEME_STRIP_HEAD_ROWS; y++) for (unsigned x = 0; x < 8; x++)
+        assert(head[y * 8 + x] == (x == 0 || x == 3 ? 0 : x == 1 || x == 2 ? 0xffff : 0xf81f));
+    assert(head[THEME_STRIP_HEAD_ROWS * 8] == 0xf81f);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_ring_of_the_colour_filter_keeps_its_hue(self):
+        self.run_units(THEME + r'''
+static void ring(uint16_t colour, unsigned side) {
+    sheet(side, side, grey(0x18));
+    for (unsigned y = 2; y < side - 2; y++) for (unsigned x = 2; x < side - 2; x++) {
+        int dx = 2 * (int)x + 1 - (int)side, dy = 2 * (int)y + 1 - (int)side;
+        unsigned far = (unsigned)(dx * dx + dy * dy), out_side = side - 4, in_side = side - 8;
+        if (far <= out_side * out_side && far >= in_side * in_side) pixels[y * side + x] = colour;
+    }
+}
+int main(void) {
+    static const uint16_t colours[] = {0xf810, 0xf800, 0xfc60, 0xffe0, 0x07e0, 0x067f, 0x001f, 0x881f};
+    unsigned seen[8][3];
+    for (unsigned n = 0; n < 8; n++) {
+        ring(colours[n], THEME_RING_SIDE); convert();
+        assert(picture.ring && at(18, 18) == at(0, 0) && level(at(0, 0)) > 0xd0);
+        unsigned x = 0; while (at(x, 18) == at(0, 0)) x++;
+        unsigned r, g, b, sr, sg, sb; theme_unpack(at(x + 1, 18), &r, &g, &b); theme_unpack(colours[n], &sr, &sg, &sb);
+        seen[n][0] = r; seen[n][1] = g; seen[n][2] = b;
+        /* The same channels, in the same shares: only darker, if it was too light. */
+        unsigned high = r > g ? r : g, was = sr > sg ? sr : sg; if (b > high) high = b; if (sb > was) was = sb;
+        assert(high > 0x80);
+        assert((int)(r * was / high) - (int)sr < 16 && (int)sr - (int)(r * was / high) < 16);
+        assert((int)(g * was / high) - (int)sg < 16 && (int)sg - (int)(g * was / high) < 16);
+        assert((r * r * THEME_LUMA_RED + g * g * THEME_LUMA_GREEN + b * b * THEME_LUMA_BLUE) >> 8 <= THEME_RING_LIGHT + 500);
+    }
+    for (unsigned a = 0; a < 8; a++) for (unsigned c = 0; c < a; c++)
+        assert(theme_spread(seen[a][0] > seen[c][0] ? seen[a][0] - seen[c][0] : seen[c][0] - seen[a][0],
+                            seen[a][1] > seen[c][1] ? seen[a][1] - seen[c][1] : seen[c][1] - seen[a][1],
+                            seen[a][2] > seen[c][2] ? seen[a][2] - seen[c][2] : seen[c][2] - seen[a][2]) > 24);
+    /* Another size, or something in the middle: an icon like the others. */
+    ring(0xffe0, 34); convert(); assert(!picture.ring);
+    ring(0xffe0, THEME_RING_SIDE); block(16, 16, 4, 4, 0xffe0); convert(); assert(!picture.ring);
+    return 0;
+}
+''', [], FLAGS)
+
+    def test_a_title_band_and_thin_lettering_are_told_apart(self):
+        self.run_units(THEME + r'''
+int main(void) {
+    /* The band of a title, a tenth of its picture: a surface, like a fill. */
+    sheet(160, 200, grey(0x10)); block(0, 0, 160, 22, grey(0x30));
+    for (unsigned x = 20; x < 90; x += 8) block(x, 6, 3, 10, 0xffff);
+    convert();
+    assert(at(2, 2) == grey(theme_surface(level(grey(0x30)))) && level(at(21, 9)) < 16);
+    assert(at(2, 100) == grey(theme_surface(level(grey(0x10)))) && at(2, 2) != at(2, 100));
+    /* One row of the same grey is an edge, not a band. */
+    sheet(160, 200, grey(0x10)); block(0, 0, 160, 1, grey(0x30));
+    for (unsigned x = 20; x < 90; x += 8) block(x, 6, 3, 10, 0xffff);
+    convert();
+    assert(picture.across[level(grey(0x30))] == 1 && at(2, 0) != grey(theme_surface(level(grey(0x30)))));
+    /* Thin dim lettering on a wide key, a hundredth of it: still ink. */
+    sheet(256, 40, grey(0x18));
+    for (unsigned x = 100; x < 124; x += 8) block(x, 12, 1, 16, grey(0xa0));
+    convert(); assert(level(at(100, 20)) <= THEME_INK_LIGHTEST);
+    /* A dim point or plus, as dark as a panel, is a sign and not its ground. */
+    sheet(8, 8, 0); block(2, 2, 4, 4, grey(0x30)); convert();
+    assert(level(at(0, 0)) == level(grey(THEME_GROUND)) && level(at(3, 3)) < THEME_GROUND);
+    /* A rail tile on the player's navy is grey like the tiles beside it. */
+    sheet(THEME_RAIL_WIDTH, THEME_RAIL_HEIGHT, THEME_RAIL_NAVY); block(40, 20, 20, 6, 0xffff);
+    convert();
+    assert(at(1, 1) == grey(theme_surface(level(grey(THEME_RAIL_GREY)))) && level(at(45, 22)) < 16);
+    sheet(THEME_RAIL_WIDTH, THEME_RAIL_HEIGHT, 0x02bf); block(40, 20, 20, 6, 0xffff);
+    convert(); assert(at(1, 1) == 0x02bf);
     return 0;
 }
 ''', [], FLAGS)

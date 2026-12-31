@@ -94,7 +94,7 @@ for i,(title,artist,bpm,key) in enumerate(T):
         tag(b"PWV5",struct.pack(">III",2,n,0x960305),pwv5(e,r,g,b)),
         tag(b"PWV4",struct.pack(">III",6,1200,0),w4.tobytes())])
     (a/"ANLZ0000.DAT").write_bytes(dat); (a/"ANLZ0000.EXT").write_bytes(ext)
-    art=out/f"PIONEER/Artwork/00001"; art.mkdir(parents=True,exist_ok=True)
+    art=out/"PIONEER/Artwork/00001"; art.mkdir(parents=True,exist_ok=True)
     im=Image.new("RGB",(240,240),tuple(int(c) for c in rng.integers(30,200,3))); dd=ImageDraw.Draw(im)
     dd.ellipse((40,40,200,200),fill=tuple(int(c) for c in rng.integers(60,255,3))); dd.rectangle((100,20,140,220),fill=tuple(int(c) for c in rng.integers(0,255,3)))
     im.resize((80,80)).save(art/f"a{i+1}.jpg",quality=90); im.save(art/f"a{i+1}_m.jpg",quality=90)

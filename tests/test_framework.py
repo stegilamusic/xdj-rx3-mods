@@ -432,11 +432,23 @@ int main(void) {
 
     def test_the_shipped_hooks_fit_the_pool_with_margin(self):
         # Every hook can be live at once: modules have no conflicts. Count the
-        # core's handles and the modules' rx3_hook() calls, an upper bound.
+        # core's handles and the modules' rx3_hook() calls, an upper bound; a
+        # call over a table counts once for each of its rows.
         hooks = (MODULES / 'core/services/rx3_hooks.h').read_text()
         limit = int(re.search(r'#define RX3_HOOK_LIMIT (\d+)u', hooks).group(1))
-        modules = sum(p.read_text().count('rx3_hook(') for p in MODULES.rglob('*.[ch]')
-                      if p.relative_to(MODULES).parts[0] != 'core')
+        modules = 0
+        for module in MODULES.iterdir():
+            if module.name == 'core':
+                continue
+            source = '\n'.join(p.read_text() for p in sorted(module.rglob('*.[ch]')))
+            for call in re.findall(r'rx3_hook\((\w+)(\[i\])?', source):
+                if not call[1]:
+                    modules += 1
+                    continue
+                rows = re.search(r'\b%s\[\w*\][^;=]*=\s*\{(.*?)\n\};' % call[0], source, re.S)
+                # A row may hold its guard in braces of its own.
+                table = re.sub(r'\{[^{}]*\{[^{}]*\}[^{}]*\}', '{}', rows.group(1))
+                modules += table.count('{')
         skip = {'rx3_hooks.c', 'rx3_hooks.h', 'rx3_modules.c', 'rx3_module_api.h'}
         core_sources = [p.read_text() for p in (MODULES / 'core').rglob('*.[ch]') if p.name not in skip]
         holders = {'installed_hook'}
